@@ -21,6 +21,8 @@ import {
   type QuranSearchHit,
 } from '../lib/corpusLoader';
 import { useStrings } from '../lib/i18n';
+import { ROLE_META } from '../lib/constants';
+import type { WeakSpotItem } from '../lib/phase6Tools';
 import { SourceBadge } from './SourceBadge';
 
 type LibraryFilter = 'all' | 'quran' | 'poetry' | 'prose' | 'saved' | 'review';
@@ -28,6 +30,7 @@ type LibraryFilter = 'all' | 'quran' | 'poetry' | 'prose' | 'saved' | 'review';
 interface LibraryViewProps {
   entries: GrammarEntry[];
   bookmarks: BookmarkType[];
+  weakSpots?: WeakSpotItem[];
   lang: LangMode;
   onOpenEntry: (entry: GrammarEntry, wordId?: string) => void;
   onOpenQuranHit?: (hit: QuranSearchHit) => void;
@@ -39,6 +42,7 @@ interface LibraryViewProps {
 export const LibraryView: React.FC<LibraryViewProps> = ({
   entries,
   bookmarks,
+  weakSpots = [],
   lang,
   onOpenEntry,
   onOpenQuranHit,
@@ -163,6 +167,35 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           {s.bridge.goToPacksBtn}
         </button>
       </div>
+
+      {/* Slim local weak-spot tracker — appears ONLY after completing at least 1 quiz */}
+      {weakSpots.length > 0 && (
+        <div
+          className="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs"
+          style={{
+            borderColor: 'var(--brand-soft-border)',
+            backgroundColor: 'var(--brand-soft)',
+          }}
+        >
+          <span className="font-bold" style={{ color: 'var(--accent-text)' }}>
+            {lang === 'ar' ? 'نقاط تحتاج مراجعة:' : 'Topics to review:'}
+          </span>
+          {weakSpots.slice(0, 4).map((ws) => (
+            <span
+              key={ws.role}
+              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold tabular-nums"
+              style={{
+                borderColor: 'var(--border)',
+                backgroundColor: 'var(--surface)',
+                color: ROLE_META[ws.role].colorVar,
+              }}
+            >
+              <span>{lang === 'ar' ? ROLE_META[ws.role].ar : ROLE_META[ws.role].en}</span>
+              <span className="opacity-75">({ws.missedCount})</span>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Search + filter bar */}
       <div className="space-y-3">

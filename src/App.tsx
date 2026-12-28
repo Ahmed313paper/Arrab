@@ -50,9 +50,11 @@ import {
   copyToClipboard,
   isNativePlatform,
   registerIncomingTextHandler,
+  resolveThemeMode,
   syncNativeChrome,
   triggerLightHaptic,
 } from './lib/nativeBridge';
+import { computeQuizWeakSpots, exportIrabCardPng } from './lib/phase6Tools';
 import { exportTextFile } from './lib/exportFile';
 import { useBackGuard } from './hooks/useBackGuard';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
@@ -613,6 +615,23 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [handleHierarchicalBack]);
 
+  const weakSpots = useMemo(
+    () => computeQuizWeakSpots(Object.values(quizMap), allEntries),
+    [allEntries, quizMap]
+  );
+
+  const handleExportPng = useCallback(
+    async (entry: GrammarEntry) => {
+      const res = await exportIrabCardPng(entry, resolveThemeMode(theme), lang);
+      if (res.ok) {
+        showToast(lang === 'ar' ? 'تم تصدير بطاقة الإعراب كصورة' : 'I’rab card exported as PNG', 'ok');
+      } else {
+        showToast(res.error || (lang === 'ar' ? 'تعذر تصدير الصورة' : 'PNG export failed'), 'danger');
+      }
+    },
+    [lang, showToast, theme]
+  );
+
   const handleCopy = useCallback(
     async (text: string) => {
       const ok = await copyToClipboard(text);
@@ -1084,6 +1103,7 @@ export default function App() {
                 ? () => void handleCopy(buildLocalReviewSummary(activeEntry))
                 : undefined
             }
+            onExportPng={() => void handleExportPng(activeEntry)}
             onQuizAnswer={(wordId, role, ok) => void handleQuizAnswer(wordId, role, ok)}
             onQuizReveal={handleQuizReveal}
           />
@@ -1170,6 +1190,7 @@ export default function App() {
           <LibraryView
             entries={allEntries}
             bookmarks={bookmarks}
+            weakSpots={weakSpots}
             lang={lang}
             onOpenEntry={openEntry}
             onOpenQuranHit={(hit) => void openQuranCorpusHit(hit)}

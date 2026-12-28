@@ -202,9 +202,11 @@ select option {
   font-variant-numeric: tabular-nums;
 }
 
-/* Reading typography */
+/* Reading typography — preserve Arabic combining diacritic anchoring */
 .font-reading {
   font-family: var(--font-reading);
+  letter-spacing: 0 !important;
+  font-feature-settings: "kern" 1, "liga" 1, "mark" 1, "mkmk" 1;
 }
 .font-mono-ltr {
   font-family: var(--font-mono);

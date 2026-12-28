@@ -74,6 +74,13 @@ export interface SentenceAnalysis {
   hasPlace: boolean;
 }
 
+export interface DependencyLink {
+  fromIndex: number;
+  toIndex: number;
+  label: string;
+  role: GrammarRole;
+}
+
 export interface GrammarEntry {
   id: string;
   kind: EntryKind;
@@ -94,6 +101,7 @@ export interface GrammarEntry {
   poeticLicenseNote?: string;
   words: WordAnalysis[];
   sentences: SentenceAnalysis[];
+  dependencies?: DependencyLink[];
   alternateAnalysis?: AlternativeAnalysis;
   createdAt: string;
   updatedAt: string;

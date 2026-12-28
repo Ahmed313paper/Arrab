@@ -1392,6 +1392,231 @@ function analyzeComplexVerb(rawSurface: string, normalized: string): MorphAnalys
   return null;
 }
 
+const NASIKH_INNA_ATTACHED: Record<
+  string,
+  { particleSurface: string; particleLabel: string; pronounText: string; pronounNorm: string; pronounBuild: string; hasWiqaya?: boolean }
+> = {
+  انه: { particleSurface: 'إِنَّ', particleLabel: 'حرف توكيد ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  انها: { particleSurface: 'إِنَّ', particleLabel: 'حرف توكيد ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هَا', pronounNorm: 'ها', pronounBuild: 'السكون' },
+  انهم: { particleSurface: 'إِنَّ', particleLabel: 'حرف توكيد ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هُمْ', pronounNorm: 'هم', pronounBuild: 'السكون' },
+  انك: { particleSurface: 'إِنَّ', particleLabel: 'حرف توكيد ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  انكم: { particleSurface: 'إِنَّ', particleLabel: 'حرف توكيد ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'كُمْ', pronounNorm: 'كم', pronounBuild: 'السكون' },
+  انني: { particleSurface: 'إِنَّ', particleLabel: 'حرف توكيد ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'ي', pronounNorm: 'ي', pronounBuild: 'السكون', hasWiqaya: true },
+  اني: { particleSurface: 'إِنَّ', particleLabel: 'حرف توكيد ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'ي', pronounNorm: 'ي', pronounBuild: 'السكون' },
+  اننا: { particleSurface: 'إِنَّ', particleLabel: 'حرف توكيد ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'نَا', pronounNorm: 'نا', pronounBuild: 'السكون' },
+  انا: { particleSurface: 'إِنَّ', particleLabel: 'حرف توكيد ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'نَا', pronounNorm: 'نا', pronounBuild: 'السكون' },
+  ليتني: { particleSurface: 'لَيْتَ', particleLabel: 'حرف تمنٍّ ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'ي', pronounNorm: 'ي', pronounBuild: 'السكون', hasWiqaya: true },
+  ليته: { particleSurface: 'لَيْتَ', particleLabel: 'حرف تمنٍّ ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  ليتك: { particleSurface: 'لَيْتَ', particleLabel: 'حرف تمنٍّ ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  لعله: { particleSurface: 'لَعَلَّ', particleLabel: 'حرف ترجٍّ ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  لعلها: { particleSurface: 'لَعَلَّ', particleLabel: 'حرف ترجٍّ ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هَا', pronounNorm: 'ها', pronounBuild: 'السكون' },
+  لعلهم: { particleSurface: 'لَعَلَّ', particleLabel: 'حرف ترجٍّ ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هُمْ', pronounNorm: 'هم', pronounBuild: 'السكون' },
+  لعلك: { particleSurface: 'لَعَلَّ', particleLabel: 'حرف ترجٍّ ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  لكنه: { particleSurface: 'لَكِنَّ', particleLabel: 'حرف استدراك ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  لكنها: { particleSurface: 'لَكِنَّ', particleLabel: 'حرف استدراك ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هَا', pronounNorm: 'ها', pronounBuild: 'السكون' },
+  كانه: { particleSurface: 'كَأَنَّ', particleLabel: 'حرف تشبيه ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  كانها: { particleSurface: 'كَأَنَّ', particleLabel: 'حرف تشبيه ونصب مبني على الفتح لا محل له من الإعراب', pronounText: 'هَا', pronounNorm: 'ها', pronounBuild: 'السكون' },
+};
+
+const NASIKH_KANA_ATTACHED: Record<
+  string,
+  { verbSurface: string; buildSign: string; pronounText: string; pronounNorm: string; pronounBuild: string }
+> = {
+  كنت: { verbSurface: 'كُنْ', buildSign: 'السكون', pronounText: 'تُ', pronounNorm: 'ت', pronounBuild: 'الضم' },
+  كنا: { verbSurface: 'كُنْ', buildSign: 'السكون', pronounText: 'نَا', pronounNorm: 'نا', pronounBuild: 'السكون' },
+  كانوا: { verbSurface: 'كَانُ', buildSign: 'الضم', pronounText: 'وا', pronounNorm: 'وا', pronounBuild: 'السكون' },
+  كانت: { verbSurface: 'كَانَ', buildSign: 'الفتح', pronounText: 'تْ', pronounNorm: 'ت', pronounBuild: 'السكون' },
+  لست: { verbSurface: 'لَسْ', buildSign: 'السكون', pronounText: 'تُ', pronounNorm: 'ت', pronounBuild: 'الضم' },
+  لسنا: { verbSurface: 'لَسْ', buildSign: 'السكون', pronounText: 'نَا', pronounNorm: 'نا', pronounBuild: 'السكون' },
+  ليسوا: { verbSurface: 'لَيْسُ', buildSign: 'الضم', pronounText: 'وا', pronounNorm: 'وا', pronounBuild: 'السكون' },
+  اصبحت: { verbSurface: 'أَصْبَحْ', buildSign: 'السكون', pronounText: 'تُ', pronounNorm: 'ت', pronounBuild: 'الضم' },
+  اصبحوا: { verbSurface: 'أَصْبَحُ', buildSign: 'الضم', pronounText: 'وا', pronounNorm: 'وا', pronounBuild: 'السكون' },
+  صرت: { verbSurface: 'صِرْ', buildSign: 'السكون', pronounText: 'تُ', pronounNorm: 'ت', pronounBuild: 'الضم' },
+  صاروا: { verbSurface: 'صَارُ', buildSign: 'الضم', pronounText: 'وا', pronounNorm: 'وا', pronounBuild: 'السكون' },
+};
+
+const FIVE_NOUN_WITH_PRONOUN: Record<
+  string,
+  { stemDisplay: string; caseHint: 'nominative' | 'accusative' | 'genitive'; root: string; meaning: string; pronounText: string; pronounNorm: string; pronounBuild: string }
+> = {
+  ابوك: { stemDisplay: 'أَبُو', caseHint: 'nominative', root: 'أ-ب-و', meaning: 'الوالد.', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  اباك: { stemDisplay: 'أَبَا', caseHint: 'accusative', root: 'أ-ب-و', meaning: 'الوالد.', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  ابيك: { stemDisplay: 'أَبِي', caseHint: 'genitive', root: 'أ-ب-و', meaning: 'الوالد.', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  ابوه: { stemDisplay: 'أَبُو', caseHint: 'nominative', root: 'أ-ب-و', meaning: 'الوالد.', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  اباه: { stemDisplay: 'أَبَا', caseHint: 'accusative', root: 'أ-ب-و', meaning: 'الوالد.', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  ابيه: { stemDisplay: 'أَبِي', caseHint: 'genitive', root: 'أ-ب-و', meaning: 'الوالد.', pronounText: 'هِ', pronounNorm: 'ه', pronounBuild: 'الكسر' },
+  اخوك: { stemDisplay: 'أَخُو', caseHint: 'nominative', root: 'أ-خ-و', meaning: 'الأخ الشقيق.', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  اخاك: { stemDisplay: 'أَخَا', caseHint: 'accusative', root: 'أ-خ-و', meaning: 'الأخ الشقيق.', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  اخيك: { stemDisplay: 'أَخِي', caseHint: 'genitive', root: 'أ-خ-و', meaning: 'الأخ الشقيق.', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  اخوه: { stemDisplay: 'أَخُو', caseHint: 'nominative', root: 'أ-خ-و', meaning: 'الأخ الشقيق.', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  اخاه: { stemDisplay: 'أَخَا', caseHint: 'accusative', root: 'أ-خ-و', meaning: 'الأخ الشقيق.', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  اخيه: { stemDisplay: 'أَخِي', caseHint: 'genitive', root: 'أ-خ-و', meaning: 'الأخ الشقيق.', pronounText: 'هِ', pronounNorm: 'ه', pronounBuild: 'الكسر' },
+  حموك: { stemDisplay: 'حَمُو', caseHint: 'nominative', root: 'ح-م-و', meaning: 'الحمو (والد الزوج أو الزوجة).', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  فوك: { stemDisplay: 'فُو', caseHint: 'nominative', root: 'ف-و-ه', meaning: 'الفم.', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  فاك: { stemDisplay: 'فَا', caseHint: 'accusative', root: 'ف-و-ه', meaning: 'الفم.', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+  فيك: { stemDisplay: 'فِي', caseHint: 'genitive', root: 'ف-و-ه', meaning: 'الفم.', pronounText: 'كَ', pronounNorm: 'ك', pronounBuild: 'الفتح' },
+};
+
+const TAWKID_ATTACHED: Record<
+  string,
+  { stemDisplay: string; baseNorm: string; pronounText: string; pronounNorm: string; pronounBuild: string }
+> = {
+  نفسه: { stemDisplay: 'نَفْسُ', baseNorm: 'نفس', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  نفسها: { stemDisplay: 'نَفْسُ', baseNorm: 'نفس', pronounText: 'هَا', pronounNorm: 'ها', pronounBuild: 'السكون' },
+  انفسهم: { stemDisplay: 'أَنْفُسُ', baseNorm: 'نفس', pronounText: 'هُمْ', pronounNorm: 'هم', pronounBuild: 'السكون' },
+  عينه: { stemDisplay: 'عَيْنُ', baseNorm: 'عين', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  عينها: { stemDisplay: 'عَيْنُ', baseNorm: 'عين', pronounText: 'هَا', pronounNorm: 'ها', pronounBuild: 'السكون' },
+  كله: { stemDisplay: 'كُلُّ', baseNorm: 'كل', pronounText: 'هُ', pronounNorm: 'ه', pronounBuild: 'الضم' },
+  كلها: { stemDisplay: 'كُلُّ', baseNorm: 'كل', pronounText: 'هَا', pronounNorm: 'ها', pronounBuild: 'السكون' },
+  كلهم: { stemDisplay: 'كُلُّ', baseNorm: 'كل', pronounText: 'هُمْ', pronounNorm: 'هم', pronounBuild: 'السكون' },
+  جميعهم: { stemDisplay: 'جَمِيعُ', baseNorm: 'جميع', pronounText: 'هُمْ', pronounNorm: 'هم', pronounBuild: 'السكون' },
+  جميعها: { stemDisplay: 'جَمِيعُ', baseNorm: 'جميع', pronounText: 'هَا', pronounNorm: 'ها', pronounBuild: 'السكون' },
+  كلاهما: { stemDisplay: 'كِلَا', baseNorm: 'كلا', pronounText: 'هُمَا', pronounNorm: 'هما', pronounBuild: 'السكون' },
+  كلتاهما: { stemDisplay: 'كِلْتَا', baseNorm: 'كلتا', pronounText: 'هُمَا', pronounNorm: 'هما', pronounBuild: 'السكون' },
+  كليهما: { stemDisplay: 'كِلَيْ', baseNorm: 'كلا', pronounText: 'هِمَا', pronounNorm: 'هما', pronounBuild: 'السكون' },
+  كلتيهما: { stemDisplay: 'كِلْتَيْ', baseNorm: 'كلتا', pronounText: 'هِمَا', pronounNorm: 'هما', pronounBuild: 'السكون' },
+};
+
+function analyzePhase6SpecialForms(rawSurface: string, normalized: string): MorphAnalysis | null {
+  const base = makeBaseMorph(rawSurface, normalized);
+
+  // 1. إنّ sisters + attached pronoun (skip bare أنا pronoun!)
+  if (normalized !== 'انا' || rawSurface.includes('\u0651')) {
+    const innaHit = NASIKH_INNA_ATTACHED[normalized];
+    if (innaHit && !(normalized === 'كانه' && !rawSurface.includes('أ'))) {
+      const enclitics: EncliticSegment[] = [];
+      if (innaHit.hasWiqaya) {
+        enclitics.push({
+          text: 'نِ',
+          normalized: 'ن',
+          role: 'prevention_nun',
+          label: 'نون الوقاية حرف مبني على الكسر لا محل له من الإعراب',
+        });
+      }
+      const pText = innaHit.pronounNorm === 'ك' && /ك\u0650$/.test(rawSurface) ? 'كِ' : innaHit.pronounText;
+      const pBuild = pText === 'كِ' ? 'الكسر' : innaHit.pronounBuild;
+      enclitics.push({
+        text: pText,
+        normalized: innaHit.pronounNorm,
+        role: 'pronoun_possessive_or_obj',
+        label: `ضمير متصل مبني على ${pBuild} في محل نصب اسم «${innaHit.particleSurface}»`,
+      });
+      return {
+        ...base,
+        stem: innaHit.particleSurface,
+        enclitics,
+        closedClass: {
+          surface: innaHit.particleSurface,
+          normalized,
+          category: 'inna_sister',
+          shortTag: 'حرف ناسخ',
+          examSummary: `${innaHit.particleLabel}؛ والضمير المتصل «${pText}» مبني على ${pBuild} في محل نصب اسم «${innaHit.particleSurface}».`,
+          reasoning: 'حرف ناسخ اتصل به ضمير في محل نصب اسمه، ويحتاج إلى خبر مرفوع.',
+          meaning: 'حرف ناسخ متصل بضمير.',
+          role: 'verb_particle',
+          wordClass: 'particle',
+          fixedBuildSign: 'الفتح',
+        },
+      };
+    }
+  }
+
+  // 2. كان sisters + subject pronoun (كُنْتُ، كَانُوا، لَسْنَا...)
+  const kanaHit = NASIKH_KANA_ATTACHED[normalized];
+  if (kanaHit && normalized !== 'كانت') {
+    const pText =
+      kanaHit.pronounNorm === 'ت' && /ت\u064E$/.test(rawSurface)
+        ? 'تَ'
+        : kanaHit.pronounNorm === 'ت' && /ت\u0650$/.test(rawSurface)
+        ? 'تِ'
+        : kanaHit.pronounText;
+    const pBuild = pText === 'تَ' ? 'الفتح' : pText === 'تِ' ? 'الكسر' : kanaHit.pronounBuild;
+    return {
+      ...base,
+      stem: kanaHit.verbSurface,
+      enclitics: [
+        {
+          text: pText,
+          normalized: kanaHit.pronounNorm,
+          role: 'subject_pronoun',
+          label: `ضمير متصل مبني على ${pBuild} في محل رفع اسم الفعل الناسخ`,
+        },
+      ],
+      closedClass: {
+        surface: kanaHit.verbSurface,
+        normalized,
+        category: 'kana_sister',
+        shortTag: 'فعل ناسخ',
+        examSummary: `فعل ماضٍ ناقص ناسخ مبني على ${kanaHit.buildSign} لاتصاله بضمير الرفع؛ والضمير «${pText}» متصل مبني على ${pBuild} في محل رفع اسمه.`,
+        reasoning: 'فعل ناسخ من أخوات كان اتصل به ضمير رفع متحرك أو واو الجماعة فكان اسمه، وينصب خبره.',
+        meaning: 'فعل ناسخ متصل باسمه.',
+        role: 'verb_particle',
+        wordClass: 'verb',
+        fixedBuildSign: kanaHit.buildSign,
+      },
+    };
+  }
+
+  // 3. Five Nouns + attached non-1sg pronoun (أَبُوكَ، أَبَاكَ، أَبِيكَ، أَخُوكَ...)
+  const fivePro = FIVE_NOUN_WITH_PRONOUN[normalized];
+  if (fivePro) {
+    const pText = fivePro.pronounNorm === 'ك' && /ك\u0650$/.test(rawSurface) ? 'كِ' : fivePro.pronounText;
+    const pBuild = pText === 'كِ' ? 'الكسر' : fivePro.pronounBuild;
+    return {
+      ...base,
+      stem: fivePro.stemDisplay,
+      nounSubtype: 'five_nouns',
+      fiveNounCase: fivePro.caseHint,
+      isDefiniteByIdafa: true,
+      inferredAnimacy: 'human',
+      genderHint: 'm',
+      enclitics: [
+        {
+          text: pText,
+          normalized: fivePro.pronounNorm,
+          role: 'pronoun_possessive_or_obj',
+          label: `ضمير متصل مبني على ${pBuild} في محل جر مضاف إليه`,
+        },
+      ],
+      lexicon: {
+        surface: fivePro.stemDisplay,
+        normalized,
+        wordClass: 'noun',
+        animacy: 'human',
+        gender: 'm',
+        root: fivePro.root,
+        meaning: fivePro.meaning,
+      },
+    };
+  }
+
+  // 4. Moral Emphasis words with attached pronoun (نفسُه، كلُّه، كلاهما...)
+  const tawkid = TAWKID_ATTACHED[normalized];
+  if (tawkid) {
+    return {
+      ...base,
+      stem: tawkid.stemDisplay,
+      isDefiniteByIdafa: true,
+      enclitics: [
+        {
+          text: tawkid.pronounText,
+          normalized: tawkid.pronounNorm,
+          role: 'pronoun_possessive_or_obj',
+          label: `ضمير متصل مبني على ${tawkid.pronounBuild} في محل جر مضاف إليه`,
+        },
+      ],
+      lexicon: {
+        surface: tawkid.stemDisplay,
+        normalized: tawkid.baseNorm,
+        wordClass: 'noun',
+        meaning: 'لفظ من ألفاظ التوكيد المعنوي يتبع المؤكّد في الإعراب.',
+      },
+    };
+  }
+
+  return null;
+}
+
 export function analyzeMorphology(rawSurface: string): MorphAnalysis {
   const hasTanweenFath = /\u064B/.test(rawSurface);
   const hasTanweenDamm = /\u064C/.test(rawSurface);
@@ -1399,9 +1624,12 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
   const normalized = normalizeArabic(rawSurface);
   const rawEndsAlifMaqsura = /ى[\u064B-\u065F]*$/.test(rawSurface);
 
-  // 0. Phase 5: Diacritic-first homograph resolution & complex multi-morpheme verbs
+  // 0. Phase 5 & 6: Diacritic-first homographs, Nawasikh/FiveNouns/Tawkid, and complex verbs
   const homographHit = resolveVocalizedHomograph(rawSurface, normalized);
   if (homographHit) return homographHit;
+
+  const phase6Hit = analyzePhase6SpecialForms(rawSurface, normalized);
+  if (phase6Hit) return phase6Hit;
 
   const complexVerbHit = analyzeComplexVerb(rawSurface, normalized);
   if (complexVerbHit) return complexVerbHit;

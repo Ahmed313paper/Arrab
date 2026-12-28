@@ -9,6 +9,9 @@ import {
   Highlighter,
   ChevronDown,
   ChevronUp,
+  GitBranch,
+  ImageDown,
+  Wand2,
 } from 'lucide-react';
 import type {
   CardDepth,
@@ -19,8 +22,10 @@ import type {
 } from '../types/arrab';
 import { ROLE_META } from '../lib/constants';
 import { formatSurahSubtitle } from '../lib/corpusLoader';
+import { applyAutoTashkeelEndings, getEntryDependencies } from '../lib/phase6Tools';
 import { useStrings } from '../lib/i18n';
 import { getAccuracyPercent, type QuizOption } from '../lib/quiz';
+import { SentenceTree } from './SentenceTree';
 import { SourceBadge } from './SourceBadge';
 import { WordCardContent } from './WordCardContent';
 
@@ -45,6 +50,7 @@ interface ReaderViewProps {
   onToggleReviewWord: (wordId: string, label: string) => void;
   onCopyText: (text: string) => void;
   onCopyReviewSummary?: () => void;
+  onExportPng?: () => void;
   onQuizAnswer: (wordId: string, role: GrammarRole, isCorrect: boolean) => void;
   onQuizReveal: () => void;
   quizRevealed: boolean;
@@ -72,6 +78,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   onToggleReviewWord,
   onCopyText,
   onCopyReviewSummary,
+  onExportPng,
   onQuizAnswer,
   onQuizReveal,
   quizRevealed,
@@ -80,7 +87,12 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const s = useStrings(lang);
   const [sentencesOpen, setSentencesOpen] = useState(true);
   const [altOpen, setAltOpen] = useState(false);
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [showTashkeel, setShowTashkeel] = useState(false);
   const activeWord = entry.words[selectedWordIndex] || entry.words[0];
+  const dependencyLinks = getEntryDependencies(entry);
+  const canAutoTashkeel = entry.source === 'local_engine' && entry.kind !== 'quran';
+  const vocalizedEndingsText = canAutoTashkeel ? applyAutoTashkeelEndings(entry) : '';
 
   // Keyboard navigation shortcuts (MIRVA Rule 5)
   useEffect(() => {
@@ -246,6 +258,55 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
           <button
             type="button"
+            onClick={() => setTreeOpen((v) => !v)}
+            aria-pressed={treeOpen}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
+            style={{
+              borderColor: treeOpen ? 'var(--brand-soft-border)' : 'var(--border)',
+              backgroundColor: treeOpen ? 'var(--brand-soft)' : 'var(--surface)',
+              color: treeOpen ? 'var(--accent-text)' : 'var(--ink-secondary)',
+            }}
+          >
+            <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{lang === 'ar' ? 'شجرة الجملة' : 'Tree'}</span>
+          </button>
+
+          {canAutoTashkeel && (
+            <button
+              type="button"
+              onClick={() => setShowTashkeel((v) => !v)}
+              aria-pressed={showTashkeel}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
+              style={{
+                borderColor: showTashkeel ? 'var(--brand-soft-border)' : 'var(--border)',
+                backgroundColor: showTashkeel ? 'var(--brand-soft)' : 'var(--surface)',
+                color: showTashkeel ? 'var(--accent-text)' : 'var(--ink-secondary)',
+              }}
+            >
+              <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{lang === 'ar' ? 'ضبط الأواخر' : 'Endings'}</span>
+            </button>
+          )}
+
+          {onExportPng && (
+            <button
+              type="button"
+              onClick={onExportPng}
+              aria-label={lang === 'ar' ? 'تصدير كصورة' : 'Export PNG Card'}
+              title={lang === 'ar' ? 'تصدير كصورة' : 'Export PNG Card'}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border"
+              style={{
+                borderColor: 'var(--border)',
+                backgroundColor: 'var(--surface)',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              <ImageDown className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+
+          <button
+            type="button"
             onClick={() => onCopyText(entry.vocalizedText)}
             aria-label={s.reader.copyText}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border"
@@ -273,6 +334,9 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             {s.reader.quizMode}
           </span>
           <div className="flex items-center gap-4 text-xs sm:text-sm tabular-nums">
+            <span>
+              {lang === 'ar' ? 'التقدم' : 'Progress'}: <strong>{Math.min(quizStats.answered, entry.words.length)}/{entry.words.length}</strong>
+            </span>
             <span>
               {s.reader.quiz.scoreLabel}: <strong>{quizStats.correct}/{quizStats.answered}</strong>
             </span>
@@ -367,6 +431,55 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               </div>
             )}
           </div>
+
+          {/* Auto-Tashkeel Endings Panel (local engine prose ONLY — never mutates Quran) */}
+          {showTashkeel && canAutoTashkeel && vocalizedEndingsText && (
+            <div
+              className="rounded-xl border p-4 space-y-2.5"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--brand-soft-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold" style={{ color: 'var(--accent-text)' }}>
+                  {lang === 'ar' ? 'ضبط الأواخر' : 'Vocalized Endings'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onCopyText(vocalizedEndingsText)}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold hover:opacity-80"
+                  style={{
+                    borderColor: 'var(--border)',
+                    backgroundColor: 'var(--bg)',
+                    color: 'var(--ink)',
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{lang === 'ar' ? 'نسخ النص المضبوط' : 'Copy Vocalized'}</span>
+                </button>
+              </div>
+              <p className="font-reading text-2xl leading-[2.0] selectable-text" dir="rtl">
+                {vocalizedEndingsText}
+              </p>
+              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                {lang === 'ar'
+                  ? 'تشكيل أواخر تقديري حسب الإعراب المحلي.'
+                  : 'Estimated case/mood endings based on local grammar analysis.'}
+              </p>
+            </div>
+          )}
+
+          {/* Visual Sentence Tree (شجرة الجملة) */}
+          {treeOpen && (
+            <SentenceTree
+              entry={entry}
+              links={dependencyLinks}
+              selectedWordIndex={selectedWordIndex}
+              lang={lang}
+              onSelectWord={onSelectWord}
+            />
+          )}
 
           {/* Poetry Prose Reorder & Poetic License */}
           {entry.kind === 'poetry' && (entry.proseReorder || entry.poeticLicenseNote) && (

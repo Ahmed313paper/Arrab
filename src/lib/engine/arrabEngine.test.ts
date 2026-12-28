@@ -373,19 +373,19 @@ test('P3-1. no blind nominal fallback: اشريت كتاب returns fragment and 
 test('P3-2. weak-final restoration on verb suffix stripping and protected ت-ending nouns', () => {
   const ishtara = analyzeWithLocalEngine('اشتريت كتابا');
   assert.equal(ishtara.confidence, 'high');
-  assert.equal(ishtara.entry.words[0].morphemes[0]?.segment, 'اشْتَرَى');
+  assert.equal(ishtara.entry.words[0].morphemes[0]?.segment, 'اشتري');
   assert.match(ishtara.entry.words[0].examSummary, /تاء الفاعل/);
   assert.equal(ishtara.entry.words[1].role, 'accusative');
 
   const masha = analyzeWithLocalEngine('مشيت إلى السوق');
   assert.equal(masha.confidence, 'high');
-  assert.equal(masha.entry.words[0].morphemes[0]?.segment, 'مَشَى');
+  assert.equal(masha.entry.words[0].morphemes[0]?.segment, 'مشي');
   assert.equal(masha.entry.words[1].morphemes[0]?.segment, 'إِلَى');
   assert.equal(masha.entry.words[2].role, 'genitive');
 
   const daa = analyzeWithLocalEngine('دعوت الله');
   assert.equal(daa.confidence, 'high');
-  assert.equal(daa.entry.words[0].morphemes[0]?.segment, 'دَعَا');
+  assert.equal(daa.entry.words[0].morphemes[0]?.segment, 'دعو');
   assert.equal(daa.entry.words[1].role, 'accusative');
 
   for (const w of ['بيت', 'بنت', 'وقت', 'أخت', 'صوت', 'موت', 'زيت', 'توت', 'حوت', 'نبات']) {

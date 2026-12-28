@@ -1,4 +1,4 @@
-import type { AlternativeAnalysis, GrammarRole } from '../../types/arrab';
+import type { AlternativeAnalysis, DependencyLink, GrammarRole } from '../../types/arrab';
 import { hasHemistichSeparator, normalizeRoot } from '../arabicNormalize';
 import type { Animacy } from './lexiconTables';
 import { analyzeMorphology, type MorphAnalysis } from './morphology';
@@ -38,6 +38,7 @@ export interface SyntaxAnalysisResult {
   unknownCount: number;
   score?: number;
   alternateAnalysis?: AlternativeAnalysis;
+  dependencies?: DependencyLink[];
 }
 
 export function getNominativeSign(m: MorphAnalysis): { sign: string; shortNote: string } {
@@ -234,7 +235,17 @@ function describeEncliticExtra(m: MorphAnalysis, kind: 'noun' | 'verb'): string 
 
   if (kind === 'verb') {
     if (subject) {
-      parts.push(`؛ و${subject.label}`);
+      if (subject.normalized === 'ت') {
+        const buildSign =
+          subject.text === 'تَ' ? 'الفتح' : subject.text === 'تِ' ? 'الكسر' : 'الضم';
+        parts.push(`؛ وتاء الفاعل (${subject.text}) ضمير متصل مبني على ${buildSign} في محل رفع فاعل`);
+      } else if (subject.normalized === 'وا') {
+        parts.push('؛ وواو الجماعة ضمير متصل مبني على السكون في محل رفع فاعل');
+      } else if (subject.normalized === 'نا') {
+        parts.push('؛ و«نا» الفاعلين ضمير متصل مبني على السكون في محل رفع فاعل');
+      } else {
+        parts.push(`؛ و${subject.label}`);
+      }
     }
     if (pronoun) {
       if (hasWiqaya) {
@@ -346,18 +357,19 @@ function describeVerb(
     let mood: VerbMood = 'indicative';
 
     if (m.isFiveVerbs) {
+      const fivePronounClause = hasSubjPronoun ? '' : '، والضمير المتصل في محل رفع فاعل';
       if (isSubj) {
         mood = 'subjunctive';
         shortTag = 'فعل مضارع منصوب';
-        moodSummary = 'فعل مضارع منصوب وعلامة نصبه حذف النون لأنه من الأفعال الخمسة، والضمير المتصل في محل رفع فاعل';
+        moodSummary = `فعل مضارع منصوب وعلامة نصبه حذف النون لأنه من الأفعال الخمسة${fivePronounClause}`;
         reasoning = 'الأفعال الخمسة تُنصب بحذف النون إذا سبقتها أداة نصب.';
       } else if (isJuss) {
         mood = 'jussive';
         shortTag = 'فعل مضارع مجزوم';
-        moodSummary = 'فعل مضارع مجزوم وعلامة جزمه حذف النون لأنه من الأفعال الخمسة، والضمير المتصل في محل رفع فاعل';
+        moodSummary = `فعل مضارع مجزوم وعلامة جزمه حذف النون لأنه من الأفعال الخمسة${fivePronounClause}`;
         reasoning = 'الأفعال الخمسة تُجزم بحذف النون إذا سبقتها أداة جزم.';
       } else {
-        moodSummary = 'فعل مضارع مرفوع وعلامة رفعه ثبوت النون لأنه من الأفعال الخمسة، والضمير المتصل في محل رفع فاعل';
+        moodSummary = `فعل مضارع مرفوع وعلامة رفعه ثبوت النون لأنه من الأفعال الخمسة${fivePronounClause}`;
         reasoning = 'تجرّد من الناصب والجازم فرفع بثبوت النون.';
       }
     } else if (isSubj) {
@@ -443,15 +455,19 @@ function describeVerb(
     buildRule = 'فعل ماضٍ مبني على الفتح المقدّر على الألف منع من ظهوره التعذّر';
     reasoning = 'فعل ماضٍ معتل الآخر بالألف (مقصورة أو ممدودة) فيتّعذر ظهور الفتحة على آخره.';
   } else if (hasSubjPronoun) {
+    // Single Source of Truth: stem clause states ONLY build sign + cause; describeEncliticExtra appends the pronoun ONCE.
     const subjEnc = m.enclitics.find((e) => e.role === 'subject_pronoun');
     if (subjEnc?.normalized === 'وا') {
-      buildRule = 'فعل ماضٍ مبني على الضم لاتصاله بواو الجماعة، والواو ضمير متصل في محل رفع فاعل';
+      buildRule = 'فعل ماضٍ مبني على الضم لاتصاله بواو الجماعة';
       reasoning = 'يُبنى الماضي على الضم إذا اتصلت به واو الجماعة.';
+    } else if (subjEnc?.normalized === 'نا') {
+      buildRule = 'فعل ماضٍ مبني على السكون لاتصاله بـ (نا) الفاعلين';
+      reasoning = 'يُبنى الماضي على السكون عند اتصاله بـ «نا» الفاعلين.';
     } else if (subjEnc && ['تم', 'تما', 'تن'].includes(subjEnc.normalized)) {
-      buildRule = `فعل ماضٍ مبني على السكون لاتصاله بتاء الفاعل (${subjEnc.text})، والضمير متصل في محل رفع فاعل`;
+      buildRule = 'فعل ماضٍ مبني على السكون لاتصاله بتاء الفاعل';
       reasoning = 'يُبنى الماضي على السكون عند اتصاله بضمير رفع متحرك.';
     } else {
-      buildRule = `فعل ماضٍ مبني على السكون لاتصاله بتاء الفاعل (${subjEnc?.text || 'تُ'})، والتاء ضمير متصل في محل رفع فاعل`;
+      buildRule = 'فعل ماضٍ مبني على السكون لاتصاله بتاء الفاعل';
       reasoning = 'يُبنى الماضي على السكون عند اتصاله بضمير رفع متحرك (تاء الفاعل).';
     }
   } else if (hasFemTa) {
@@ -906,6 +922,88 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       continue;
     }
 
+    // Phase 6: Guard أبي / أخي attached to ياء المتكلم ("my father / my brother") — NOT Five Nouns!
+    if (
+      m.nounSubtype === 'five_nouns' &&
+      (m.normalized === 'ابي' || m.normalized === 'اخي') &&
+      m.enclitics.length === 0 &&
+      (!next || !isBareNounLike(next) || Boolean(next.lexicon?.isAdjective) || !next.hasDefiniteAl)
+    ) {
+      m.nounSubtype = 'regular';
+      m.enclitics = [
+        {
+          text: 'ي',
+          normalized: 'ي',
+          role: 'pronoun_possessive_or_obj',
+          label: 'ياء المتكلم ضمير متصل مبني على السكون في محل جر مضاف إليه',
+        },
+      ];
+      if (!seenMubtada && !inInnaClause && !inKanaClause && sentenceType === 'nominal') {
+        seenMubtada = true;
+        mubtadaAnchor = { rawSurface: m.rawSurface, role: 'nominative' };
+        tokens.push({
+          morph: m,
+          role: 'nominative',
+          shortTag: 'مبتدأ مرفوع',
+          examSummary:
+            'مبتدأ مرفوع وعلامة رفعه الضمة المقدّرة على ما قبل ياء المتكلم منع من ظهورها اشتغال المحل بحركة المناسبة؛ والياء ضمير متصل مبني على السكون في محل جر مضاف إليه.',
+          reasoning:
+            'أُضيف إلى ياء المتكلم فلم يُعرب إعراب الأسماء الخمسة، بل أُعرب بحركات مقدّرة.',
+          isVerb: false,
+          isRecognized: true,
+          inferredByPattern: false,
+          contextMeaning: m.lexicon?.meaning,
+          extraNote: 'الأسماء الخمسة تُشترط إضافتها إلى غير ياء المتكلم.',
+        });
+        continue;
+      }
+    }
+
+    // Phase 6: Simple Moral Emphasis (التوكيد المعنوي: نفسُه، عينُه، كلُّه، جميعُهم، كلاهما، كلتاهما)
+    if (
+      m.lexicon &&
+      ['نفس', 'عين', 'كل', 'جميع', 'كلا', 'كلتا'].includes(m.lexicon.normalized) &&
+      m.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj') &&
+      prev &&
+      isDefinite(prev) &&
+      prevAnalyzed &&
+      (prevAnalyzed.role === 'nominative' ||
+        prevAnalyzed.role === 'accusative' ||
+        prevAnalyzed.role === 'genitive')
+    ) {
+      const role = prevAnalyzed.role;
+      const roleLabel =
+        role === 'nominative'
+          ? 'مرفوع'
+          : role === 'accusative'
+          ? 'منصوب'
+          : 'مجرور';
+      const isKila = m.lexicon.normalized === 'كلا' || m.lexicon.normalized === 'كلتا';
+      const signText = isKila
+        ? role === 'nominative'
+          ? 'الألف لأنه ملحق بالمثنى'
+          : 'الياء لأنه ملحق بالمثنى'
+        : role === 'nominative'
+        ? 'الضمة الظاهرة'
+        : role === 'accusative'
+        ? 'الفتحة الظاهرة'
+        : 'الكسرة الظاهرة';
+      tokens.push({
+        morph: m,
+        role,
+        shortTag: `توكيد معنوي ${roleLabel}`,
+        examSummary: `توكيد معنوي ${roleLabel} وعلامة ${
+          role === 'nominative' ? 'رفعه' : role === 'accusative' ? 'نصبه' : 'جره'
+        } ${signText}${describeEncliticExtra(m, 'noun')}.`,
+        reasoning: `لفظ توكيد معنوي اتصل بضمير يعود على المؤكّد المعرفة «${prev.rawSurface}» فتبعه في إعرابه.`,
+        isVerb: false,
+        isRecognized: true,
+        inferredByPattern: false,
+        contextMeaning: m.lexicon.meaning,
+      });
+      continue;
+    }
+
     // 2. Standalone closed-class word (prepositions, demonstratives, relatives, vocatives, adverbs, etc.)
     if (m.closedClass && !m.hasPrepositionPrefix) {
       const cc = m.closedClass;
@@ -937,13 +1035,17 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         lastPrepLabel = m.rawSurface;
       } else if (cc.category === 'inna_sister') {
         inInnaClause = true;
-        seenMubtada = false;
+        // Phase 6: if pronoun is attached (إنَّهُ، لَيْتَنِي، لَعَلَّهُمْ), اسم إنّ is already filled
+        seenMubtada = m.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj');
         seenKhabar = false;
       } else if (cc.category === 'kana_sister') {
         inKanaClause = true;
-        seenMubtada = false;
+        // Phase 6: if subject pronoun is attached (كُنْتُ، كَانُوا، لَسْنَا), اسم كان is already filled
+        seenMubtada = m.enclitics.some((e) => e.role === 'subject_pronoun');
         seenKhabar = false;
-        if (m.normalized === 'ليس') seenNegation = true;
+        if (m.normalized === 'ليس' || m.normalized === 'لسنا' || m.normalized === 'لست') {
+          seenNegation = true;
+        }
       } else if (cc.category === 'negation' || cc.category === 'jussive') {
         seenNegation = true;
       } else if (cc.category === 'vocative') {
@@ -2280,6 +2382,138 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
   for (const hc of completedHalClauses) pushUniqueClause(hc);
   for (const cc of coordVerbClauses) pushUniqueClause(cc);
 
+  // Phase 6: Direct Speech Clause (جملة مقول القول) after قال / يقول / قيل / قالت / قالوا
+  const sayVerbIdx = tokens.findIndex(
+    (t) =>
+      t.isVerb &&
+      ['قال', 'يقول', 'قيل', 'قالت', 'قالوا', 'تقول'].includes(t.morph.normalized)
+  );
+  if (sayVerbIdx !== -1) {
+    const colonIdx = rawText.indexOf(':');
+    let quoteSegment = '';
+    if (colonIdx !== -1) {
+      quoteSegment = rawText.slice(colonIdx + 1).trim();
+    } else if (sayVerbIdx + 2 < rawWords.length) {
+      quoteSegment = rawWords.slice(sayVerbIdx + 2).join(' ').trim();
+    }
+    if (quoteSegment) {
+      const isPassiveSay =
+        tokens[sayVerbIdx].morph.normalized === 'قيل' || tokens[sayVerbIdx].morph.isPassiveVoice;
+      pushUniqueClause({
+        segment: quoteSegment,
+        iRab: isPassiveSay
+          ? 'جملة مقول القول في محل رفع نائب فاعل للفعل المبني للمجهول.'
+          : 'جملة مقول القول في محل نصب مفعول به.',
+        hasPlace: true,
+      });
+    }
+  }
+
+  // Phase 6: Basic Conditional Clauses (أسلوب الشرط: إنْ / مَنْ / إذا)
+  const firstTok = tokens[0];
+  if (
+    firstTok &&
+    (firstTok.morph.normalized === 'ان' ||
+      firstTok.morph.normalized === 'من' ||
+      firstTok.morph.normalized === 'اذا')
+  ) {
+    const verbIndices = tokens
+      .map((t, idx) => (t.isVerb ? idx : -1))
+      .filter((idx) => idx > 0);
+    if (verbIndices.length >= 2) {
+      const condStart = verbIndices[0];
+      const answerStart = verbIndices[1];
+      const condSeg = rawWords.slice(condStart, answerStart).join(' ');
+      const answerSeg = rawWords.slice(answerStart).join(' ');
+      const isIdha = firstTok.morph.normalized === 'اذا';
+      const hasFaAnswer = Boolean(tokens[answerStart]?.morph.proclitics.some((p) => p.normalized === 'ف'));
+
+      if (condSeg) {
+        pushUniqueClause({
+          segment: condSeg,
+          iRab: isIdha
+            ? 'جملة فعل الشرط في محل جر مضاف إليه بعد الظرف «إذا».'
+            : 'جملة فعل الشرط (لا محل لها من الإعراب).',
+          hasPlace: isIdha,
+        });
+      }
+      if (answerSeg) {
+        pushUniqueClause({
+          segment: answerSeg,
+          iRab: isIdha
+            ? 'جملة جواب الشرط غير الجازم لا محل لها من الإعراب.'
+            : hasFaAnswer
+            ? 'جملة جواب الشرط الجازم المقترن بالفاء في محل جزم.'
+            : 'جملة جواب الشرط الجازم غير المقترن بالفاء لا محل لها من الإعراب.',
+          hasPlace: !isIdha && hasFaAnswer,
+        });
+      }
+    }
+  }
+
+  // Phase 6: Build structured directed dependency links for Visual Sentence Tree & Auto-Tashkeel
+  const dependencies: DependencyLink[] = [];
+  let lastVerbIdx = -1;
+  let lastMubtadaIdx = -1;
+  let lastNasikhIdx = -1;
+  let lastPrepIdx = -1;
+
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const t = tokens[idx];
+    const tag = t.shortTag;
+
+    if (t.morph.closedClass?.category === 'preposition') {
+      lastPrepIdx = idx;
+      continue;
+    }
+    if (
+      t.morph.closedClass?.category === 'inna_sister' ||
+      t.morph.closedClass?.category === 'kana_sister'
+    ) {
+      lastNasikhIdx = idx;
+      continue;
+    }
+    if (t.isVerb) {
+      if (lastMubtadaIdx !== -1 && lastVerbIdx === -1) {
+        dependencies.push({ fromIndex: lastMubtadaIdx, toIndex: idx, label: 'خبر جملة فعلية', role: t.role });
+      }
+      lastVerbIdx = idx;
+      continue;
+    }
+    if (tag.includes('مبتدأ')) {
+      lastMubtadaIdx = idx;
+      continue;
+    }
+    if (tag.includes('فاعل') && lastVerbIdx !== -1) {
+      dependencies.push({ fromIndex: lastVerbIdx, toIndex: idx, label: tag.includes('نائب') ? 'نائب فاعل' : 'فاعل', role: t.role });
+    } else if (tag.includes('مفعول') && lastVerbIdx !== -1) {
+      dependencies.push({ fromIndex: lastVerbIdx, toIndex: idx, label: tag.includes('مطلق') ? 'مفعول مطلق' : tag.includes('لأجله') ? 'مفعول لأجله' : 'مفعول به', role: t.role });
+    } else if (tag.includes('حال') && lastVerbIdx !== -1) {
+      dependencies.push({ fromIndex: lastVerbIdx, toIndex: idx, label: 'حال', role: t.role });
+    } else if (tag.includes('اسم مجرور') && lastPrepIdx !== -1) {
+      dependencies.push({ fromIndex: lastPrepIdx, toIndex: idx, label: 'اسم مجرور', role: t.role });
+      lastPrepIdx = -1;
+    } else if (tag.includes('اسم إن') || tag.includes('اسم كان')) {
+      if (lastNasikhIdx !== -1) {
+        dependencies.push({ fromIndex: lastNasikhIdx, toIndex: idx, label: tag.includes('إن') ? 'اسم إنّ' : 'اسم كان', role: t.role });
+      }
+      lastMubtadaIdx = idx;
+    } else if (tag.includes('خبر')) {
+      const head = lastNasikhIdx !== -1 ? lastNasikhIdx : lastMubtadaIdx;
+      if (head !== -1) {
+        dependencies.push({ fromIndex: head, toIndex: idx, label: 'خبر', role: t.role });
+      }
+    } else if (tag.includes('مضاف إليه') && idx > 0) {
+      dependencies.push({ fromIndex: idx - 1, toIndex: idx, label: 'مضاف إليه', role: t.role });
+    } else if (tag.includes('نعت') && idx > 0) {
+      dependencies.push({ fromIndex: idx - 1, toIndex: idx, label: 'نعت', role: t.role });
+    } else if (tag.includes('توكيد') && idx > 0) {
+      dependencies.push({ fromIndex: idx - 1, toIndex: idx, label: 'توكيد', role: t.role });
+    } else if (tag.includes('بدل') && idx > 0) {
+      dependencies.push({ fromIndex: idx - 1, toIndex: idx, label: 'بدل', role: t.role });
+    }
+  }
+
   // Phase 5: Scored multi-hypothesis evaluation & optional runner-up alternateAnalysis
   let hypothesisScore = 0;
   let alternateAnalysis: AlternativeAnalysis | undefined;
@@ -2352,5 +2586,6 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
     unknownCount: unrecognizableCount,
     score: hypothesisScore,
     alternateAnalysis,
+    dependencies,
   };
 }

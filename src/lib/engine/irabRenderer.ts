@@ -4,6 +4,29 @@ import type { AnalyzedToken, SyntaxAnalysisResult } from './syntaxRules';
 
 const NOT_IN_LEXICON_AR = 'غير مدرج في المعجم المحلي بعد';
 
+/**
+ * Splits an Arabic vocalized token into [baseChar + trailingCombiningMarks] clusters
+ * so morpheme chips NEVER drop surface consonants (e.g., حَيَّيْتُ -> حَيَّيْ + تُ).
+ */
+function splitArabicClusters(raw: string): string[] {
+  return raw.match(/[\u0621-\u064A\u0671][\u064B-\u065F\u0670]*/g) || Array.from(raw);
+}
+
+function sliceVocalizedStem(
+  rawSurface: string,
+  proclitics: Array<{ normalized: string }>,
+  enclitics: Array<{ normalized: string }>
+): string {
+  const clusters = splitArabicClusters(rawSurface);
+  const proCount = proclitics.reduce((sum, p) => sum + p.normalized.length, 0);
+  const encCount = enclitics.reduce((sum, e) => sum + e.normalized.length, 0);
+  if (proCount === 0 && encCount === 0) return rawSurface;
+  if (proCount + encCount < clusters.length) {
+    return clusters.slice(proCount, clusters.length - encCount).join('');
+  }
+  return rawSurface;
+}
+
 function buildMorphemes(tok: AnalyzedToken): Morpheme[] {
   const m = tok.morph;
   const parts: Morpheme[] = [];
@@ -26,18 +49,12 @@ function buildMorphemes(tok: AnalyzedToken): Morpheme[] {
 
   const hasStrippedEnclitics = m.enclitics.length > 0;
   const hasStrippedProclitics = m.proclitics.length > 0;
-  const stripRawProclitic = (raw: string) =>
-    hasStrippedProclitics ? raw.replace(/^[وف][\u064E-\u0652]*/, '') : raw;
   const baseSegment =
-    m.isInferredPresentVerb
-      ? hasStrippedEnclitics
-        ? m.stem
-        : stripRawProclitic(m.rawSurface)
+    hasStrippedEnclitics || hasStrippedProclitics
+      ? sliceVocalizedStem(m.rawSurface, m.proclitics, m.enclitics)
       : m.closedClass?.surface
       ? m.closedClass.surface
-      : m.lexicon?.wordClass === 'verb' && !tok.isVerb
-      ? m.stem || m.rawSurface
-      : m.lexicon?.surface || m.stem || m.rawSurface;
+      : m.rawSurface || m.stem;
 
   parts.push({
     segment: baseSegment,
@@ -153,6 +170,7 @@ export function renderLocalEngineEntry(
     source: 'local_engine',
     sourceNote,
     words,
+    dependencies: syntax.dependencies,
     alternateAnalysis: syntax.alternateAnalysis,
     sentences:
       syntax.clauses && syntax.clauses.length > 0

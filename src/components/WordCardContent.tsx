@@ -81,8 +81,8 @@ export const WordCardContent: React.FC<WordCardContentProps> = ({
         style={{ borderColor: 'var(--border)' }}
       >
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-reading text-3xl font-bold leading-tight">{word.surface}</h3>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <h3 className="font-reading text-3xl font-normal tracking-normal leading-[1.9]">{word.surface}</h3>
             {showFullAnswer && (
               <span
                 className="text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap"
