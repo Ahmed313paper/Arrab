@@ -74,7 +74,7 @@ export const WordCardContent: React.FC<WordCardContentProps> = ({
   const showFullAnswer = !quizMode || quizRevealed;
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full min-h-0">
       {/* Header */}
       <div
         className="flex items-start justify-between gap-3 border-b pb-3"
@@ -255,7 +255,7 @@ export const WordCardContent: React.FC<WordCardContentProps> = ({
             </button>
           </div>
 
-          <div className="mt-4 flex-1 overflow-y-auto contain-scroll space-y-4 pb-3">
+          <div className="mt-4 flex-1 min-h-0 overflow-y-auto contain-scroll no-scrollbar space-y-4 pb-3" style={{ WebkitOverflowScrolling: 'touch' }}>
             {tab === 'syntax' ? (
               <>
                 {/* Layer 1: Exam Summary */}

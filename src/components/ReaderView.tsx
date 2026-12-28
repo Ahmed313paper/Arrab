@@ -43,6 +43,7 @@ interface ReaderViewProps {
   onToggleSaveEntry: () => void;
   onToggleReviewWord: (wordId: string, label: string) => void;
   onCopyText: (text: string) => void;
+  onCopyReviewSummary?: () => void;
   onQuizAnswer: (wordId: string, role: GrammarRole, isCorrect: boolean) => void;
   onQuizReveal: () => void;
   quizRevealed: boolean;
@@ -69,6 +70,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   onToggleSaveEntry,
   onToggleReviewWord,
   onCopyText,
+  onCopyReviewSummary,
   onQuizAnswer,
   onQuizReveal,
   quizRevealed,
@@ -311,13 +313,31 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             </div>
 
             {entry.source === 'local_engine' && (
-              <p
-                className="mb-2 text-center text-xs font-medium"
-                style={{ color: 'var(--warn)' }}
-                role="status"
-              >
-                {s.reader.localEngineNotice}
-              </p>
+              <div className="mb-2 flex items-center justify-center gap-2">
+                <p
+                  className="text-center text-xs font-medium"
+                  style={{ color: 'var(--warn)' }}
+                  role="status"
+                >
+                  {s.reader.localEngineNotice}
+                </p>
+                {onCopyReviewSummary && (
+                  <button
+                    type="button"
+                    onClick={onCopyReviewSummary}
+                    aria-label="نسخ تفاصيل التحليل للمراجعة"
+                    title="نسخ تفاصيل التحليل للمراجعة"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-opacity hover:opacity-80"
+                    style={{
+                      borderColor: 'var(--border)',
+                      color: 'var(--ink-secondary)',
+                      backgroundColor: 'var(--bg)',
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             )}
 
             <p className="text-xs text-center" style={{ color: 'var(--ink-muted)' }}>
@@ -434,7 +454,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
         {/* Desktop / Tablet Persistent Split Analysis Pane */}
         <aside
-          className="hidden md:block sticky top-20 rounded-xl border p-5 max-h-[calc(100vh-7rem)] overflow-hidden"
+          className="hidden md:flex md:flex-col sticky top-5 rounded-xl border p-5 max-h-[calc(100dvh-6.5rem)] overflow-hidden"
           style={{
             backgroundColor: 'var(--surface)',
             borderColor: 'var(--border)',
@@ -476,7 +496,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={activeWord.surface}
-            className="relative w-full max-h-[82vh] rounded-t-2xl border-t p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col contain-scroll animate-sheet-in z-[110] shadow-2xl"
+            className="relative w-full max-h-[82dvh] rounded-t-2xl border-t p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col min-h-0 contain-scroll animate-sheet-in z-[110] shadow-2xl"
             style={{
               backgroundColor: 'var(--surface)',
               borderColor: 'var(--border)',

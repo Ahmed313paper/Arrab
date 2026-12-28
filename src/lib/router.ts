@@ -166,7 +166,7 @@ export function routeInput({
 
   // 5. Unknown Multi-Word Prose ONLY -> local offline grammar engine
   if (tokens.length >= 2) {
-    const outcome = analyzeWithLocalEngine(trimmed);
+    const outcome = analyzeWithLocalEngine(trimmed, modeHint);
     if (outcome.confidence === 'low') {
       return { type: 'local_engine_low', query: trimmed, outcome };
     }

@@ -146,17 +146,24 @@ html[data-reading-font="sans"] {
 html, body {
   margin: 0;
   padding: 0;
+  height: 100%;
   background-color: var(--bg);
   color: var(--ink);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overscroll-behavior-y: none;
-  overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Hide scrollbars on app chrome (MIRVA Rule 2) */
+body {
+  overflow-x: clip;
+}
+
+#root {
+  height: 100%;
+}
+
+/* Hide scrollbars visually without disabling scrolling (MIRVA Rule 2) */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

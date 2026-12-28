@@ -1,7 +1,25 @@
+import { normalizeArabic } from '../arabicNormalize';
 import type { GrammarEntry } from '../../types/arrab';
 import { analyzeMorphology } from './morphology';
 import { renderLocalEngineEntry } from './irabRenderer';
 import { analyzeSentenceSyntax, type EngineConfidence } from './syntaxRules';
+import { suggestSentenceCorrection } from './typoSuggest';
+
+export const ENGINE_VERSION = '4.0.0';
+
+const MAX_ENGINE_CACHE = 100;
+const engineCache = new Map<string, LocalEngineOutcome>();
+
+/**
+ * Clears the bounded in-memory LRU cache (e.g., after importing a new corpus pack).
+ */
+export function clearEngineCache(): void {
+  engineCache.clear();
+}
+
+export function getEngineCacheSize(): number {
+  return engineCache.size;
+}
 
 export interface RecognizedWordChip {
   surface: string;
@@ -16,6 +34,7 @@ export interface LocalEngineOutcome {
   confidence: EngineConfidence;
   ambiguities: string[];
   recognizedWords: RecognizedWordChip[];
+  suggestion?: string;
 }
 
 /**
@@ -66,21 +85,59 @@ export function extractRecognizedWords(rawText: string): RecognizedWordChip[] {
 }
 
 /**
- * Phase 1 offline Arabic Grammar Engine entry point.
- * Pure, synchronous, zero network calls, zero external dependencies.
+ * Phase 4 offline Arabic Grammar Engine entry point.
+ * Pure, synchronous, bounded LRU cached, zero network calls.
  */
-export function analyzeWithLocalEngine(rawText: string): LocalEngineOutcome {
+export function analyzeWithLocalEngine(
+  rawText: string,
+  modeHint = 'prose'
+): LocalEngineOutcome {
   const trimmed = rawText.trim();
+  const cacheKey = `${modeHint}|${normalizeArabic(trimmed)}|${trimmed}`;
+
+  const cached = engineCache.get(cacheKey);
+  if (cached) {
+    // Refresh LRU recency order
+    engineCache.delete(cacheKey);
+    engineCache.set(cacheKey, cached);
+    return cached;
+  }
+
   const syntax = analyzeSentenceSyntax(trimmed);
   const entry = renderLocalEngineEntry(trimmed, syntax);
   const recognizedWords = extractRecognizedWords(trimmed);
+  const suggestion =
+    syntax.confidence === 'low' ? suggestSentenceCorrection(trimmed) : undefined;
 
-  return {
+  const outcome: LocalEngineOutcome = {
     entry,
     confidence: syntax.confidence,
     ambiguities: syntax.ambiguities,
     recognizedWords,
+    suggestion,
   };
+
+  if (engineCache.size >= MAX_ENGINE_CACHE) {
+    const oldestKey = engineCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      engineCache.delete(oldestKey);
+    }
+  }
+  engineCache.set(cacheKey, outcome);
+
+  return outcome;
+}
+
+/**
+ * Compact plain-text summary for quiet review/error reporting from ReaderView.
+ */
+export function buildLocalReviewSummary(entry: GrammarEntry): string {
+  const tags = entry.words.map((w) => `${w.surface}: ${w.shortTag}`).join(' | ');
+  return [
+    `ARRAB Local Engine v${ENGINE_VERSION}`,
+    `النص: ${entry.vocalizedText}`,
+    `الوسوم: ${tags}`,
+  ].join('\n');
 }
 
 /**

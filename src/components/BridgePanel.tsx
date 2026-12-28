@@ -20,6 +20,8 @@ interface BridgePanelProps {
   lang: LangMode;
   recognizedWords?: RecognizedWordChip[];
   ambiguities?: string[];
+  suggestion?: string;
+  onApplySuggestion?: (text: string) => void;
   onBack: () => void;
   onCopy: (text: string) => void;
   onOpenCorpusPacks: () => void;
@@ -35,6 +37,8 @@ export const BridgePanel: React.FC<BridgePanelProps> = ({
   lang,
   recognizedWords = [],
   ambiguities = [],
+  suggestion,
+  onApplySuggestion,
   onBack,
   onCopy,
   onOpenCorpusPacks,
@@ -125,6 +129,26 @@ export const BridgePanel: React.FC<BridgePanelProps> = ({
           <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
             {isPoetry ? s.bridge.notFoundPoetryDesc : s.bridge.notFoundDesc}
           </p>
+          {suggestion && !isPoetry && onApplySuggestion && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => onApplySuggestion(suggestion)}
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border px-3.5 py-1.5 text-sm font-semibold transition-opacity hover:opacity-85"
+                style={{
+                  borderColor: 'var(--brand)',
+                  backgroundColor: 'var(--brand-soft)',
+                  color: 'var(--accent-text)',
+                }}
+              >
+                <span>{lang === 'ar' ? 'هل تقصد:' : 'Did you mean:'}</span>
+                <span className="font-reading text-lg leading-none" dir="rtl">
+                  {suggestion}
+                </span>
+                <span>{lang === 'ar' ? '؟' : '?'}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Ambiguity notes if any */}

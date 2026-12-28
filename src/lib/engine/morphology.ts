@@ -3,7 +3,12 @@ import {
   CLOSED_CLASS_MAP,
   DIPTOTE_SET,
   FIVE_NOUNS_MAP,
+  NON_HUMAN_PLURAL_SET,
   OPEN_LEXICON_MAP,
+  PROTECTED_TA_NOUNS,
+  PURPOSE_VERBAL_NOUNS,
+  UNMARKED_FEMININE_SET,
+  VERBAL_NOUN_SET,
   type Animacy,
   type ClosedClassEntry,
   type OpenLexiconEntry,
@@ -37,7 +42,7 @@ export interface ProcliticSegment {
 export interface EncliticSegment {
   text: string;
   normalized: string;
-  role: 'pronoun_possessive_or_obj' | 'subject_pronoun' | 'feminine_ta' | 'verb_ending';
+  role: 'pronoun_possessive_or_obj' | 'subject_pronoun' | 'feminine_ta' | 'verb_ending' | 'prevention_nun';
   label: string;
 }
 
@@ -67,7 +72,21 @@ export interface MorphAnalysis {
   weakVerbType: WeakVerbType;
   /** True when word is a past verb with feminine تاء التأنيث الساكنة (e.g. رأت, قرأت) */
   hasFeminineTa: boolean;
-  /** True when verb or noun was recognized by morphological pattern rather than lexicon */
+  /** True when a noun is made definite by an attached possessive pronoun (معرّف بالإضافة) */
+  isDefiniteByIdafa: boolean;
+  /** True when word is a derived participle / state word (hal/na't cue) */
+  isDerivedParticiple: boolean;
+  /** True when word is a non-human plural (behaves as f-sg for agreement) */
+  isNonHumanPlural: boolean;
+  /** True when word is a singular imperative verb (e.g., اكتب, اقرأ, اجتهد) */
+  isImperativeVerb: boolean;
+  /** True ONLY when explicit vocalization marks passive voice (كُتِبَ / يُكْتَبُ) */
+  isPassiveVoice: boolean;
+  /** True when word is a verbal noun (مصدر) usable as مفعول مطلق */
+  isVerbalNoun: boolean;
+  /** True when word is a common purpose verbal noun (مفعول لأجله) */
+  isPurposeNoun: boolean;
+  /** True when word was recognized by morphological pattern rather than lexicon */
   inferredByPattern: boolean;
   inferredPatternLabel?: string;
   inferredWordClass?: 'noun' | 'verb';
@@ -76,6 +95,48 @@ export interface MorphAnalysis {
   genderHint?: 'm' | 'f';
   closedClass?: ClosedClassEntry;
   lexicon?: OpenLexiconEntry;
+}
+
+const IMPERATIVE_MAP: Record<string, { surface: string; transitivity: Transitivity; root: string; meaning: string }> = {
+  اكتب: { surface: 'اكْتُبْ', transitivity: 'transitive', root: 'ك-ت-ب', meaning: 'أمر بالكتابة.' },
+  اقرا: { surface: 'اقْرَأْ', transitivity: 'transitive', root: 'ق-ر-أ', meaning: 'أمر بالقراءة.' },
+  ادرس: { surface: 'ادْرُسْ', transitivity: 'transitive', root: 'د-ر-س', meaning: 'أمر بالدراسة.' },
+  اجتهد: { surface: 'اجْتَهِدْ', transitivity: 'intransitive', root: 'ج-ه-د', meaning: 'أمر ببذل الجهد والجد.' },
+  اجلس: { surface: 'اجْلِسْ', transitivity: 'intransitive', root: 'ج-ل-س', meaning: 'أمر بالجلوس.' },
+  انهض: { surface: 'انْهَضْ', transitivity: 'intransitive', root: 'ن-ه-ض', meaning: 'أمر بالنهوض.' },
+  احفظ: { surface: 'احْفَظْ', transitivity: 'transitive', root: 'ح-ف-ظ', meaning: 'أمر بالحفظ.' },
+  افتح: { surface: 'افْتَحْ', transitivity: 'transitive', root: 'ف-ت-ح', meaning: 'أمر بالفتح.' },
+  اغلق: { surface: 'اغْلِقْ', transitivity: 'transitive', root: 'غ-ل-ق', meaning: 'أمر بالإغلاق.' },
+  اسمع: { surface: 'اسْمَعْ', transitivity: 'transitive', root: 'س-م-ع', meaning: 'أمر بالاستماع.' },
+  استمع: { surface: 'اسْتَمِعْ', transitivity: 'intransitive', root: 'س-م-ع', meaning: 'أمر بالإصغاء.' },
+  انظر: { surface: 'انْظُرْ', transitivity: 'intransitive', root: 'ن-ظ-ر', meaning: 'أمر بالنظر.' },
+  اذهب: { surface: 'اذْهَبْ', transitivity: 'intransitive', root: 'ذ-ه-ب', meaning: 'أمر بالذهاب.' },
+  اشرب: { surface: 'اشْرَبْ', transitivity: 'transitive', root: 'ش-ر-ب', meaning: 'أمر بالشرب.' },
+  اعمل: { surface: 'اعْمَلْ', transitivity: 'intransitive', root: 'ع-م-ل', meaning: 'أمر بالعمل.' },
+  احترم: { surface: 'احْتَرِمْ', transitivity: 'transitive', root: 'ح-ر-م', meaning: 'أمر بالاحترام والتوقير.' },
+};
+
+/**
+ * Strict vocalized-only passive voice detector.
+ * NEVER guesses passive voice on unvocalized bare verbs.
+ */
+function detectVocalizedPassive(rawWord: string, isPresent: boolean): boolean {
+  const clean = rawWord.replace(/^[وف][\u064E-\u0652]*/, '');
+  // Must actually contain explicit Damma plus either Kasra (past) or Fatha (present)
+  if (!clean.includes('\u064F')) return false;
+  const syllables = clean.match(/[\u0621-\u064A][\u064B-\u065F\u0670]*/g);
+  if (!syllables || syllables.length < 3) return false;
+  const first = syllables[0];
+  const penult = syllables[syllables.length - 2];
+  if (isPresent) {
+    return (
+      syllables.length >= 4 &&
+      /^[يتنأ]/.test(first) &&
+      first.includes('\u064F') &&
+      penult.includes('\u064E')
+    );
+  }
+  return first.includes('\u064F') && penult.includes('\u0650');
 }
 
 const NO_STRIP_INITIAL = new Set([
@@ -189,7 +250,7 @@ function lookupStem(stem: string): OpenLexiconEntry | undefined {
   return OPEN_LEXICON_MAP[stem];
 }
 
-function resolveLexiconStem(stem: string): {
+function resolveLexiconStem(stem: string, rawWord = ''): {
   lexicon?: OpenLexiconEntry;
   isPresentVerb: boolean;
   presentPrefix?: string;
@@ -204,6 +265,22 @@ function resolveLexiconStem(stem: string): {
   // Exact match
   const direct = lookupStem(stem);
   if (direct) {
+    // Disambiguate 1st-person present prefix أ (e.g., أَحْتَرِمُ / أستمع) vs past hamzat al-wasl ا (احْتَرَمَ / استمع)
+    const strippedRaw = rawWord.replace(/^[وف][\u064E-\u0652]*/, '');
+    if (
+      direct.wordClass === 'verb' &&
+      strippedRaw.startsWith('أ') &&
+      !direct.surface.startsWith('أ') &&
+      /^ا(?:ست|ن|.ت)/.test(direct.normalized)
+    ) {
+      const rawPres = direct.presentForm || '';
+      const finalWeak: WeakVerbType = rawPres.includes('ى')
+        ? 'present_alif'
+        : rawPres.endsWith('و') || rawPres.endsWith('ي')
+        ? 'present_waw_ya'
+        : 'none';
+      return { lexicon: direct, isPresentVerb: true, presentPrefix: 'أ', weakVerbType: finalWeak };
+    }
     let weakVerbType: WeakVerbType = 'none';
     if (direct.wordClass === 'verb' && (direct.normalized.endsWith('ي') || direct.normalized.endsWith('ا'))) {
       weakVerbType = 'past_alif';
@@ -211,23 +288,46 @@ function resolveLexiconStem(stem: string): {
     return { lexicon: direct, isPresentVerb: false, weakVerbType };
   }
 
-  // Exact present tense form in lexicon
+  // Exact present tense form in lexicon (also swaps ي <-> ت/ن/أ so أحترم/نقرأ/تكتب resolve!)
   const exactPresent = PRESENT_TO_PAST_CACHE.get(stem);
   if (exactPresent) {
     const rawPres = exactPresent.presentForm || '';
-    const weakVerbType: WeakVerbType =
-      rawPres.endsWith('ى') || (stem.endsWith('ي') && normalizeArabic(rawPres).endsWith('ي') && /[\u064E]ى$/.test(rawPres))
-        ? 'present_alif'
-        : rawPres.endsWith('و') || rawPres.endsWith('ي')
-        ? 'present_waw_ya'
-        : 'none';
-    // Better check directly on vocalized presentForm
     const finalWeak: WeakVerbType = rawPres.includes('ى')
       ? 'present_alif'
       : rawPres.endsWith('و') || rawPres.endsWith('ي')
       ? 'present_waw_ya'
-      : weakVerbType;
+      : 'none';
     return { lexicon: exactPresent, isPresentVerb: true, presentPrefix: stem[0], weakVerbType: finalWeak };
+  }
+  if (stem.length >= 4 && /^[يتنا]/.test(stem) && !NO_PRESENT_WORDS.has(stem)) {
+    const yaVariant = 'ي' + stem.slice(1);
+    const altPresent = PRESENT_TO_PAST_CACHE.get(yaVariant);
+    if (altPresent) {
+      const rawPres = altPresent.presentForm || '';
+      const finalWeak: WeakVerbType = rawPres.includes('ى')
+        ? 'present_alif'
+        : rawPres.endsWith('و') || rawPres.endsWith('ي')
+        ? 'present_waw_ya'
+        : 'none';
+      return { lexicon: altPresent, isPresentVerb: true, presentPrefix: stem[0], weakVerbType: finalWeak };
+    }
+  }
+
+  // Restore weak final on stripped verb stem (e.g., اشتري -> اشترى, مشي -> مشى, دعو -> دعا, راي -> رأى)
+  if (stem.length >= 3 && (stem.endsWith('ي') || stem.endsWith('و'))) {
+    const restoredKey = stem.endsWith('ي') ? stem : stem.slice(0, -1) + 'ا';
+    const restoredHit = OPEN_LEXICON_MAP[restoredKey];
+    if (restoredHit && restoredHit.wordClass === 'verb') {
+      return { lexicon: restoredHit, isPresentVerb: false, weakVerbType: 'past_alif' };
+    }
+  }
+
+  // Restore geminate verb stem (e.g., مرر -> مر, ردد -> رد, عدد -> عد, مدد -> مد)
+  if (stem.length === 3 && stem[1] === stem[2]) {
+    const gemHit = OPEN_LEXICON_MAP[stem.slice(0, 2)];
+    if (gemHit && gemHit.wordClass === 'verb') {
+      return { lexicon: gemHit, isPresentVerb: false, weakVerbType: 'none' };
+    }
   }
 
   // Weak apocopated jussive form (e.g., يمشِ, يدعُ, يسعَ, يرَ)
@@ -533,7 +633,11 @@ const PRONOUN_SUFFIX_SPECS: Array<{
   role: EncliticSegment['role'];
 }> = [
   { suffix: 'هما', label: 'ضمير متصل (مثنى الغائب)', role: 'pronoun_possessive_or_obj' },
+  { suffix: 'تما', label: 'تاء الفاعل للمثنى', role: 'subject_pronoun' },
   { suffix: 'كم', label: 'ضمير متصل (جمع المخاطبين)', role: 'pronoun_possessive_or_obj' },
+  { suffix: 'كن', label: 'ضمير متصل (جمع المخاطبات)', role: 'pronoun_possessive_or_obj' },
+  { suffix: 'تم', label: 'تاء الفاعل لجمع المخاطبين', role: 'subject_pronoun' },
+  { suffix: 'تن', label: 'تاء الفاعل لجمع المخاطبات', role: 'subject_pronoun' },
   { suffix: 'هن', label: 'ضمير متصل (جمع الغائبات)', role: 'pronoun_possessive_or_obj' },
   { suffix: 'هم', label: 'ضمير متصل (جمع الغائبين)', role: 'pronoun_possessive_or_obj' },
   { suffix: 'ها', label: 'ضمير متصل (مفردة غائبة)', role: 'pronoun_possessive_or_obj' },
@@ -627,10 +731,18 @@ function stripEnclitics(
     };
   }
 
+  const openHit = OPEN_LEXICON_MAP[stem];
+  const isHaPossessiveHomograph =
+    Boolean(openHit) &&
+    stem.endsWith('ه') &&
+    rawSurface.replace(/[\u064B-\u065F\u0670]+$/g, '').endsWith('ه') &&
+    openHit.surface.endsWith('ة') &&
+    Boolean(OPEN_LEXICON_MAP[stem.slice(0, -1)]);
+
   if (
     CLOSED_CLASS_MAP[stem] ||
     FIVE_NOUNS_MAP[stem] ||
-    OPEN_LEXICON_MAP[stem] ||
+    (openHit && !isHaPossessiveHomograph) ||
     PRESENT_TO_PAST_CACHE.has(stem)
   ) {
     return { stem, enclitics: [], hasFeminineTa: false, isFiveVerbs: false };
@@ -662,10 +774,31 @@ function stripEnclitics(
     const candidate = stem.slice(0, -spec.suffix.length);
     if (candidate.length < 2) continue;
 
-    // Distinguish explicit تاء الفاعل (تُ/تَ/تِ) from تاء التأنيث الساكنة (تْ)
-    if (spec.suffix === 'ت') {
+    // Support plural subject suffixes (تم / تما / تن) on verbs
+    if (['تم', 'تما', 'تن'].some((s) => spec.suffix === s)) {
       const resolved = resolveLexiconStem(candidate);
       if (resolved.lexicon && resolved.lexicon.wordClass === 'verb') {
+        return {
+          stem: candidate,
+          enclitics: [
+            {
+              text: spec.suffix,
+              normalized: spec.suffix,
+              role: 'subject_pronoun',
+              label: 'تاء الفاعل (ضمير رفع متصل)',
+            },
+          ],
+          hasFeminineTa: false,
+          isFiveVerbs: false,
+        };
+      }
+    }
+
+    // Distinguish explicit تاء الفاعل (تُ/تَ/تِ) from تاء التأنيث الساكنة (تْ)
+    if (spec.suffix === 'ت') {
+      if (PROTECTED_TA_NOUNS.has(stem)) continue;
+      const resolved = resolveLexiconStem(candidate);
+      if (resolved.lexicon && (resolved.lexicon.wordClass === 'verb' || resolved.lexicon.verbEntry)) {
         const hasTaSukun = /تْ$/.test(rawSurface);
         const hasTaVowel = /ت[\u064E\u064F\u0650]$/.test(rawSurface);
         if (hasTaVowel && !hasTaSukun) {
@@ -687,10 +820,10 @@ function stripEnclitics(
           stem: candidate,
           enclitics: [
             {
-              text: 'تْ',
+              text: 'ت',
               normalized: 'ت',
               role: 'feminine_ta',
-              label: 'تاء التأنيث الساكنة (أو تاء الفاعل حسب الضبط)',
+              label: 'تاء التأنيث الساكنة (أو تاء الفاعل حسب السياق)',
             },
           ],
           hasFeminineTa: hasTaSukun || !hasTaVowel,
@@ -700,7 +833,36 @@ function stripEnclitics(
     }
 
     const resolved = resolveLexiconStem(candidate);
-    if (resolved.lexicon) {
+    if (spec.suffix === 'ني') {
+      const verbInf = !resolved.lexicon ? inferUnseenVerbPattern(rawSurface, candidate) : null;
+      const isVerbBase =
+        resolved.isPresentVerb ||
+        resolved.lexicon?.wordClass === 'verb' ||
+        Boolean(resolved.lexicon?.verbEntry) ||
+        Boolean(verbInf?.isVerb);
+      if (isVerbBase) {
+        return {
+          stem: candidate,
+          enclitics: [
+            {
+              text: 'نِ',
+              normalized: 'ن',
+              role: 'prevention_nun',
+              label: 'نون الوقاية (حرف لا محل له من الإعراب)',
+            },
+            {
+              text: 'ي',
+              normalized: 'ي',
+              role: 'pronoun_possessive_or_obj',
+              label: 'ياء المتكلم (مفعول به)',
+            },
+          ],
+          hasFeminineTa: false,
+          isFiveVerbs: false,
+        };
+      }
+    }
+    if (resolved.lexicon || FIVE_NOUNS_MAP[candidate]) {
       return {
         stem: candidate,
         enclitics: [
@@ -890,8 +1052,60 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
       isFiveVerbs: false,
       weakVerbType: 'none',
       hasFeminineTa: false,
+      isDefiniteByIdafa: false,
+      isDerivedParticiple: false,
+      isNonHumanPlural: false,
+      isImperativeVerb: false,
+      isPassiveVoice: false,
+      isVerbalNoun: false,
+      isPurposeNoun: false,
       inferredByPattern: false,
       closedClass: exactClosed,
+    };
+  }
+
+  // 1b. Exact imperative singular verb check (اكتب، اقرأ، ادرس، اجتهد...)
+  // Guard: explicit hamzat al-qat أ (e.g. أَحْتَرِمُ / أحترم) is 1st-person present, NOT imperative!
+  const impHit = IMPERATIVE_MAP[normalized];
+  const startsWithExplicitQatA = rawSurface.replace(/^[وف][\u064E-\u0652]*/, '').startsWith('أ');
+  if (impHit && !startsWithExplicitQatA && !/[\u064E\u064F\u0650]$/.test(rawSurface)) {
+    return {
+      rawSurface,
+      normalized,
+      proclitics: [],
+      stem: normalized,
+      enclitics: [],
+      hasDefiniteAl: false,
+      hasPrepositionPrefix: false,
+      hasConjunctionPrefix: false,
+      numberCategory: 'singular',
+      nounSubtype: 'regular',
+      isDiptote: false,
+      hasTanweenFath,
+      hasTanweenDamm,
+      hasTanweenKasr,
+      looksAccusativeTanweenAlif: false,
+      isInferredPresentVerb: false,
+      isFiveVerbs: false,
+      weakVerbType: 'none',
+      hasFeminineTa: false,
+      isDefiniteByIdafa: false,
+      isDerivedParticiple: false,
+      isNonHumanPlural: false,
+      isImperativeVerb: true,
+      isPassiveVoice: false,
+      isVerbalNoun: false,
+      isPurposeNoun: false,
+      inferredByPattern: false,
+      lexicon: {
+        surface: impHit.surface,
+        normalized,
+        wordClass: 'verb',
+        transitivity: impHit.transitivity,
+        transitive: impHit.transitivity !== 'intransitive',
+        root: impHit.root,
+        meaning: impHit.meaning,
+      },
     };
   }
 
@@ -919,8 +1133,16 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
       isFiveVerbs: false,
       weakVerbType: 'none',
       hasFeminineTa: false,
+      isDefiniteByIdafa: true,
+      isDerivedParticiple: false,
+      isNonHumanPlural: false,
+      isImperativeVerb: false,
+      isPassiveVoice: false,
+      isVerbalNoun: false,
+      isPurposeNoun: false,
       inferredByPattern: false,
       inferredAnimacy: 'human',
+      genderHint: 'm',
       lexicon: {
         surface: fiveHit.baseSurface,
         normalized,
@@ -949,7 +1171,7 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
   const enc = stripEnclitics(rawSurface, stemForEnc, pro.hasDefiniteAl);
 
   // 5. Stem lexicon / present verb / apocopated weak lookup
-  const stemResolved = resolveLexiconStem(enc.stem);
+  const stemResolved = resolveLexiconStem(enc.stem, rawSurface);
   const closedAfterStrip = CLOSED_CLASS_MAP[enc.stem];
 
   // 6. Unseen verb & noun morphological pattern inference
@@ -1001,7 +1223,7 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
     }
   }
 
-  // 7. Number & Case-marker subtype (maqsur / manqus / diptote)
+  // 7. Number & Case-marker subtype (five_nouns / maqsur / manqus / diptote)
   const numberCategory = detectNumberCategory(
     rawSurface,
     stemForEnc,
@@ -1009,8 +1231,18 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
     stemResolved.lexicon
   );
 
+  const attachedFiveHit =
+    FIVE_NOUNS_MAP[enc.stem] ||
+    (enc.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj')
+      ? FIVE_NOUNS_MAP[normalized.slice(0, -1)]
+      : undefined);
+
   let nounSubtype: NounSubtype = 'regular';
-  if (stemResolved.lexicon?.nounSubtype) {
+  let fiveNounCase: 'nominative' | 'accusative' | 'genitive' | undefined;
+  if (attachedFiveHit) {
+    nounSubtype = 'five_nouns';
+    fiveNounCase = attachedFiveHit.caseHint;
+  } else if (stemResolved.lexicon?.nounSubtype) {
     nounSubtype = stemResolved.lexicon.nounSubtype;
   } else if (
     (stemResolved.lexicon?.wordClass === 'noun' || inferredWordClass === 'noun') &&
@@ -1031,8 +1263,39 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
     stemResolved.lexicon?.diptoteReason || DIPTOTE_SET[diptoteKey] || DIPTOTE_SET[pro.stem];
   const isDiptote = Boolean(stemResolved.lexicon?.diptote || diptoteReason);
 
+  const stemBaseKey = stemResolved.lexicon?.normalized || enc.stem;
+  const isNounWithPossessive =
+    !stemResolved.isPresentVerb &&
+    stemResolved.lexicon?.wordClass !== 'verb' &&
+    !inferredWordClass?.includes('verb') &&
+    enc.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj');
+  const isDefiniteByIdafa = isNounWithPossessive;
+  const isDerivedParticiple = Boolean(stemResolved.lexicon?.isDerivedParticiple);
+  const isNonHumanPlural =
+    NON_HUMAN_PLURAL_SET.has(stemBaseKey) ||
+    NON_HUMAN_PLURAL_SET.has(enc.stem) ||
+    Boolean(stemResolved.lexicon?.isNonHumanPlural);
+  const isVerbalNoun =
+    Boolean(stemResolved.lexicon?.isVerbalNoun) ||
+    VERBAL_NOUN_SET.has(stemBaseKey) ||
+    VERBAL_NOUN_SET.has(enc.stem);
+  const isPurposeNoun =
+    PURPOSE_VERBAL_NOUNS.has(stemBaseKey) ||
+    PURPOSE_VERBAL_NOUNS.has(enc.stem) ||
+    PURPOSE_VERBAL_NOUNS.has(normalized);
+  const isVerbLike =
+    Boolean(isInferredPresentVerb) ||
+    stemResolved.lexicon?.wordClass === 'verb' ||
+    inferredWordClass === 'verb';
+  const isPassiveVoice =
+    isVerbLike && !pro.hasDefiniteAl && !pro.hasPrepositionPrefix
+      ? detectVocalizedPassive(rawSurface, isInferredPresentVerb)
+      : false;
+
   const genderHint: 'm' | 'f' | undefined =
     stemResolved.lexicon?.gender ||
+    (UNMARKED_FEMININE_SET.has(stemBaseKey) || UNMARKED_FEMININE_SET.has(enc.stem) ? 'f' : undefined) ||
+    (isNonHumanPlural ? 'f' : undefined) ||
     (rawSurface.endsWith('ة') || enc.stem.endsWith('ات') || enc.enclitics.some((e) => e.normalized === 'ات')
       ? 'f'
       : undefined);
@@ -1048,6 +1311,7 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
     hasConjunctionPrefix: pro.hasConjunctionPrefix,
     numberCategory,
     nounSubtype,
+    fiveNounCase,
     isDiptote,
     diptoteReason,
     hasTanweenFath,
@@ -1059,6 +1323,13 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
     isFiveVerbs: enc.isFiveVerbs,
     weakVerbType,
     hasFeminineTa: enc.hasFeminineTa,
+    isDefiniteByIdafa,
+    isDerivedParticiple,
+    isNonHumanPlural,
+    isImperativeVerb: false,
+    isPassiveVoice,
+    isVerbalNoun,
+    isPurposeNoun,
     inferredByPattern,
     inferredPatternLabel,
     inferredWordClass,

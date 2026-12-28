@@ -160,7 +160,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         ) : (
           <div
-            className="rounded-xl border divide-y overflow-hidden"
+            className="rounded-xl border divide-y overflow-clip"
             style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
           >
             {reviewItems.map((bm) => {
@@ -212,7 +212,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       ) : (
         <div
-          className="rounded-xl border divide-y overflow-hidden"
+          className="rounded-xl border divide-y overflow-clip"
           style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
         >
           {filteredEntries.map((entry) => {

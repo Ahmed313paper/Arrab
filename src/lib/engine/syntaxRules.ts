@@ -1,5 +1,5 @@
 import type { GrammarRole } from '../../types/arrab';
-import { hasHemistichSeparator } from '../arabicNormalize';
+import { hasHemistichSeparator, normalizeRoot } from '../arabicNormalize';
 import type { Animacy } from './lexiconTables';
 import { analyzeMorphology, type MorphAnalysis } from './morphology';
 
@@ -20,8 +20,15 @@ export interface AnalyzedToken {
   extraNote?: string;
 }
 
+export interface ParsedClause {
+  segment: string;
+  iRab: string;
+  hasPlace: boolean;
+}
+
 export interface SyntaxAnalysisResult {
   tokens: AnalyzedToken[];
+  clauses: ParsedClause[];
   sentenceType: 'verbal' | 'nominal' | 'fragment';
   sentenceNote: string;
   confidence: EngineConfidence;
@@ -116,14 +123,45 @@ function isInanimateLike(m: MorphAnalysis): boolean {
   return a === 'inanimate' || a === 'abstract' || a === 'place';
 }
 
+function isFeminineToken(m: MorphAnalysis): boolean {
+  if (m.genderHint === 'f') return true;
+  if (m.isNonHumanPlural) return true;
+  if (m.rawSurface.endsWith('ة')) return true;
+  if (m.numberCategory === 'sound_fem_plural') return true;
+  if (m.normalized.endsWith('اء') && m.lexicon?.gender !== 'm') return true;
+  return false;
+}
+
+function getEffectiveGender(m: MorphAnalysis): 'm' | 'f' | undefined {
+  if (m.isNonHumanPlural) return 'f';
+  if (m.genderHint) return m.genderHint;
+  if (m.rawSurface.endsWith('ة') || m.numberCategory === 'sound_fem_plural') return 'f';
+  if (m.lexicon?.gender) return m.lexicon.gender;
+  return undefined;
+}
+
+function agreesInGender(noun: MorphAnalysis, adj: MorphAnalysis): boolean {
+  const ng = getEffectiveGender(noun);
+  const ag = getEffectiveGender(adj);
+  if (!ng || !ag) return true;
+  return ng === ag;
+}
+
 function isDefinite(m: MorphAnalysis): boolean {
   if (m.hasDefiniteAl) return true;
+  if (m.isDefiniteByIdafa) return true;
   if (m.lexicon?.wordClass === 'proper_noun') return true;
   if (m.closedClass?.category === 'pronoun') return true;
   if (m.closedClass?.category === 'demonstrative') return true;
   if (m.closedClass?.category === 'relative') return true;
   if (m.nounSubtype === 'five_nouns') return true;
-  if (m.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj')) return true;
+  if (
+    m.lexicon?.wordClass !== 'verb' &&
+    !m.isInferredPresentVerb &&
+    m.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj')
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -131,14 +169,32 @@ function isBareNounLike(m: MorphAnalysis): boolean {
   if (m.closedClass) return false;
   if (m.hasPrepositionPrefix) return false;
   if (m.isInferredPresentVerb) return false;
+  if (m.isImperativeVerb) return false;
   if (m.lexicon?.wordClass === 'verb') return false;
   if (m.inferredWordClass === 'verb') return false;
   return true;
 }
 
+function isPositivelyNominal(m: MorphAnalysis): boolean {
+  if (m.closedClass) {
+    return ['pronoun', 'demonstrative', 'relative', 'interrogative', 'adverb'].includes(
+      m.closedClass.category
+    );
+  }
+  if (m.hasPrepositionPrefix || m.hasDefiniteAl || m.isDefiniteByIdafa) return true;
+  if (m.nounSubtype === 'five_nouns' || m.isDiptote) return true;
+  if (m.lexicon && (m.lexicon.wordClass === 'noun' || m.lexicon.wordClass === 'proper_noun')) {
+    return true;
+  }
+  if (m.inferredByPattern && m.inferredWordClass === 'noun') return true;
+  return false;
+}
+
 function isVerbToken(m: MorphAnalysis, idx: number, prev?: MorphAnalysis): boolean {
   if (m.closedClass) return false;
   if (m.hasDefiniteAl || m.hasPrepositionPrefix) return false;
+  if (m.isImperativeVerb) return true;
+  if (m.isDefiniteByIdafa) return false;
   if (m.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj' && m.lexicon?.wordClass === 'noun')) {
     return false;
   }
@@ -153,7 +209,9 @@ function isVerbToken(m: MorphAnalysis, idx: number, prev?: MorphAnalysis): boole
     if (idx === 0) return true;
     if (
       prev?.closedClass &&
-      ['conjunction', 'subjunctive', 'jussive', 'negation'].includes(prev.closedClass.category)
+      ['conjunction', 'subjunctive', 'jussive', 'negation', 'interrogative', 'vocative'].includes(
+        prev.closedClass.category
+      )
     ) {
       return true;
     }
@@ -161,44 +219,112 @@ function isVerbToken(m: MorphAnalysis, idx: number, prev?: MorphAnalysis): boole
   return false;
 }
 
+function isDualRelative(m: MorphAnalysis): boolean {
+  return ['اللذان', 'اللذين', 'اللتان', 'اللتين'].includes(m.normalized);
+}
+
 function describeEncliticExtra(m: MorphAnalysis, kind: 'noun' | 'verb'): string {
+  const hasWiqaya = m.enclitics.some((e) => e.role === 'prevention_nun');
   const pronoun = m.enclitics.find((e) => e.role === 'pronoun_possessive_or_obj');
   if (!pronoun) return '';
   if (kind === 'verb') {
+    if (hasWiqaya) {
+      return '؛ والنون للوقاية حرف مبني على الكسر لا محل له من الإعراب، والياء ضمير متصل مبني على السكون في محل نصب مفعول به';
+    }
     return `؛ والضمير المتصل «${pronoun.text}» مبني في محل نصب مفعول به`;
   }
-  return `؛ والضمير المتصل «${pronoun.text}» مبني في محل جر مضاف إليه`;
+  return `؛ وهو مضاف (معرّف بالإضافة)، والضمير المتصل «${pronoun.text}» مبني في محل جر مضاف إليه`;
 }
+
+function resolveImpliedPronoun(
+  m: MorphAnalysis,
+  hasFeminineSubjectHint: boolean,
+  hasSecondPersonHint = false
+): { label: string; obligation: 'وجوباً' | 'جوازاً' | '' } {
+  if (m.isImperativeVerb) return { label: '«أنتَ»', obligation: 'وجوباً' };
+  const prefix = m.inferredPresentPrefix || (m.isInferredPresentVerb ? m.stem[0] : undefined);
+  if (m.hasFeminineTa || m.weakVerbType === 'past_alif_ta') {
+    return { label: '«هي»', obligation: 'جوازاً' };
+  }
+  if (prefix === 'أ' || prefix === 'ا') return { label: '«أنا»', obligation: 'وجوباً' };
+  if (prefix === 'ن') return { label: '«نحن»', obligation: 'وجوباً' };
+  if (prefix === 'ت') {
+    if (hasFeminineSubjectHint) return { label: '«هي»', obligation: 'جوازاً' };
+    if (hasSecondPersonHint) return { label: '«أنتَ»', obligation: 'وجوباً' };
+    return { label: '«أنتَ» أو «هي» بحسب المخاطب أو العائد', obligation: '' };
+  }
+  if (prefix === 'ي') return { label: '«هو»', obligation: 'جوازاً' };
+  return hasFeminineSubjectHint
+    ? { label: '«هي»', obligation: 'جوازاً' }
+    : { label: '«هو»', obligation: 'جوازاً' };
+}
+
+function formatImpliedSentence(
+  m: MorphAnalysis,
+  hasFeminineSubjectHint: boolean,
+  hasSecondPersonHint = false
+): string {
+  const { label, obligation } = resolveImpliedPronoun(m, hasFeminineSubjectHint, hasSecondPersonHint);
+  return obligation
+    ? `والفاعل ضمير مستتر ${obligation} تقديره ${label}.`
+    : `والفاعل ضمير مستتر تقديره ${label}.`;
+}
+
+type VerbMood = 'indicative' | 'subjunctive' | 'jussive';
 
 function describeVerb(
   m: MorphAnalysis,
   prev: MorphAnalysis | undefined,
-  nextMorph: MorphAnalysis | undefined
+  nextMorph: MorphAnalysis | undefined,
+  opts: {
+    hasFeminineSubjectHint: boolean;
+    hasSecondPersonHint?: boolean;
+    treatTaAsFeminine?: boolean;
+    treatTaAsSubject?: boolean;
+    inheritedMood?: VerbMood;
+  }
 ): {
   shortTag: string;
   examSummary: string;
   reasoning: string;
   elidedOrImplied?: string;
+  mood: VerbMood;
+  isPassive: boolean;
 } {
-  const hasObjPronoun = m.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj');
-  const hasSubjPronoun = m.enclitics.some((e) => e.role === 'subject_pronoun');
-  const hasFemTa = m.hasFeminineTa;
-  const isSubj = prev?.closedClass?.category === 'subjunctive';
+  const hasSubjPronoun = m.enclitics.some((e) => e.role === 'subject_pronoun') || Boolean(opts.treatTaAsSubject);
+  const hasFemTa = Boolean(opts.treatTaAsFeminine) && !opts.treatTaAsSubject;
+  const isSubj = prev?.closedClass?.category === 'subjunctive' || opts.inheritedMood === 'subjunctive';
   const isJuss =
     prev?.closedClass?.category === 'jussive' ||
-    (prev?.normalized === 'لا' && m.isInferredPresentVerb && m.weakVerbType === 'jussive_apocopated');
+    (prev?.normalized === 'لا' && m.isInferredPresentVerb && m.weakVerbType === 'jussive_apocopated') ||
+    opts.inheritedMood === 'jussive';
+
+  // Imperative singular verb (اكتبْ, اقرأْ, ادرسْ)
+  if (m.isImperativeVerb) {
+    return {
+      shortTag: 'فعل أمر',
+      examSummary: `فعل أمر مبني على السكون الظاهر${describeEncliticExtra(m, 'verb')}.`,
+      reasoning: 'فعل الأمر الصحيح الآخر المفرد يُبنى على السكون.',
+      elidedOrImplied: formatImpliedSentence(m, false, true),
+      mood: 'indicative',
+      isPassive: false,
+    };
+  }
 
   if (m.isInferredPresentVerb) {
     let shortTag = 'فعل مضارع';
     let moodSummary = '';
     let reasoning = '';
+    let mood: VerbMood = 'indicative';
 
     if (m.isFiveVerbs) {
       if (isSubj) {
+        mood = 'subjunctive';
         shortTag = 'فعل مضارع منصوب';
         moodSummary = 'فعل مضارع منصوب وعلامة نصبه حذف النون لأنه من الأفعال الخمسة، والضمير المتصل في محل رفع فاعل';
         reasoning = 'الأفعال الخمسة تُنصب بحذف النون إذا سبقتها أداة نصب.';
       } else if (isJuss) {
+        mood = 'jussive';
         shortTag = 'فعل مضارع مجزوم';
         moodSummary = 'فعل مضارع مجزوم وعلامة جزمه حذف النون لأنه من الأفعال الخمسة، والضمير المتصل في محل رفع فاعل';
         reasoning = 'الأفعال الخمسة تُجزم بحذف النون إذا سبقتها أداة جزم.';
@@ -207,22 +333,28 @@ function describeVerb(
         reasoning = 'تجرّد من الناصب والجازم فرفع بثبوت النون.';
       }
     } else if (isSubj) {
+      mood = 'subjunctive';
       shortTag = 'فعل مضارع منصوب';
       if (m.weakVerbType === 'present_alif') {
         moodSummary = 'فعل مضارع منصوب وعلامة نصبه الفتحة المقدّرة على الألف منع من ظهوره التعذّر';
-        reasoning = `سُبق الفعل بأداة نصب «${prev?.rawSurface || ''}»، وهو معتل الآخر بالألف فتُقدّر الفتحة للتعذّر.`;
+        reasoning = `نُصب الفعل المضارع، وهو معتل الآخر بالألف فتُقدّر الفتحة للتعذّر.`;
       } else {
         moodSummary = 'فعل مضارع منصوب وعلامة نصبه الفتحة الظاهرة';
-        reasoning = `سُبق الفعل المضارع بأداة نصب «${prev?.rawSurface || ''}».`;
+        reasoning = opts.inheritedMood
+          ? 'عُطف الفعل المضارع على مضارع منصوب فتبعه في النصب.'
+          : `سُبق الفعل المضارع بأداة نصب «${prev?.rawSurface || ''}».`;
       }
     } else if (isJuss) {
+      mood = 'jussive';
       shortTag = 'فعل مضارع مجزوم';
       if (m.weakVerbType === 'jussive_apocopated' || m.weakVerbType === 'present_alif' || m.weakVerbType === 'present_waw_ya') {
         moodSummary = 'فعل مضارع مجزوم وعلامة جزمه حذف حرف العلة لأنه معتل الآخر';
         reasoning = `سُبق الفعل بأداة جزم «${prev?.rawSurface || ''}»، فحُذف حرف العلة الأخير علامةً للجزم.`;
       } else {
         moodSummary = 'فعل مضارع مجزوم وعلامة جزمه السكون الظاهر';
-        reasoning = `سُبق الفعل المضارع بأداة جزم «${prev?.rawSurface || ''}».`;
+        reasoning = opts.inheritedMood
+          ? 'عُطف الفعل المضارع على مضارع مجزوم فتبعه في الجزم.'
+          : `سُبق الفعل المضارع بأداة جزم «${prev?.rawSurface || ''}».`;
       }
     } else {
       if (m.weakVerbType === 'present_alif') {
@@ -237,10 +369,26 @@ function describeVerb(
       }
     }
 
-    const nextLooksLikeSubject = nextMorph && isBareNounLike(nextMorph);
+    if (m.isPassiveVoice) {
+      const moodWord = isSubj ? 'منصوب' : isJuss ? 'مجزوم' : 'مرفوع';
+      const signWord = isSubj ? 'نصبه الفتحة الظاهرة' : isJuss ? 'جزمه السكون الظاهر' : 'رفعه الضمة الظاهرة';
+      shortTag = isSubj
+        ? 'فعل مضارع مبني للمجهول منصوب'
+        : isJuss
+        ? 'فعل مضارع مبني للمجهول مجزوم'
+        : 'فعل مضارع مبني للمجهول';
+      moodSummary = `فعل مضارع مبني للمجهول ${moodWord} وعلامة ${signWord}`;
+      reasoning = 'بُني الفعل المضارع للمجهول بضم أوله وفتح ما قبل آخره (بالتشكيل الصريح)، فيرفع نائب فاعل.';
+    }
+
+    const prefix = m.inferredPresentPrefix || m.stem[0];
+    const mustHide = prefix === 'أ' || prefix === 'ا' || prefix === 'ن';
+    const nextLooksLikeSubject = nextMorph && isBareNounLike(nextMorph) && !mustHide;
     const implied =
       !hasSubjPronoun && !m.isFiveVerbs && !nextLooksLikeSubject
-        ? 'والفاعل ضمير مستتر تقديره هو/هي بحسب السياق.'
+        ? m.isPassiveVoice
+          ? 'ونائب الفاعل ضمير مستتر تقديره «هو» أو «هي» بحسب السياق.'
+          : formatImpliedSentence(m, opts.hasFeminineSubjectHint, opts.hasSecondPersonHint)
         : undefined;
 
     return {
@@ -248,6 +396,8 @@ function describeVerb(
       examSummary: `${moodSummary}${describeEncliticExtra(m, 'verb')}.`,
       reasoning,
       elidedOrImplied: implied,
+      mood,
+      isPassive: m.isPassiveVoice,
     };
   }
 
@@ -255,10 +405,13 @@ function describeVerb(
   let buildRule = 'فعل ماضٍ مبني على الفتح الظاهر';
   let reasoning = 'الفعل الماضي مبني دائماً، والأصل بناؤه على الفتح.';
 
-  if (m.weakVerbType === 'past_alif_ta') {
+  if (m.isPassiveVoice) {
+    buildRule = 'فعل ماضٍ مبني للمجهول مبني على الفتح الظاهر';
+    reasoning = 'بُني الفعل الماضي للمجهول بضم أوله وكسر ما قبل آخره (بالتشكيل الصريح)، فيرفع نائب فاعل.';
+  } else if (m.weakVerbType === 'past_alif_ta' && hasFemTa) {
     buildRule = 'فعل ماضٍ مبني على الفتح المقدّر على الألف المحذوفة منع من ظهوره التعذّر، والتاء للتأنيث الساكنة لا محل لها من الإعراب';
     reasoning = 'حُذفت الألف الأصلية لالتقاء الساكنين مع تاء التأنيث الساكنة، فبُني الفعل على الفتح المقدّر.';
-  } else if (m.weakVerbType === 'past_alif') {
+  } else if (m.weakVerbType === 'past_alif' && !hasSubjPronoun) {
     buildRule = 'فعل ماضٍ مبني على الفتح المقدّر على الألف منع من ظهوره التعذّر';
     reasoning = 'فعل ماضٍ معتل الآخر بالألف (مقصورة أو ممدودة) فيتّعذر ظهور الفتحة على آخره.';
   } else if (hasSubjPronoun) {
@@ -266,26 +419,33 @@ function describeVerb(
     if (subjEnc?.normalized === 'وا') {
       buildRule = 'فعل ماضٍ مبني على الضم لاتصاله بواو الجماعة، والواو ضمير متصل في محل رفع فاعل';
       reasoning = 'يُبنى الماضي على الضم إذا اتصلت به واو الجماعة.';
+    } else if (subjEnc && ['تم', 'تما', 'تن'].includes(subjEnc.normalized)) {
+      buildRule = `فعل ماضٍ مبني على السكون لاتصاله بتاء الفاعل (${subjEnc.text})، والضمير متصل في محل رفع فاعل`;
+      reasoning = 'يُبنى الماضي على السكون عند اتصاله بضمير رفع متحرك.';
     } else {
       buildRule = `فعل ماضٍ مبني على السكون لاتصاله بتاء الفاعل (${subjEnc?.text || 'تُ'})، والتاء ضمير متصل في محل رفع فاعل`;
       reasoning = 'يُبنى الماضي على السكون عند اتصاله بضمير رفع متحرك (تاء الفاعل).';
     }
   } else if (hasFemTa) {
-    buildRule = 'فعل ماضٍ مبني على الفتح الظاهر، والتاء للتأنيث الساكنة لا محل لها من الإعراب';
+    buildRule = 'فعل ماضٍ مبني على الفتح الظاهر، والتاء للتأنيث الساكنة حرف مبني على السكون لا محل له من الإعراب';
     reasoning = 'اتصلت بالفعل تاء التأنيث الساكنة للدلالة على أن الفاعل مؤنث.';
   }
 
   const nextLooksLikeSubject = nextMorph && isBareNounLike(nextMorph);
   const implied =
     !hasSubjPronoun && !nextLooksLikeSubject
-      ? 'والفاعل ضمير مستتر تقديره هو/هي بحسب السياق.'
+      ? m.isPassiveVoice
+        ? 'ونائب الفاعل ضمير مستتر تقديره «هو» أو «هي» بحسب السياق.'
+        : formatImpliedSentence(m, hasFemTa || opts.hasFeminineSubjectHint)
       : undefined;
 
   return {
-    shortTag: 'فعل ماضٍ',
+    shortTag: m.isPassiveVoice ? 'فعل ماضٍ مبني للمجهول' : 'فعل ماضٍ',
     examSummary: `${buildRule}${describeEncliticExtra(m, 'verb')}.`,
     reasoning,
     elidedOrImplied: implied,
+    mood: 'indicative',
+    isPassive: m.isPassiveVoice,
   };
 }
 
@@ -298,9 +458,16 @@ function splitInputWords(rawText: string): string[] {
 }
 
 /**
- * Pure local Phase 2 syntax rule engine.
- * Adds animacy-aware V-S-O / V-O-S ordering, كان/إنّ sisters, subjunctive/jussive
- * weak verbs, Five Nouns/Verbs, sound feminine plural accusative, and calibrated confidence.
+ * Pure local Phase 3 Arabic Grammar Engine:
+ * - No blind nominal fallback on unknown first word
+ * - Weak-final restoration & protected ت-nouns
+ * - Contextual تاء التأنيث الساكنة vs تاء الفاعل
+ * - Idafa (مضاف / مضاف إليه) chains & gender-checked نعت after idafa
+ * - Demonstrative بدل مطابق vs خبر
+ * - Relative pronouns & independent جملة الصلة
+ * - Simple الحال المفردة & nominal جملة الحال (واو الحال)
+ * - Accurate hidden pronoun subject (أنا/نحن/أنت/هي/هو)
+ * - Coordinated verbs & clauses (عطف الجمل/الأفعال)
  */
 export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
   const rawWords = splitInputWords(rawText);
@@ -323,34 +490,60 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       inferredWords.push(m.rawSurface);
     }
   }
-  const unrecognizableRatio = morphs.length > 0 ? unrecognizableCount / morphs.length : 1;
-
   // Detect compound ما زال / لا يزال as a single kana_sister clause opener
   const isCompoundMaZala =
     morphs.length >= 2 &&
-    (morphs[0].normalized === 'ما' && morphs[1].normalized === 'زال') ||
-    (morphs[0].normalized === 'لا' && morphs[1].normalized === 'يزال');
+    ((morphs[0].normalized === 'ما' && morphs[1].normalized === 'زال') ||
+      (morphs[0].normalized === 'لا' && morphs[1].normalized === 'يزال'));
 
+  const hasQuestionMark = rawText.includes('؟') || rawText.includes('?');
   const firstMorph = morphs[0];
+  const firstIsVocative = firstMorph?.closedClass?.category === 'vocative';
+  const firstIsAmbigInterrogative =
+    Boolean(firstMorph) &&
+    ((firstMorph.normalized === 'ما' && hasQuestionMark) ||
+      (firstMorph.normalized === 'من' && (hasQuestionMark || /مَنْ/.test(firstMorph.rawSurface))));
+  const firstIsInterrogative =
+    firstMorph?.closedClass?.category === 'interrogative' || firstIsAmbigInterrogative;
   const firstIsVerb = Boolean(firstMorph) && isVerbToken(firstMorph, 0);
   const firstIsSubjJussNeg =
     firstMorph?.closedClass !== undefined &&
     ['subjunctive', 'jussive', 'negation'].includes(firstMorph.closedClass.category) &&
-    !isCompoundMaZala;
+    !isCompoundMaZala &&
+    !firstIsAmbigInterrogative;
+  const firstIsKanaOrInna =
+    isCompoundMaZala ||
+    firstMorph?.closedClass?.category === 'kana_sister' ||
+    firstMorph?.closedClass?.category === 'inna_sister';
   const secondIsVerb =
     morphs.length >= 2 && isVerbToken(morphs[1], 1, morphs[0]);
+  const firstIsNominalPos = Boolean(firstMorph) && isPositivelyNominal(firstMorph);
 
+  // Safety Guard 1: NO blind nominal fallback when first word is genuinely unknown!
   const sentenceType: SyntaxAnalysisResult['sentenceType'] =
-    firstIsVerb || (firstIsSubjJussNeg && secondIsVerb)
+    firstIsVerb ||
+    (firstIsSubjJussNeg && secondIsVerb) ||
+    (firstIsInterrogative && secondIsVerb)
       ? 'verbal'
-      : morphs.length >= 2
+      : firstIsKanaOrInna ||
+        firstIsVocative ||
+        (firstIsInterrogative && morphs.length >= 2) ||
+        (firstIsNominalPos && morphs.length >= 2)
       ? 'nominal'
       : 'fragment';
 
+  if (sentenceType === 'fragment' && firstMorph && !firstIsNominalPos && !firstIsVerb) {
+    ambiguities.push(`لم يُتعرَّف على الكلمة الأولى «${firstMorph.rawSurface}» فلا يُحكَم عليها بأنها مبتدأ.`);
+  }
+
   const tokens: AnalyzedToken[] = [];
+  const clauses: ParsedClause[] = [];
+
   let seenVerb = false;
   let seenSubject = false;
   let seenObject = false;
+  let lastSubjectSurface = '';
+  let lastSubjectIsDefinite = false;
   let seenMubtada = false;
   let seenKhabar = false;
   let inInnaClause = false;
@@ -358,12 +551,139 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
   let lastPrepLabel: string | null = null;
   let usedHeuristic = false;
   let currentVerbTransitive = false;
+  let currentVerbPassive = false;
+  let lastVerbRoot = '';
+  let inVocative = false;
+  let resetAfterVocativeIdafa = false;
+  let seenNegation = false;
+  let expectMustathna = false;
   let hasDemonstrativeSubject = false;
   let swappedSubjectObjectPending: {
     objIndex: number;
     subjIndex: number;
   } | null = null;
   let sameAnimacyNoteAdded = false;
+
+  // Phase 3 syntactic state
+  let mubtadaAnchor: { rawSurface: string; role: 'nominative' | 'accusative' | 'genitive' } | null = null;
+  let lastCoordAnchor: { rawSurface: string; role: 'nominative' | 'accusative' | 'genitive' } | null = null;
+  let lastDemonstrative: { rawSurface: string; role: 'nominative' | 'accusative' | 'genitive' } | null = null;
+  let lastIdafaPair: {
+    headRaw: string;
+    headRole: 'nominative' | 'accusative' | 'genitive';
+    headGender: 'm' | 'f' | undefined;
+    tailRaw: string;
+    tailGender: 'm' | 'f' | undefined;
+  } | null = null;
+  let pendingIdafaHead: {
+    rawSurface: string;
+    role: 'nominative' | 'accusative' | 'genitive';
+    gender: 'm' | 'f' | undefined;
+  } | null = null;
+
+  let hasFeminineSubjectHint = false;
+  let hasSecondPersonHint = false;
+
+  // Nested verbal predicate state
+  let inVerbalPredicate = false;
+  let verbalPredicateStartIdx = -1;
+  let verbalPredicateEndIdx = -1;
+  let verbalPredicateOwner = '';
+  let verbalPredicateCaseLabel = '';
+
+  // Last verb info for coordinated verbs (عطف الجمل/الأفعال)
+  let lastVerbInfo: {
+    rawSurface: string;
+    mood: VerbMood;
+    isPredicate: boolean;
+    predicateOwner?: string;
+    caseMode?: 'mubtada' | 'inna' | 'kana';
+  } | null = null;
+  let coordVerbClauses: ParsedClause[] = [];
+
+  // Relative clause state (independent جملة الصلة!)
+  let inRelativeClause = false;
+  let relStartIdx = -1;
+  let relEndIdx = -1;
+  let relSavedOuter: {
+    seenVerb: boolean;
+    seenSubject: boolean;
+    seenObject: boolean;
+    currentVerbTransitive: boolean;
+    seenKhabar: boolean;
+    inVerbalPredicate: boolean;
+    hasFeminineSubjectHint: boolean;
+  } | null = null;
+  const completedRelativeClauses: ParsedClause[] = [];
+
+  // Nominal hal clause state (واو الحال: وهو مبتسم)
+  let inHalClause = false;
+  let halStartIdx = -1;
+  let halEndIdx = -1;
+  let halSeenMubtada = false;
+  let halSeenKhabar = false;
+  const completedHalClauses: ParsedClause[] = [];
+
+  const closeRelativeClause = () => {
+    if (!inRelativeClause) return;
+    if (relStartIdx >= 0 && relEndIdx > relStartIdx) {
+      completedRelativeClauses.push({
+        segment: rawWords.slice(relStartIdx, relEndIdx).join(' '),
+        iRab: 'جملة صلة الموصول لا محل لها من الإعراب.',
+        hasPlace: false,
+      });
+    }
+    inRelativeClause = false;
+    relStartIdx = -1;
+    relEndIdx = -1;
+    if (relSavedOuter) {
+      seenVerb = relSavedOuter.seenVerb;
+      seenSubject = relSavedOuter.seenSubject;
+      seenObject = relSavedOuter.seenObject;
+      currentVerbTransitive = relSavedOuter.currentVerbTransitive;
+      seenKhabar = relSavedOuter.seenKhabar;
+      inVerbalPredicate = relSavedOuter.inVerbalPredicate;
+      hasFeminineSubjectHint = relSavedOuter.hasFeminineSubjectHint;
+      relSavedOuter = null;
+    }
+  };
+
+  const closeHalClause = () => {
+    if (!inHalClause) return;
+    if (halStartIdx >= 0 && halEndIdx > halStartIdx) {
+      completedHalClauses.push({
+        segment: rawWords.slice(halStartIdx, halEndIdx).join(' '),
+        iRab: 'جملة اسمية في محل نصب حال.',
+        hasPlace: true,
+      });
+    }
+    inHalClause = false;
+    halStartIdx = -1;
+    halEndIdx = -1;
+    halSeenMubtada = false;
+    halSeenKhabar = false;
+  };
+
+  const canFormIdafa = (headIdx: number, head: MorphAnalysis): boolean => {
+    const tail = morphs[headIdx + 1];
+    if (!tail) return false;
+    if (!isBareNounLike(head) || !isBareNounLike(tail)) return false;
+    if (isDefinite(head)) return false;
+    if (head.hasTanweenFath || head.hasTanweenDamm || head.hasTanweenKasr || head.looksAccusativeTanweenAlif) {
+      return false;
+    }
+    // Check if tail is definite OR starts a nested idafa chain (باب غرفة الصف)
+    const afterTail = morphs[headIdx + 2];
+    const tailIsDef = isDefinite(tail);
+    const tailStartsChain = Boolean(afterTail && isBareNounLike(afterTail) && isDefinite(afterTail) && !tail.hasDefiniteAl);
+    if (!tailIsDef && !tailStartsChain) return false;
+    // Guard 2-word مبتدأ + خبر sentences (e.g., كتاب مفيد / العلم نور)
+    if (sentenceType === 'nominal' && !seenMubtada && !afterTail && !tail.hasDefiniteAl) {
+      return false;
+    }
+    // Also don't eat predicate if noun + proper noun without 3rd word? No, e.g., كتاب أحمد is idafa!
+    return true;
+  };
 
   for (let i = 0; i < morphs.length; i++) {
     const m = morphs[i];
@@ -374,9 +694,135 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       m.closedClass || m.lexicon || m.isDiptote || m.inferredByPattern
     );
 
+    // ── Detect واو الحال (attached وهو/وهي/وهم or standalone و + هو/هي/هم) ──
+    const isDetachedPronounWithWaw =
+      !inHalClause &&
+      seenVerb &&
+      seenSubject &&
+      lastSubjectIsDefinite &&
+      ['وهو', 'وهي', 'وهم', 'وهن', 'وانا', 'ونحن'].includes(m.normalized);
+    const isStandaloneWawBeforePronoun =
+      !inHalClause &&
+      seenVerb &&
+      seenSubject &&
+      lastSubjectIsDefinite &&
+      m.closedClass?.category === 'conjunction' &&
+      m.normalized === 'و' &&
+      next?.closedClass?.category === 'pronoun';
+
+    if (isDetachedPronounWithWaw) {
+      if (!isRecognized && unrecognizableCount > 0) {
+        unrecognizableCount -= 1;
+      }
+      inHalClause = true;
+      halStartIdx = i;
+      halEndIdx = i + 1;
+      halSeenMubtada = true;
+      halSeenKhabar = false;
+      const pronText = m.rawSurface.replace(/^[و][\u064E-\u0652]*/, '');
+      tokens.push({
+        morph: {
+          ...m,
+          proclitics: [{ text: 'وَ', normalized: 'و', role: 'conjunction', label: 'واو الحال' }],
+          stem: pronText,
+          enclitics: [],
+        },
+        role: 'indeclinable',
+        shortTag: 'واو الحال + ضمير (مبتدأ)',
+        examSummary: `الواو واو الحال حرف مبني على الفتح لا محل له من الإعراب، و«${pronText}» ضمير منفصل مبني في محل رفع مبتدأ.`,
+        reasoning: `دخلت واو الحال على الجملة الاسمية لبيان هيئة صاحب الحال المعرفة «${lastSubjectSurface || 'الفاعل'}».`,
+        isVerb: false,
+        isRecognized: true,
+        inferredByPattern: false,
+        contextMeaning: 'واو الحال + ضمير منفصل.',
+        wordClassOverride: 'noun',
+      });
+      continue;
+    }
+
+    if (isStandaloneWawBeforePronoun) {
+      inHalClause = true;
+      halStartIdx = i;
+      halEndIdx = i + 1;
+      halSeenMubtada = false;
+      halSeenKhabar = false;
+      tokens.push({
+        morph: m,
+        role: 'verb_particle',
+        shortTag: 'واو الحال',
+        examSummary: 'واو الحال حرف مبني على الفتح لا محل له من الإعراب.',
+        reasoning: `تربط جملة الحال الاسمية بصاحب الحال المعرفة «${lastSubjectSurface || 'الفاعل'}».`,
+        isVerb: false,
+        isRecognized: true,
+        inferredByPattern: false,
+        contextMeaning: 'للدلالة على الحال.',
+        wordClassOverride: 'particle',
+      });
+      continue;
+    }
+
+    // ── Inside Nominal Hal Clause (e.g., وهو مبتسمٌ) ──
+    if (inHalClause) {
+      halEndIdx = i + 1;
+      if (m.closedClass?.category === 'pronoun' && !halSeenMubtada) {
+        halSeenMubtada = true;
+        tokens.push({
+          morph: m,
+          role: 'indeclinable',
+          shortTag: 'ضمير منفصل (مبتدأ)',
+          examSummary: 'ضمير منفصل مبني في محل رفع مبتدأ.',
+          reasoning: 'مبتدأ جملة الحال الاسمية.',
+          isVerb: false,
+          isRecognized: true,
+          inferredByPattern: false,
+          contextMeaning: m.closedClass.meaning,
+          wordClassOverride: 'noun',
+        });
+        continue;
+      }
+      if (!halSeenKhabar && isBareNounLike(m)) {
+        halSeenKhabar = true;
+        const { sign, shortNote } = getNominativeSign(m);
+        tokens.push({
+          morph: m,
+          role: 'nominative',
+          shortTag: 'خبر مرفوع',
+          examSummary: `خبر المبتدأ مرفوع وعلامة رفعه ${sign}${shortNote}.`,
+          reasoning: 'أتمّ معنى جملة الحال الاسمية، والجملة الاسمية في محل نصب حال.',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+        });
+        closeHalClause();
+        continue;
+      }
+    }
+
+    // ── Exit Relative Clause cleanly when outer predicate appears (e.g., الطالب الذي يدرس ناجح) ──
+    if (
+      inRelativeClause &&
+      seenVerb &&
+      relSavedOuter &&
+      !relSavedOuter.seenKhabar &&
+      sentenceType === 'nominal' &&
+      isBareNounLike(m) &&
+      !isDefinite(m) &&
+      (m.lexicon?.isAdjective || m.isDerivedParticiple || !currentVerbTransitive)
+    ) {
+      closeRelativeClause();
+    }
+
+    // Track relative clause extent while active
+    if (inRelativeClause) {
+      relEndIdx = i + 1;
+    }
+
     // Pre-computed swapped V-O-S slot (animacy-flipped!)
     if (swappedSubjectObjectPending && i === swappedSubjectObjectPending.subjIndex) {
       seenSubject = true;
+      lastSubjectSurface = m.rawSurface;
+      lastSubjectIsDefinite = isDefinite(m);
       const { sign, shortNote } = getNominativeSign(m);
       tokens.push({
         morph: m,
@@ -394,29 +840,34 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       continue;
     }
 
-    // 1. Compound ما زال / لا يزال handling
+    // 1. Compound ما زال / لا يزال opener
     if (isCompoundMaZala && i === 0) {
+      inKanaClause = true;
+      seenMubtada = false;
+      seenKhabar = false;
       tokens.push({
         morph: m,
         role: 'verb_particle',
         shortTag: 'حرف نفي',
-        examSummary: `حرف نفي مبني على السكون لا محل له من الإعراب (جزء من الناسخ «${m.rawSurface} ${next?.rawSurface || ''}»).`,
-        reasoning: 'يسبق الفعل الناسخ ليفيد الاستمرار.',
+        examSummary: 'حرف نفي مبني على السكون لا محل له من الإعراب (جزء من الفعل الناسخ ما زال/لا يزال).',
+        reasoning: 'تسبق «ما» أو «لا» النافية الفعل «زال/يزال» ليعمل عمل كان.',
         isVerb: false,
         isRecognized: true,
         inferredByPattern: false,
-        contextMeaning: 'النفي المكمّل لمعنى الاستمرار.',
+        contextMeaning: 'النفي اللازم لمعنى الاستمرار.',
         wordClassOverride: 'particle',
       });
       continue;
     }
     if (isCompoundMaZala && i === 1) {
-      inKanaClause = true;
+      const isPresent = m.normalized === 'يزال';
       tokens.push({
         morph: m,
         role: 'verb_particle',
         shortTag: 'فعل ناسخ',
-        examSummary: m.closedClass?.examSummary || 'فعل ماضٍ ناقص ناسخ مبني على الفتح.',
+        examSummary: isPresent
+          ? 'فعل مضارع ناقص ناسخ مرفوع وعلامة رفعه الضمة الظاهرة.'
+          : 'فعل ماضٍ ناقص ناسخ مبني على الفتح.',
         reasoning: 'من أخوات كان: يرفع الاسم وينصب الخبر ويفيد الاستمرار.',
         isVerb: true,
         isRecognized: true,
@@ -427,9 +878,33 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       continue;
     }
 
-    // 2. Standalone closed-class word
+    // 2. Standalone closed-class word (prepositions, demonstratives, relatives, vocatives, adverbs, etc.)
     if (m.closedClass && !m.hasPrepositionPrefix) {
       const cc = m.closedClass;
+
+      // Disambiguate interrogative ما / مَنْ at sentence start
+      if (i === 0 && firstIsAmbigInterrogative) {
+        usedHeuristic = true;
+        ambiguities.push(
+          m.normalized === 'من'
+            ? '«مَن» هنا أداة استفهام؛ قد يتحدد محلها الدقيق (مبتدأ أو خبر مقدم) بحسب السياق.'
+            : '«ما» هنا أداة استفهام؛ قد يتحدد محلها الدقيق (مبتدأ أو خبر مقدم) بحسب السياق.'
+        );
+        tokens.push({
+          morph: m,
+          role: 'indeclinable',
+          shortTag: 'اسم استفهام',
+          examSummary: 'اسم استفهام مبني على السكون في محل رفع مبتدأ (أو خبر مقدم بحسب السياق).',
+          reasoning: `استُعملت «${m.rawSurface}» في صدر جملة استفهامية.`,
+          isVerb: false,
+          isRecognized: true,
+          inferredByPattern: false,
+          contextMeaning: m.normalized === 'من' ? 'للاستفهام عن العاقل.' : 'للاستفهام عن غير العاقل.',
+          wordClassOverride: 'noun',
+        });
+        continue;
+      }
+
       if (cc.category === 'preposition') {
         lastPrepLabel = m.rawSurface;
       } else if (cc.category === 'inna_sister') {
@@ -440,28 +915,230 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         inKanaClause = true;
         seenMubtada = false;
         seenKhabar = false;
-      }
-
-      if (cc.category === 'demonstrative' && sentenceType === 'nominal' && !seenMubtada) {
-        seenMubtada = true;
-        hasDemonstrativeSubject = true;
+        if (m.normalized === 'ليس') seenNegation = true;
+      } else if (cc.category === 'negation' || cc.category === 'jussive') {
+        seenNegation = true;
+      } else if (cc.category === 'vocative') {
+        inVocative = true;
         tokens.push({
           morph: m,
-          role: 'indeclinable',
-          shortTag: 'اسم إشارة (مبتدأ)',
-          examSummary: `اسم إشارة مبني على ${cc.fixedBuildSign || 'السكون'} في محل رفع مبتدأ.`,
-          reasoning: 'وقع اسم الإشارة في صدر الجملة الاسمية فجاء في محل رفع مبتدأ.',
+          role: cc.role,
+          shortTag: cc.shortTag,
+          examSummary: cc.examSummary,
+          reasoning: cc.reasoning,
+          isVerb: false,
+          isRecognized: true,
+          inferredByPattern: false,
+          contextMeaning: cc.meaning,
+          wordClassOverride: 'particle',
+        });
+        continue;
+      } else if (cc.category === 'exception') {
+        if (!seenNegation && (seenSubject || seenObject || seenMubtada)) {
+          expectMustathna = true;
+          tokens.push({
+            morph: m,
+            role: cc.role,
+            shortTag: cc.shortTag,
+            examSummary: cc.examSummary,
+            reasoning: 'كلام تام مثبت سبق أداة الاستثناء «إلا»، فينتصب ما بعدها على الاستثناء.',
+            isVerb: false,
+            isRecognized: true,
+            inferredByPattern: false,
+            contextMeaning: cc.meaning,
+            wordClassOverride: 'particle',
+          });
+        } else {
+          usedHeuristic = true;
+          ambiguities.push('استثناء مفرّغ أو منفي يحتاج تدقيق المعنى.');
+          tokens.push({
+            morph: m,
+            role: cc.role,
+            shortTag: 'أداة استثناء / حصر',
+            examSummary: 'أداة استثناء ملغاة (أداة حصر) مبنية على السكون لا محل لها من الإعراب.',
+            reasoning: 'استثناء مفرّغ أو منفي يحتاج تدقيق المعنى؛ يُعرب الاسم بعد «إلا» بحسب موقعه.',
+            isVerb: false,
+            isRecognized: true,
+            inferredByPattern: false,
+            contextMeaning: cc.meaning,
+            wordClassOverride: 'particle',
+          });
+        }
+        continue;
+      } else if (cc.category === 'adverb') {
+        if (lastPrepLabel) {
+          const prepText = lastPrepLabel;
+          lastPrepLabel = null;
+          const { sign, shortNote } = getGenitiveSign(m);
+          tokens.push({
+            morph: m,
+            role: 'genitive',
+            shortTag: 'اسم مجرور',
+            examSummary: `اسم مجرور بـ «${prepText}» وعلامة جره ${sign}${shortNote}.`,
+            reasoning: `سُبق بحرف الجر «${prepText}» فجرّ ولم يُعرب ظرفاً.`,
+            isVerb: false,
+            isRecognized: true,
+            inferredByPattern: false,
+            contextMeaning: cc.meaning,
+            wordClassOverride: 'noun',
+          });
+          continue;
+        }
+        const takesIdafaAfter =
+          !cc.isIndeclinableAdverb &&
+          (cc.adverbKind === 'place' || cc.adverbKind === 'both' || m.normalized === 'قبل' || m.normalized === 'بعد') &&
+          Boolean(next && isBareNounLike(next));
+        tokens.push({
+          morph: m,
+          role: cc.isIndeclinableAdverb ? 'indeclinable' : 'accusative',
+          shortTag: cc.shortTag,
+          examSummary: `${cc.examSummary}${takesIdafaAfter ? ' وهو مضاف.' : ''}`,
+          reasoning: cc.reasoning,
           isVerb: false,
           isRecognized: true,
           inferredByPattern: false,
           contextMeaning: cc.meaning,
           wordClassOverride: 'noun',
         });
+        if (takesIdafaAfter) {
+          pendingIdafaHead = { rawSurface: m.rawSurface, role: 'accusative', gender: undefined };
+        }
+        if (inVerbalPredicate) verbalPredicateEndIdx = i + 1;
         continue;
+      }
+
+      // Relative pronoun (الذي / التي / اللذان / اللذين / اللتان / اللتين / الذين / اللائي / اللواتي)
+      if (cc.category === 'relative') {
+        const isDual = isDualRelative(m);
+        const buildIntro = isDual
+          ? `اسم موصول معرب إعراب المثنى`
+          : `اسم موصول مبني على ${cc.fixedBuildSign || 'السكون'}`;
+        let placeStr = 'في محل رفع مبتدأ';
+        let shortRelTag = 'اسم موصول';
+        if (prevAnalyzed && !prevAnalyzed.isVerb && prevAnalyzed.role !== 'verb_particle' && isDefinite(prev!)) {
+          const antRole = prevAnalyzed.role === 'accusative' ? 'نصب' : prevAnalyzed.role === 'genitive' ? 'جر' : 'رفع';
+          placeStr = `في محل ${antRole} نعت لـ «${prev!.rawSurface}»`;
+          shortRelTag = isDual
+            ? `اسم موصول (نعت ${antRole === 'نصب' ? 'منصوب' : antRole === 'جر' ? 'مجرور' : 'مرفوع'})`
+            : `اسم موصول (نعت)`;
+        } else if (lastPrepLabel) {
+          placeStr = `في محل جر اسم مجرور بـ «${lastPrepLabel}»`;
+          lastPrepLabel = null;
+        } else if (seenVerb && !seenSubject) {
+          placeStr = 'في محل رفع فاعل';
+          seenSubject = true;
+        } else if (seenVerb && !seenObject) {
+          placeStr = 'في محل نصب مفعول به';
+          seenObject = true;
+        }
+
+        tokens.push({
+          morph: m,
+          role: 'indeclinable',
+          shortTag: shortRelTag,
+          examSummary: `${buildIntro} ${placeStr}.`,
+          reasoning: 'يتبع الاسم الموصول المعرفة قبله نعتاً، وتأتي بعده جملة صلة الموصول لا محل لها من الإعراب.',
+          isVerb: false,
+          isRecognized: true,
+          inferredByPattern: false,
+          contextMeaning: cc.meaning,
+          wordClassOverride: 'noun',
+        });
+
+        // Start INDEPENDENT relative clause state!
+        relSavedOuter = {
+          seenVerb,
+          seenSubject,
+          seenObject,
+          currentVerbTransitive,
+          seenKhabar,
+          inVerbalPredicate,
+          hasFeminineSubjectHint,
+        };
+        inRelativeClause = true;
+        relStartIdx = i + 1;
+        relEndIdx = i + 1;
+        seenVerb = false;
+        seenSubject = false;
+        seenObject = false;
+        currentVerbTransitive = false;
+        // Antecedent gender informs relative clause verb (e.g., الطالبة التي تدرس)
+        hasFeminineSubjectHint = Boolean(prev && isFeminineToken(prev));
+        continue;
+      }
+
+      // Demonstrative (هذا / هذه / تلك / ذلك / هؤلاء / أولئك)
+      if (cc.category === 'demonstrative') {
+        const isHaTanbih = m.normalized.startsWith('ه');
+        const haNote = isHaTanbih ? '«ها» للتنبيه حرف مبني لا محل له، و' : '';
+        const coreWord = isHaTanbih ? m.rawSurface.replace(/^ه[\u064E\u0670]*/, '') : m.rawSurface;
+
+        if (sentenceType === 'nominal' && !seenMubtada && !lastPrepLabel) {
+          seenMubtada = true;
+          hasDemonstrativeSubject = true;
+          lastDemonstrative = { rawSurface: m.rawSurface, role: 'nominative' };
+          mubtadaAnchor = lastDemonstrative;
+          if (m.normalized === 'هذه' || m.normalized === 'تلك') {
+            hasFeminineSubjectHint = true;
+          }
+          tokens.push({
+            morph: m,
+            role: 'indeclinable',
+            shortTag: 'اسم إشارة (مبتدأ)',
+            examSummary: `${haNote}«${coreWord}» اسم إشارة مبني على ${cc.fixedBuildSign || 'السكون'} في محل رفع مبتدأ.`,
+            reasoning: 'وقع اسم الإشارة في صدر الجملة الاسمية فجاء في محل رفع مبتدأ.',
+            isVerb: false,
+            isRecognized: true,
+            inferredByPattern: false,
+            contextMeaning: cc.meaning,
+            wordClassOverride: 'noun',
+          });
+          continue;
+        }
+
+        if (lastPrepLabel) {
+          const prepText = lastPrepLabel;
+          lastPrepLabel = null;
+          lastDemonstrative = { rawSurface: m.rawSurface, role: 'genitive' };
+          tokens.push({
+            morph: m,
+            role: 'indeclinable',
+            shortTag: 'اسم إشارة (مجرور)',
+            examSummary: `${haNote}«${coreWord}» اسم إشارة مبني على ${cc.fixedBuildSign || 'السكون'} في محل جر اسم مجرور بـ «${prepText}».`,
+            reasoning: `سُبق بحرف الجر «${prepText}».`,
+            isVerb: false,
+            isRecognized: true,
+            inferredByPattern: false,
+            contextMeaning: cc.meaning,
+            wordClassOverride: 'noun',
+          });
+          continue;
+        }
+
+        if (seenVerb && seenSubject && !seenObject && currentVerbTransitive) {
+          seenObject = true;
+          lastDemonstrative = { rawSurface: m.rawSurface, role: 'accusative' };
+          tokens.push({
+            morph: m,
+            role: 'indeclinable',
+            shortTag: 'اسم إشارة (مفعول به)',
+            examSummary: `${haNote}«${coreWord}» اسم إشارة مبني على ${cc.fixedBuildSign || 'السكون'} في محل نصب مفعول به.`,
+            reasoning: 'وقع عليه فعل الفاعل فجاء في محل نصب مفعول به.',
+            isVerb: false,
+            isRecognized: true,
+            inferredByPattern: false,
+            contextMeaning: cc.meaning,
+            wordClassOverride: 'noun',
+          });
+          continue;
+        }
       }
 
       if (cc.category === 'pronoun' && !seenMubtada && sentenceType === 'nominal') {
         seenMubtada = true;
+        if (m.normalized === 'هي') hasFeminineSubjectHint = true;
+        if (m.normalized === 'انت' || m.normalized === 'انتم') hasSecondPersonHint = true;
+        mubtadaAnchor = { rawSurface: m.rawSurface, role: 'nominative' };
         tokens.push({
           morph: m,
           role: 'indeclinable',
@@ -489,6 +1166,176 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         contextMeaning: cc.meaning,
         wordClassOverride: cc.wordClass,
       });
+      continue;
+    }
+
+    // ── Demonstrative + Definite Noun => البدل المطابق (هذا الكتابُ مفيدٌ / قرأت هذا الكتاب / في هذا البيت) ──
+    if (
+      lastDemonstrative &&
+      prev?.closedClass?.category === 'demonstrative' &&
+      isBareNounLike(m) &&
+      m.hasDefiniteAl
+    ) {
+      const d = lastDemonstrative;
+      lastDemonstrative = null;
+      const caseWord = d.role === 'nominative' ? 'مرفوع' : d.role === 'accusative' ? 'منصوب' : 'مجرور';
+      const casePrep = d.role === 'nominative' ? 'رفعه' : d.role === 'accusative' ? 'نصبه' : 'جره';
+      const signInfo =
+        d.role === 'nominative'
+          ? getNominativeSign(m)
+          : d.role === 'accusative'
+          ? getAccusativeSign(m)
+          : getGenitiveSign(m);
+      tokens.push({
+        morph: m,
+        role: d.role,
+        shortTag: `بدل مطابق ${caseWord}`,
+        examSummary: `بدل مطابق (كل من كل) ${caseWord} وعلامة ${casePrep} ${signInfo.sign}${signInfo.shortNote}.`,
+        reasoning: `اسم معرّف بـ (ال) وقع بعد اسم الإشارة «${d.rawSurface}» فأُعرب بدلاً مطابقاً يتبعه في الإعراب.`,
+        isVerb: false,
+        isRecognized,
+        inferredByPattern: m.inferredByPattern,
+        contextMeaning: m.lexicon?.meaning,
+      });
+      if (d.role === 'nominative' && sentenceType === 'nominal') {
+        mubtadaAnchor = { rawSurface: m.rawSurface, role: 'nominative' };
+        if (isFeminineToken(m)) hasFeminineSubjectHint = true;
+      }
+      continue;
+    } else if (prev?.closedClass?.category === 'demonstrative' && !m.hasDefiniteAl) {
+      lastDemonstrative = null;
+    }
+
+    // ── Complete-Positive Exception Noun (مستثنى منصوب بعد إلا) ──
+    if (expectMustathna && isBareNounLike(m)) {
+      expectMustathna = false;
+      const { sign, shortNote } = getAccusativeSign(m);
+      tokens.push({
+        morph: m,
+        role: 'accusative',
+        shortTag: 'مستثنى منصوب',
+        examSummary: `مستثنى منصوب وعلامة نصبه ${sign}${shortNote}${describeEncliticExtra(m, 'noun')}.`,
+        reasoning: 'وقع بعد «إلا» في أسلوب استثناء تام مثبت فحُكمه وجوب النصب.',
+        isVerb: false,
+        isRecognized,
+        inferredByPattern: m.inferredByPattern,
+        contextMeaning: m.lexicon?.meaning,
+        extraNote: m.isDiptote && !m.hasDefiniteAl ? m.diptoteReason : undefined,
+      });
+      continue;
+    }
+
+    // ── Vocative Noun (المنادى بعد يا / أيا / هيا) ──
+    if (inVocative && isBareNounLike(m)) {
+      inVocative = false;
+      if (m.lexicon?.wordClass === 'proper_noun') {
+        tokens.push({
+          morph: m,
+          role: 'indeclinable',
+          shortTag: 'منادى علم مفرد',
+          examSummary: 'منادى علم مفرد مبني على الضم في محل نصب.',
+          reasoning: 'الاسم العلم المفرد بعد أداة النداء يُبنى على ما يُرفع به في محل نصب.',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+        });
+        seenVerb = false;
+        seenSubject = false;
+        seenObject = false;
+      } else if (canFormIdafa(i, m)) {
+        const { sign, shortNote } = getAccusativeSign(m);
+        tokens.push({
+          morph: m,
+          role: 'accusative',
+          shortTag: 'منادى مضاف منصوب',
+          examSummary: `منادى مضاف منصوب وعلامة نصبه ${sign}${shortNote}، وهو مضاف.`,
+          reasoning: 'أُضيف المنادى إلى اسم بعده فحُكمه النصب.',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+        });
+        pendingIdafaHead = { rawSurface: m.rawSurface, role: 'accusative', gender: getEffectiveGender(m) };
+        resetAfterVocativeIdafa = true;
+      } else if (m.hasTanweenFath || m.looksAccusativeTanweenAlif) {
+        const { sign, shortNote } = getAccusativeSign(m);
+        tokens.push({
+          morph: m,
+          role: 'accusative',
+          shortTag: 'منادى نكرة غير مقصودة منصوب',
+          examSummary: `منادى نكرة غير مقصودة منصوب وعلامة نصبه ${sign}${shortNote}.`,
+          reasoning: 'منادى نكرة منوّنة بالنصب فتُعرب نكرة غير مقصودة منصوبة.',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+        });
+        seenVerb = false;
+        seenSubject = false;
+        seenObject = false;
+      } else {
+        usedHeuristic = true;
+        ambiguities.push('يُحتمل نكرة مقصودة مبني على الضم أو غير مقصودة مع التشكيل.');
+        tokens.push({
+          morph: m,
+          role: 'indeclinable',
+          shortTag: 'منادى مبني على الضم',
+          examSummary: 'منادى نكرة مقصودة مبني على الضم في محل نصب.',
+          reasoning: 'نكرة مفردة بعد حرف النداء دون تنوين نصب؛ يُحتمل نكرة مقصودة مبني على الضم أو غير مقصودة مع التشكيل.',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+        });
+        seenVerb = false;
+        seenSubject = false;
+        seenObject = false;
+      }
+      continue;
+    }
+
+    // ── Pending Idafa tail (مضاف إليه مجرور — supports chains like بابُ غرفةِ الصفِّ) ──
+    if (pendingIdafaHead && isBareNounLike(m)) {
+      const headInfo = pendingIdafaHead;
+      const startsNestedIdafa = canFormIdafa(i, m);
+      const { sign, shortNote } = getGenitiveSign(m, startsNestedIdafa);
+      const mudafSuffix = startsNestedIdafa ? '، وهو مضاف (حُذف التنوين للإضافة)' : '';
+      tokens.push({
+        morph: m,
+        role: 'genitive',
+        shortTag: 'مضاف إليه مجرور',
+        examSummary: `مضاف إليه مجرور وعلامة جره ${sign}${shortNote}${mudafSuffix}.`,
+        reasoning: `أُضيف إليه الاسم قبله «${headInfo.rawSurface}» فتعرّف به وجُرّ مضافاً إليه.`,
+        isVerb: false,
+        isRecognized,
+        inferredByPattern: m.inferredByPattern,
+        contextMeaning: m.lexicon?.meaning,
+        extraNote: m.isDiptote && !m.hasDefiniteAl ? m.diptoteReason : undefined,
+      });
+      if (startsNestedIdafa) {
+        pendingIdafaHead = {
+          rawSurface: m.rawSurface,
+          role: 'genitive',
+          gender: getEffectiveGender(m),
+        };
+      } else {
+        lastIdafaPair = {
+          headRaw: headInfo.rawSurface,
+          headRole: headInfo.role,
+          headGender: headInfo.gender,
+          tailRaw: m.rawSurface,
+          tailGender: getEffectiveGender(m),
+        };
+        pendingIdafaHead = null;
+        if (resetAfterVocativeIdafa) {
+          resetAfterVocativeIdafa = false;
+          seenVerb = false;
+          seenSubject = false;
+          seenObject = false;
+        }
+      }
+      if (inVerbalPredicate) verbalPredicateEndIdx = i + 1;
       continue;
     }
 
@@ -520,7 +1367,7 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
     // 4. Noun after standalone preposition -> اسم مجرور
     if (lastPrepLabel) {
       const prepText = lastPrepLabel;
-      const isMudaf = Boolean(next && !isDefinite(m) && isDefinite(next) && isBareNounLike(next));
+      const isMudaf = canFormIdafa(i, m);
       const { sign, shortNote } = getGenitiveSign(m, isMudaf);
       const attachment = seenVerb
         ? `شبه الجملة «${prepText} ${m.rawSurface}» متعلق بالفعل.`
@@ -529,7 +1376,9 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         morph: m,
         role: 'genitive',
         shortTag: 'اسم مجرور',
-        examSummary: `اسم مجرور بـ «${prepText}» وعلامة جره ${sign}${shortNote}${describeEncliticExtra(m, 'noun')}.`,
+        examSummary: `اسم مجرور بـ «${prepText}» وعلامة جره ${sign}${shortNote}${
+          isMudaf ? '، وهو مضاف (حُذف التنوين للإضافة)' : ''
+        }${describeEncliticExtra(m, 'noun')}.`,
         reasoning: `سُبق بحرف الجر «${prepText}».`,
         elidedOrImplied: attachment,
         isVerb: false,
@@ -538,12 +1387,52 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         contextMeaning: m.lexicon?.meaning,
         extraNote: m.isDiptote && !m.hasDefiniteAl ? m.diptoteReason : undefined,
       });
+      if (isMudaf) {
+        pendingIdafaHead = { rawSurface: m.rawSurface, role: 'genitive', gender: getEffectiveGender(m) };
+      }
       lastPrepLabel = null;
       continue;
     }
 
-    // 5. Verbs (past / present / inferred pattern / weak jussive / Five Verbs)
+    // 5. Verbs (past / present / imperative / coordinated verb / predicate verb / relative-clause verb)
     if (isVerbToken(m, i, prev)) {
+      const conjPrefix = m.proclitics.find((p) => p.role === 'conjunction')?.text;
+      const standaloneConj = prev?.closedClass?.category === 'conjunction' ? prev : undefined;
+      const isCoordinatedVerb: boolean = Boolean((conjPrefix || standaloneConj) && lastVerbInfo && !inRelativeClause);
+      const isPredicateVerb: boolean =
+        !inRelativeClause &&
+        !isCoordinatedVerb &&
+        !firstIsVocative &&
+        sentenceType === 'nominal' &&
+        !seenKhabar &&
+        seenMubtada;
+
+      // Contextual تاء التأنيث الساكنة vs تاء الفاعل disambiguation!
+      const hasRawAmbigTa = m.enclitics.some((e) => e.role === 'feminine_ta');
+      const hasExplicitSubjTa = m.enclitics.some((e) => e.role === 'subject_pronoun');
+      const explicitTaSukun = /تْ$/.test(m.rawSurface);
+      let treatTaAsFeminine = false;
+      let treatTaAsSubject = false;
+      if (hasRawAmbigTa && !hasExplicitSubjTa) {
+        const nextIsFemNoun = Boolean(next && isBareNounLike(next) && isFeminineToken(next));
+        const precededByFemSubject = Boolean(inVerbalPredicate || isPredicateVerb) && hasFeminineSubjectHint;
+        if (explicitTaSukun || nextIsFemNoun || precededByFemSubject) {
+          treatTaAsFeminine = true;
+        } else {
+          treatTaAsSubject = true;
+          // Mutate enclitic label cleanly so the UI tile shows تاء الفاعل!
+          const encIdx = m.enclitics.findIndex((e) => e.role === 'feminine_ta');
+          if (encIdx >= 0) {
+            m.enclitics[encIdx] = {
+              text: 'تُ',
+              normalized: 'ت',
+              role: 'subject_pronoun',
+              label: 'تاء الفاعل (ضمير رفع متصل)',
+            };
+          }
+        }
+      }
+
       seenVerb = true;
       currentVerbTransitive = m.lexicon?.verbEntry
         ? m.lexicon.verbEntry.transitive
@@ -551,24 +1440,108 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         ? m.lexicon.transitivity !== 'intransitive'
         : m.lexicon?.transitive ?? (m.inferredTransitivity === 'transitive');
 
-      const desc = describeVerb(m, prev, next);
+      const desc = describeVerb(m, prev, next, {
+        hasFeminineSubjectHint: hasFeminineSubjectHint || m.inferredPresentPrefix === 'ت' && hasFeminineSubjectHint,
+        hasSecondPersonHint,
+        treatTaAsFeminine,
+        treatTaAsSubject,
+        inheritedMood: isCoordinatedVerb && lastVerbInfo ? lastVerbInfo.mood : undefined,
+      });
+
+      currentVerbPassive = desc.isPassive;
+      lastVerbRoot = m.lexicon?.root ? normalizeRoot(m.lexicon.root) : '';
+
+      let reasoningText = desc.reasoning;
+
+      if (isPredicateVerb) {
+        inVerbalPredicate = true;
+        verbalPredicateStartIdx = i;
+        verbalPredicateEndIdx = i + 1;
+        seenKhabar = true;
+        verbalPredicateOwner = mubtadaAnchor?.rawSurface || 'المبتدأ';
+        verbalPredicateCaseLabel = inKanaClause
+          ? `جملة فعلية في محل نصب خبر الفعل الناسخ («${verbalPredicateOwner}»).`
+          : inInnaClause
+          ? `جملة فعلية في محل رفع خبر الحرف الناسخ («${verbalPredicateOwner}»).`
+          : `جملة فعلية في محل رفع خبر المبتدأ («${verbalPredicateOwner}»).`;
+        reasoningText = `${desc.reasoning} والجملة الفعلية في محل ${
+          inKanaClause ? 'نصب خبر الفعل الناسخ' : inInnaClause ? 'رفع خبر الحرف الناسخ' : 'رفع خبر المبتدأ'
+        } «${verbalPredicateOwner}».`;
+        if (!treatTaAsSubject && (!next || isBareNounLike(next))) {
+          seenSubject = true;
+          lastSubjectSurface = verbalPredicateOwner;
+          lastSubjectIsDefinite = true;
+          if (!desc.elidedOrImplied) {
+            desc.elidedOrImplied = formatImpliedSentence(m, hasFeminineSubjectHint, hasSecondPersonHint);
+          }
+        }
+      } else if (inRelativeClause && !seenSubject) {
+        // Inside جملة الصلة, verb normally takes an implied pronoun referring back to the antecedent
+        if (!next || isBareNounLike(next)) {
+          seenSubject = true;
+          if (!desc.elidedOrImplied) {
+            desc.elidedOrImplied = formatImpliedSentence(m, hasFeminineSubjectHint, hasSecondPersonHint);
+          }
+        }
+      } else if (isCoordinatedVerb && lastVerbInfo) {
+        const conjText = conjPrefix || standaloneConj?.rawSurface || 'و';
+        reasoningText = `عُطف الفعل بحرف العطف «${conjText}» على الفعل «${lastVerbInfo.rawSurface}» فيأخذ حكمه.`;
+        coordVerbClauses.push({
+          segment: m.rawSurface,
+          iRab: lastVerbInfo.isPredicate
+            ? `جملة فعلية معطوفة على جملة «${lastVerbInfo.rawSurface}» في محل ${
+                lastVerbInfo.caseMode === 'kana' ? 'نصب خبر الفعل الناسخ' : 'رفع خبر المبتدأ'
+              }.`
+            : `جملة فعلية معطوفة على جملة «${lastVerbInfo.rawSurface}» لا محل لها من الإعراب.`,
+          hasPlace: lastVerbInfo.isPredicate,
+        });
+        if (!desc.elidedOrImplied && (!next || isBareNounLike(next))) {
+          desc.elidedOrImplied = formatImpliedSentence(m, hasFeminineSubjectHint, hasSecondPersonHint);
+        }
+      }
+
+      if (!isCoordinatedVerb) {
+        lastVerbInfo = {
+          rawSurface: m.rawSurface,
+          mood: desc.mood,
+          isPredicate: isPredicateVerb,
+          predicateOwner: isPredicateVerb ? verbalPredicateOwner : undefined,
+          caseMode: inKanaClause ? 'kana' : inInnaClause ? 'inna' : 'mubtada',
+        };
+      }
+
       tokens.push({
         morph: m,
         role: 'verb_particle',
         shortTag: desc.shortTag,
         examSummary: desc.examSummary,
-        reasoning: desc.reasoning,
+        reasoning: reasoningText,
         elidedOrImplied: desc.elidedOrImplied,
         isVerb: true,
         isRecognized,
         inferredByPattern: m.inferredByPattern,
         contextMeaning: m.lexicon?.verbEntry?.meaning || m.lexicon?.meaning,
         wordClassOverride: 'verb',
-        extraNote: m.inferredPatternLabel ? `الوزن المستنتج: ${m.inferredPatternLabel}` : undefined,
+        extraNote:
+          conjPrefix
+            ? `سبق بحرف العطف «${conjPrefix}»`
+            : m.inferredPatternLabel
+            ? `الوزن المستنتج: ${m.inferredPatternLabel}`
+            : undefined,
       });
 
-      if (m.enclitics.some((e) => e.role === 'subject_pronoun') || m.isFiveVerbs) {
+      const hasObligatoryHiddenSubj =
+        m.isInferredPresentVerb &&
+        (m.inferredPresentPrefix === 'أ' || m.inferredPresentPrefix === 'ا' || m.inferredPresentPrefix === 'ن');
+      if (
+        m.enclitics.some((e) => e.role === 'subject_pronoun') ||
+        m.isFiveVerbs ||
+        treatTaAsSubject ||
+        m.isImperativeVerb ||
+        hasObligatoryHiddenSubj
+      ) {
         seenSubject = true;
+        lastSubjectIsDefinite = true;
       }
       if (m.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj')) {
         seenObject = true;
@@ -576,51 +1549,107 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       continue;
     }
 
-    // 6. Coordination (العطف)
-    if (prev?.closedClass?.category === 'conjunction' && prevAnalyzed && tokens.length >= 2) {
-      const target = tokens[tokens.length - 2];
-      usedHeuristic = true;
-      if (target && !target.isVerb && target.role !== 'verb_particle') {
-        const caseLabel =
-          target.role === 'nominative'
-            ? 'معطوف مرفوع'
-            : target.role === 'accusative'
-            ? 'معطوف منصوب'
-            : target.role === 'genitive'
-            ? 'معطوف مجرور'
-            : 'معطوف';
+    // 6. Coordination (العطف) — handles BOTH attached proclitic (و/ف) AND standalone conjunctions!
+    const attachedConj = m.proclitics.find((p) => p.role === 'conjunction');
+    const standaloneConj = prev?.closedClass?.category === 'conjunction' ? prev : undefined;
+    if ((attachedConj || standaloneConj) && !inRelativeClause) {
+      const anchor: { rawSurface: string; role: 'nominative' | 'accusative' | 'genitive' } | null =
+        (sentenceType === 'nominal' && !seenKhabar && mubtadaAnchor) ||
+        lastCoordAnchor ||
+        (prevAnalyzed && !prevAnalyzed.isVerb && prevAnalyzed.role !== 'verb_particle' && prevAnalyzed.role !== 'indeclinable'
+          ? { rawSurface: prevAnalyzed.morph.rawSurface, role: prevAnalyzed.role as 'nominative' | 'accusative' | 'genitive' }
+          : null);
+
+      if (anchor) {
+        if (isFeminineToken(m)) hasFeminineSubjectHint = true;
+        const caseWord =
+          anchor.role === 'nominative'
+            ? 'مرفوع'
+            : anchor.role === 'accusative'
+            ? 'منصوب'
+            : 'مجرور';
         const signInfo =
-          target.role === 'nominative'
+          anchor.role === 'nominative'
             ? getNominativeSign(m)
-            : target.role === 'accusative'
+            : anchor.role === 'accusative'
             ? getAccusativeSign(m)
             : getGenitiveSign(m);
+        const conjSurface = attachedConj?.text || standaloneConj?.rawSurface || 'و';
+        const caseLabel = `اسم معطوف ${caseWord}`;
         tokens.push({
           morph: m,
-          role: target.role,
+          role: anchor.role,
           shortTag: caseLabel,
-          examSummary: `${caseLabel} وعلامة إعرابه ${signInfo.sign}${signInfo.shortNote}.`,
-          reasoning: `عُطف بحرف العطف «${prev.rawSurface}» على ما قبله فيأخذ حكمه الإعرابي.`,
+          examSummary: `اسم معطوف على «${anchor.rawSurface}» ${caseWord} وعلامة ${
+            anchor.role === 'nominative' ? 'رفعه' : anchor.role === 'accusative' ? 'نصبه' : 'جره'
+          } ${signInfo.sign}${signInfo.shortNote}.`,
+          reasoning: `عُطف بحرف العطف «${conjSurface}» على «${anchor.rawSurface}» فيأخذ حكمه الإعرابي.`,
           isVerb: false,
           isRecognized,
           inferredByPattern: m.inferredByPattern,
           contextMeaning: m.lexicon?.meaning,
         });
+        if (inVerbalPredicate) verbalPredicateEndIdx = i + 1;
+        lastCoordAnchor = anchor;
         continue;
       }
     }
 
-    // 7. Verbal sentence noun slots with Animacy-Aware V-S-O vs V-O-S!
-    if (sentenceType === 'verbal' && seenVerb) {
+    // ── Adjective (النعت الحقيقي) after Idafa (checks gender agreement!) ──
+    if (
+      lastIdafaPair &&
+      (m.lexicon?.isAdjective || m.isDerivedParticiple) &&
+      m.hasDefiniteAl &&
+      isBareNounLike(m)
+    ) {
+      const pair = lastIdafaPair;
+      const adjGender = getEffectiveGender(m);
+      const matchesHead = !pair.headGender || !adjGender || pair.headGender === adjGender;
+      const matchesTail = !pair.tailGender || !adjGender || pair.tailGender === adjGender;
+      const caseRole = matchesHead ? pair.headRole : 'genitive';
+      const caseWord = caseRole === 'nominative' ? 'مرفوع' : caseRole === 'accusative' ? 'منصوب' : 'مجرور';
+      const casePrep = caseRole === 'nominative' ? 'رفعه' : caseRole === 'accusative' ? 'نصبه' : 'جره';
+      const signInfo =
+        caseRole === 'nominative'
+          ? getNominativeSign(m)
+          : caseRole === 'accusative'
+          ? getAccusativeSign(m)
+          : getGenitiveSign(m);
+
+      let reasoning = `طابق «${pair.headRaw}» في التعريف والجنس فأُعرب نعتاً له.`;
+      if (matchesHead && matchesTail && pair.headRole !== 'genitive') {
+        usedHeuristic = true;
+        ambiguities.push('يُحتمل أن يكون النعت للمضاف المنصوب أو للمضاف إليه المجرور لغياب التشكيل.');
+        reasoning = `يطابق كلاً من «${pair.headRaw}» و«${pair.tailRaw}» في الجنس؛ يُحتمل إعرابه نعتاً للمضاف أو للمضاف إليه لغياب التشكيل.`;
+      }
+      tokens.push({
+        morph: m,
+        role: caseRole,
+        shortTag: `نعت ${caseWord}`,
+        examSummary: `نعت ${caseWord} وعلامة ${casePrep} ${signInfo.sign}${signInfo.shortNote}.`,
+        reasoning,
+        isVerb: false,
+        isRecognized,
+        inferredByPattern: m.inferredByPattern,
+        contextMeaning: m.lexicon?.meaning,
+      });
+      lastIdafaPair = null;
+      if (inVerbalPredicate) verbalPredicateEndIdx = i + 1;
+      continue;
+    }
+
+    // 7. Verbal sentence OR nested verbal predicate OR relative clause noun slots OR post-vocative verb
+    if ((sentenceType === 'verbal' || inVerbalPredicate || inRelativeClause || firstIsVocative) && seenVerb) {
+      if (inVerbalPredicate) verbalPredicateEndIdx = i + 1;
+
       if (!seenSubject) {
-        // Look ahead: if transitive verb + Noun1 + Noun2 both bare noun-like
+        // Animacy-aware V-S-O vs V-O-S lookahead
         if (currentVerbTransitive && next && isBareNounLike(next) && !seenObject) {
           const n1Inanimate = isInanimateLike(m);
           const n2Human = isHumanOrAnimal(next);
           const n1Human = isHumanOrAnimal(m);
           const n2Inanimate = isInanimateLike(next);
 
-          // Animacy flip: V + inanimate + human -> O-S! (e.g., أكل التفاح الولد)
           if (n1Inanimate && n2Human) {
             seenObject = true;
             swappedSubjectObjectPending = { objIndex: i, subjIndex: i + 1 };
@@ -640,9 +1669,8 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
             continue;
           }
 
-          // Clear V-S-O animacy (e.g., اشترى الولد التفاح)
           if (n1Human && n2Inanimate) {
-            // Fall through cleanly as normal فاعل (high confidence!)
+            // Unambiguous V-S-O
           } else if (
             !m.enclitics.some((e) => e.normalized === 'ون') &&
             m.nounSubtype !== 'five_nouns' &&
@@ -652,13 +1680,12 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
             next.numberCategory !== 'dual' &&
             !(m.numberCategory === 'sound_fem_plural' && next.numberCategory === 'sound_fem_plural')
           ) {
-            // Both nouns share animacy (or unknown) without explicit case marker
             sameAnimacyNoteAdded = true;
             ambiguities.push('قد يُحتمَل التقديم والتأخير بين الفاعل والمفعول به لغياب التشكيل.');
           }
         }
 
-        // Handle explicit accusative clue on first noun (e.g. كتابين / أبا)
+        // Explicit accusative clue on first noun (كتابين / أبا)
         if (
           !seenObject &&
           currentVerbTransitive &&
@@ -684,42 +1711,176 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         }
 
         seenSubject = true;
+        lastSubjectSurface = m.rawSurface;
+        lastSubjectIsDefinite = isDefinite(m);
+        const isMudaf = canFormIdafa(i, m);
         const { sign, shortNote } = getNominativeSign(m);
+        const subjTag = currentVerbPassive ? 'نائب فاعل مرفوع' : 'فاعل مرفوع';
+        const subjSummary = currentVerbPassive
+          ? `نائب فاعل مرفوع وعلامة رفعه ${sign}${shortNote}${
+              isMudaf ? '، وهو مضاف (حُذف التنوين للإضافة)' : ''
+            }${describeEncliticExtra(m, 'noun')}.`
+          : `فاعل مرفوع وعلامة رفعه ${sign}${shortNote}${
+              isMudaf ? '، وهو مضاف (حُذف التنوين للإضافة)' : ''
+            }${describeEncliticExtra(m, 'noun')}.`;
         tokens.push({
           morph: m,
           role: 'nominative',
-          shortTag: 'فاعل مرفوع',
-          examSummary: `فاعل مرفوع وعلامة رفعه ${sign}${shortNote}${describeEncliticExtra(m, 'noun')}.`,
-          reasoning:
-            m.isDiptote && !m.hasDefiniteAl
-              ? `أسند الفعل إليه فهو الفاعل، و«${m.rawSurface}» ممنوع من الصرف (${m.diptoteReason || 'سبب صرفي'}) فلا يُنوَّن.`
-              : 'دلّ على مَن قام بالفعل فهو فاعل مرفوع.',
+          shortTag: subjTag,
+          examSummary: subjSummary,
+          reasoning: currentVerbPassive
+            ? 'حلّ محل الفاعل بعد بناء الفعل للمجهول (بالتشكيل الصريح) فرفع نائب فاعل.'
+            : m.isDiptote && !m.hasDefiniteAl
+            ? `أسند الفعل إليه فهو الفاعل، و«${m.rawSurface}» ممنوع من الصرف (${m.diptoteReason || 'سبب صرفي'}) فلا يُنوَّن.`
+            : 'دلّ على مَن قام بالفعل فهو فاعل مرفوع.',
           isVerb: false,
           isRecognized,
           inferredByPattern: m.inferredByPattern,
           contextMeaning: m.lexicon?.meaning,
           extraNote: m.isDiptote && !m.hasDefiniteAl ? m.diptoteReason : undefined,
         });
+        if (isMudaf) {
+          pendingIdafaHead = { rawSurface: m.rawSurface, role: 'nominative', gender: getEffectiveGender(m) };
+        }
         continue;
       }
 
-      // Definite/Indefinite matching adjective (نعت)
+      // Temporal adverb مساءً inside verbal clause (keeps في المساءِ as regular noun!)
+      if (m.normalized === 'مساء' && (m.hasTanweenFath || !currentVerbTransitive)) {
+        tokens.push({
+          morph: m,
+          role: 'accusative',
+          shortTag: 'ظرف زمان',
+          examSummary: 'مفعول فيه (ظرف زمان) منصوب وعلامة نصبه الفتحة الظاهرة.',
+          reasoning: 'يدل على زمان وقوع الفعل.',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning || 'في وقت المساء.',
+        });
+        continue;
+      }
+
+      // Purpose Object (المفعول لأجله) — MUST precede الحال check!
       if (
-        m.lexicon?.isAdjective &&
+        m.isPurposeNoun &&
+        isBareNounLike(m) &&
+        !isDefinite(m) &&
+        (m.hasTanweenFath || m.looksAccusativeTanweenAlif)
+      ) {
+        const { sign, shortNote } = getAccusativeSign(m);
+        tokens.push({
+          morph: m,
+          role: 'accusative',
+          shortTag: 'مفعول لأجله منصوب',
+          examSummary: `مفعول لأجله منصوب وعلامة نصبه ${sign}${shortNote}.`,
+          reasoning: 'مصدر قلبي منصوب يبيّن سبب وقوع الفعل ويجيب عن سؤال «لماذا؟».',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+        });
+        continue;
+      }
+
+      // Cognate Object (المفعول المطلق) — shares root with active verb!
+      const tokenRoot = m.lexicon?.root ? normalizeRoot(m.lexicon.root) : '';
+      const sharesVerbRoot = Boolean(lastVerbRoot && tokenRoot && tokenRoot === lastVerbRoot);
+      if (
+        sharesVerbRoot &&
+        m.isVerbalNoun &&
+        isBareNounLike(m) &&
+        !isDefinite(m) &&
+        (m.hasTanweenFath || m.looksAccusativeTanweenAlif || Boolean(next && isBareNounLike(next)))
+      ) {
+        const isDescribingType = Boolean(
+          next && isBareNounLike(next) && (next.lexicon?.isAdjective || next.isDerivedParticiple || isDefinite(next))
+        );
+        const kindLabel = isDescribingType ? 'مبيّن للنوع' : 'مؤكد للفعل';
+        const { sign, shortNote } = getAccusativeSign(m);
+        tokens.push({
+          morph: m,
+          role: 'accusative',
+          shortTag: `مفعول مطلق منصوب`,
+          examSummary: `مفعول مطلق (${kindLabel}) منصوب وعلامة نصبه ${sign}${shortNote}.`,
+          reasoning: isDescribingType
+            ? 'مصدر من لفظ الفعل وجذره جاء لوصف نوعه أو بيانه.'
+            : 'مصدر من لفظ الفعل وجذره جاء لتأكيد وقوعه.',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+        });
+        continue;
+      }
+
+      // Single-word Circumstantial Accusative (الحال المفردة: عاد الطالب مسروراً)
+      // Guard: if immediately following a cognate object (مفعول مطلق) or genitive noun (مررت بمدارس واسعة),
+      // let matching adjective (نعت) win!
+      const followsModifiableAsAdj =
+        Boolean(prevAnalyzed?.shortTag.includes('مفعول مطلق') || prevAnalyzed?.role === 'genitive') &&
+        Boolean(prev) &&
+        (m.lexicon?.isAdjective || m.isDerivedParticiple) &&
+        isDefinite(prev!) === isDefinite(m) &&
+        agreesInGender(prev!, m);
+      if (
+        !followsModifiableAsAdj &&
+        !currentVerbTransitive &&
+        lastSubjectIsDefinite &&
+        !isDefinite(m) &&
+        (m.isDerivedParticiple ||
+          m.lexicon?.isAdjective ||
+          m.hasTanweenFath ||
+          m.looksAccusativeTanweenAlif ||
+          (m.numberCategory === 'sound_masc_plural' && m.enclitics.some((e) => e.normalized === 'ين')))
+      ) {
+        const { sign, shortNote } = getAccusativeSign(m);
+        tokens.push({
+          morph: m,
+          role: 'accusative',
+          shortTag: 'حال منصوبة',
+          examSummary: `حال منصوبة وعلامة نصبها ${sign}${shortNote}.`,
+          reasoning: `بيّنت هيئة صاحب الحال المعرفة «${lastSubjectSurface || 'الفاعل'}» عند وقوع الفعل اللازم.`,
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+        });
+        continue;
+      }
+
+      // Matching adjective (نعت حقيقي) inside verbal sentence (incl. diptote genitive agreement!)
+      if (
+        (m.lexicon?.isAdjective || m.isDerivedParticiple) &&
         prevAnalyzed &&
         prev &&
         isDefinite(prev) === isDefinite(m) &&
-        (prevAnalyzed.role === 'accusative' || prevAnalyzed.role === 'nominative')
+        agreesInGender(prev, m) &&
+        (prevAnalyzed.role === 'accusative' ||
+          prevAnalyzed.role === 'nominative' ||
+          prevAnalyzed.role === 'genitive')
       ) {
-        usedHeuristic = true;
         const role = prevAnalyzed.role;
-        const signInfo = role === 'nominative' ? getNominativeSign(m) : getAccusativeSign(m);
+        const signInfo =
+          role === 'nominative'
+            ? getNominativeSign(m)
+            : role === 'accusative'
+            ? getAccusativeSign(m)
+            : getGenitiveSign(m);
+        const tag =
+          role === 'nominative'
+            ? 'نعت مرفوع'
+            : role === 'accusative'
+            ? 'نعت منصوب'
+            : 'نعت مجرور';
+        const prepWord =
+          role === 'nominative' ? 'رفعه' : role === 'accusative' ? 'نصبه' : 'جره';
         tokens.push({
           morph: m,
           role,
-          shortTag: role === 'nominative' ? 'نعت مرفوع' : 'نعت منصوب',
-          examSummary: `${role === 'nominative' ? 'نعت مرفوع' : 'نعت منصوب'} وعلامة ${role === 'nominative' ? 'رفعه' : 'نصبه'} ${signInfo.sign}${signInfo.shortNote}.`,
-          reasoning: 'طابق الاسم قبله في التعريف أو التنكير فوصفه وتبعه في الإعراب.',
+          shortTag: tag,
+          examSummary: `${tag} وعلامة ${prepWord} ${signInfo.sign}${signInfo.shortNote}.`,
+          reasoning: `طابق «${prev.rawSurface}» في التعريف أو التنكير والجنس فأُعرب نعتاً له.`,
           isVerb: false,
           isRecognized,
           inferredByPattern: m.inferredByPattern,
@@ -730,12 +1891,15 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
 
       if (!seenObject && (currentVerbTransitive || m.looksAccusativeTanweenAlif || m.enclitics.some((e) => e.normalized === 'ين'))) {
         seenObject = true;
+        const isMudaf = canFormIdafa(i, m);
         const { sign, shortNote } = getAccusativeSign(m);
         tokens.push({
           morph: m,
           role: 'accusative',
           shortTag: 'مفعول به منصوب',
-          examSummary: `مفعول به منصوب وعلامة نصبه ${sign}${shortNote}${describeEncliticExtra(m, 'noun')}.`,
+          examSummary: `مفعول به منصوب وعلامة نصبه ${sign}${shortNote}${
+            isMudaf ? '، وهو مضاف (حُذف التنوين للإضافة)' : ''
+          }${describeEncliticExtra(m, 'noun')}.`,
           reasoning: 'وقع عليه فعل الفاعل بعد فعل متعدٍ.',
           isVerb: false,
           isRecognized,
@@ -743,24 +1907,9 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
           contextMeaning: m.lexicon?.meaning,
           extraNote: m.isDiptote && !m.hasDefiniteAl ? m.diptoteReason : undefined,
         });
-        continue;
-      }
-
-      // Indefinite + Definite مضاف إليه
-      if (prev && !isDefinite(prev) && isDefinite(m) && isBareNounLike(prev)) {
-        usedHeuristic = true;
-        const { sign, shortNote } = getGenitiveSign(m);
-        tokens.push({
-          morph: m,
-          role: 'genitive',
-          shortTag: 'مضاف إليه مجرور',
-          examSummary: `مضاف إليه مجرور وعلامة جره ${sign}${shortNote}.`,
-          reasoning: 'جاء اسماً معرفاً بعد اسم نكرة في موضع إضافة.',
-          isVerb: false,
-          isRecognized,
-          inferredByPattern: m.inferredByPattern,
-          contextMeaning: m.lexicon?.meaning,
-        });
+        if (isMudaf) {
+          pendingIdafaHead = { rawSurface: m.rawSurface, role: 'accusative', gender: getEffectiveGender(m) };
+        }
         continue;
       }
 
@@ -780,22 +1929,49 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       continue;
     }
 
+    // ── Safety Guard 1: Fragment mode (unknown opener like اشريت كتاب) ──
+    if (sentenceType === 'fragment') {
+      tokens.push({
+        morph: m,
+        role: 'indeclinable',
+        shortTag: isRecognized ? 'كلمة' : 'غير معروف',
+        examSummary: isRecognized
+          ? 'تُعرَب بحسب موقعها في سياق جملة مكتملة.'
+          : 'لم يُتعرَّف على هذه الكلمة في المعجم أو الأوزان المحلية.',
+        reasoning: 'تعذّر تحديد نوع الجملة بدقة؛ يُنصح بالتحقّق من الإملاء أو إكمال السياق.',
+        isVerb: false,
+        isRecognized,
+        inferredByPattern: m.inferredByPattern,
+        contextMeaning: m.lexicon?.meaning,
+      });
+      continue;
+    }
+
     // 8. Nominal sentence (إنّ / كان / مبتدأ - خبر)
     if (inInnaClause) {
       if (!seenMubtada) {
         seenMubtada = true;
+        const isMudaf = canFormIdafa(i, m);
+        mubtadaAnchor = { rawSurface: m.rawSurface, role: 'accusative' };
+        lastCoordAnchor = mubtadaAnchor;
+        if (isFeminineToken(m)) hasFeminineSubjectHint = true;
         const { sign, shortNote } = getAccusativeSign(m);
         tokens.push({
           morph: m,
           role: 'accusative',
           shortTag: 'اسم إنّ منصوب',
-          examSummary: `اسم الحرف الناسخ منصوب وعلامة نصبه ${sign}${shortNote}${describeEncliticExtra(m, 'noun')}.`,
+          examSummary: `اسم الحرف الناسخ منصوب وعلامة نصبه ${sign}${shortNote}${
+            isMudaf ? '، وهو مضاف (حُذف التنوين للإضافة)' : ''
+          }${describeEncliticExtra(m, 'noun')}.`,
           reasoning: 'دخلت عليه إنّ أو إحدى أخواتها فتنصب اسمها.',
           isVerb: false,
           isRecognized,
           inferredByPattern: m.inferredByPattern,
           contextMeaning: m.lexicon?.meaning,
         });
+        if (isMudaf) {
+          pendingIdafaHead = { rawSurface: m.rawSurface, role: 'accusative', gender: getEffectiveGender(m) };
+        }
         continue;
       }
       if (!seenKhabar) {
@@ -819,18 +1995,27 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
     if (inKanaClause) {
       if (!seenMubtada) {
         seenMubtada = true;
+        const isMudaf = canFormIdafa(i, m);
+        mubtadaAnchor = { rawSurface: m.rawSurface, role: 'nominative' };
+        lastCoordAnchor = mubtadaAnchor;
+        if (isFeminineToken(m)) hasFeminineSubjectHint = true;
         const { sign, shortNote } = getNominativeSign(m);
         tokens.push({
           morph: m,
           role: 'nominative',
           shortTag: 'اسم كان مرفوع',
-          examSummary: `اسم الفعل الناسخ مرفوع وعلامة رفعه ${sign}${shortNote}${describeEncliticExtra(m, 'noun')}.`,
+          examSummary: `اسم الفعل الناسخ مرفوع وعلامة رفعه ${sign}${shortNote}${
+            isMudaf ? '، وهو مضاف (حُذف التنوين للإضافة)' : ''
+          }${describeEncliticExtra(m, 'noun')}.`,
           reasoning: 'دخل عليه فعل ناسخ من أخوات كان فيرفع اسمه.',
           isVerb: false,
           isRecognized,
           inferredByPattern: m.inferredByPattern,
           contextMeaning: m.lexicon?.meaning,
         });
+        if (isMudaf) {
+          pendingIdafaHead = { rawSurface: m.rawSurface, role: 'nominative', gender: getEffectiveGender(m) };
+        }
         continue;
       }
       if (!seenKhabar) {
@@ -853,41 +2038,62 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
 
     if (!seenMubtada) {
       seenMubtada = true;
+      const isDelayedMubtada =
+        firstIsInterrogative &&
+        Boolean(firstMorph && ['اين', 'متي', 'كيف', 'كم', 'ماذا', 'ما', 'من'].includes(firstMorph.normalized));
+      const isMudaf = canFormIdafa(i, m);
+      mubtadaAnchor = { rawSurface: m.rawSurface, role: 'nominative' };
+      lastCoordAnchor = mubtadaAnchor;
+      if (isFeminineToken(m)) hasFeminineSubjectHint = true;
       const { sign, shortNote } = getNominativeSign(m);
       tokens.push({
         morph: m,
         role: 'nominative',
-        shortTag: 'مبتدأ مرفوع',
-        examSummary: `مبتدأ مرفوع وعلامة رفعه ${sign}${shortNote}${describeEncliticExtra(m, 'noun')}.`,
-        reasoning: 'اسم افتُتحت به الجملة الاسمية ليُخبر عنه.',
+        shortTag: isDelayedMubtada ? 'مبتدأ مؤخّر مرفوع' : 'مبتدأ مرفوع',
+        examSummary: `${isDelayedMubtada ? 'مبتدأ مؤخّر مرفوع' : 'مبتدأ مرفوع'} وعلامة رفعه ${sign}${shortNote}${
+          isMudaf ? '، وهو مضاف (حُذف التنوين للإضافة)' : ''
+        }${describeEncliticExtra(m, 'noun')}.`,
+        reasoning: isDelayedMubtada
+          ? 'تقدّم اسم الاستفهام خبراً مقدماً وتأخّر المبتدأ.'
+          : 'اسم افتُتحت به الجملة الاسمية ليُخبر عنه.',
         isVerb: false,
         isRecognized,
         inferredByPattern: m.inferredByPattern,
         contextMeaning: m.lexicon?.meaning,
         extraNote: m.isDiptote && !m.hasDefiniteAl ? m.diptoteReason : undefined,
       });
+      if (isMudaf) {
+        pendingIdafaHead = { rawSurface: m.rawSurface, role: 'nominative', gender: getEffectiveGender(m) };
+      }
+      continue;
+    }
+
+    // Matching adjective (نعت حقيقي) on المبتدأ before الخبر (e.g., الطالبُ المجتهدُ نجحَ)
+    if (
+      !seenKhabar &&
+      mubtadaAnchor &&
+      (m.lexicon?.isAdjective || m.isDerivedParticiple) &&
+      prev &&
+      isDefinite(prev) &&
+      isDefinite(m) &&
+      agreesInGender(prev, m)
+    ) {
+      const { sign, shortNote } = getNominativeSign(m);
+      tokens.push({
+        morph: m,
+        role: 'nominative',
+        shortTag: 'نعت مرفوع',
+        examSummary: `نعت مرفوع وعلامة رفعه ${sign}${shortNote}.`,
+        reasoning: `طابق المبتدأ «${prev.rawSurface}» في التعريف والجنس فوصفه وتبعه في الرفع.`,
+        isVerb: false,
+        isRecognized,
+        inferredByPattern: m.inferredByPattern,
+        contextMeaning: m.lexicon?.meaning,
+      });
       continue;
     }
 
     if (!seenKhabar) {
-      // Check indefinite + definite مضاف إليه before treating as khabar
-      if (prev && !isDefinite(prev) && isDefinite(m) && isBareNounLike(prev) && next) {
-        usedHeuristic = true;
-        const { sign, shortNote } = getGenitiveSign(m);
-        tokens.push({
-          morph: m,
-          role: 'genitive',
-          shortTag: 'مضاف إليه مجرور',
-          examSummary: `مضاف إليه مجرور وعلامة جره ${sign}${shortNote}.`,
-          reasoning: 'جاء اسماً معرفاً بعد اسم نكرة في موضع إضافة.',
-          isVerb: false,
-          isRecognized,
-          inferredByPattern: m.inferredByPattern,
-          contextMeaning: m.lexicon?.meaning,
-        });
-        continue;
-      }
-
       seenKhabar = true;
       const { sign, shortNote } = getNominativeSign(m);
       tokens.push({
@@ -907,8 +2113,14 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       continue;
     }
 
-    // Matching adjective (نعت)
-    if (m.lexicon?.isAdjective && prev && isDefinite(prev) === isDefinite(m) && prevAnalyzed) {
+    // Matching adjective (نعت حقيقي) after خبر (e.g., هذا كتاب مفيد)
+    if (
+      (m.lexicon?.isAdjective || m.isDerivedParticiple) &&
+      prev &&
+      isDefinite(prev) === isDefinite(m) &&
+      agreesInGender(prev, m) &&
+      prevAnalyzed
+    ) {
       const role =
         prevAnalyzed.role === 'nominative' ||
         prevAnalyzed.role === 'accusative' ||
@@ -926,26 +2138,10 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         role,
         shortTag:
           role === 'nominative' ? 'نعت مرفوع' : role === 'accusative' ? 'نعت منصوب' : 'نعت مجرور',
-        examSummary: `${role === 'nominative' ? 'نعت مرفوع' : role === 'accusative' ? 'نعت منصوب' : 'نعت مجرور'} وعلامة إعرابه ${signInfo.sign}${signInfo.shortNote}.`,
-        reasoning: 'صفة طابقت المنعوت قبلها في التعريف/التنكير وأخذت إعرابه.',
-        isVerb: false,
-        isRecognized,
-        inferredByPattern: m.inferredByPattern,
-        contextMeaning: m.lexicon?.meaning,
-      });
-      continue;
-    }
-
-    // Indefinite + Definite مضاف إليه
-    if (prev && !isDefinite(prev) && isDefinite(m) && isBareNounLike(prev)) {
-      usedHeuristic = true;
-      const { sign, shortNote } = getGenitiveSign(m);
-      tokens.push({
-        morph: m,
-        role: 'genitive',
-        shortTag: 'مضاف إليه مجرور',
-        examSummary: `مضاف إليه مجرور وعلامة جره ${sign}${shortNote}.`,
-        reasoning: 'جاء اسماً معرفاً بعد اسم نكرة في موضع إضافة.',
+        examSummary: `${role === 'nominative' ? 'نعت مرفوع' : role === 'accusative' ? 'نعت منصوب' : 'نعت مجرور'} وعلامة ${
+          role === 'nominative' ? 'رفعه' : role === 'accusative' ? 'نصبه' : 'جره'
+        } ${signInfo.sign}${signInfo.shortNote}.`,
+        reasoning: `صفة طابقت المنعوت «${prev.rawSurface}» في التعريف أو التنكير والجنس وأخذت إعرابه.`,
         isVerb: false,
         isRecognized,
         inferredByPattern: m.inferredByPattern,
@@ -969,18 +2165,28 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
     });
   }
 
-  // Calibrated Phase 2 Confidence Guard
+  // Finalize any open nested clauses cleanly
+  closeHalClause();
+  closeRelativeClause();
+
+  // Calibrated Confidence Guard
+  const finalUnrecognizableRatio = morphs.length > 0 ? unrecognizableCount / morphs.length : 1;
   if (morphs.length === 0) {
     ambiguities.push('لا توجد كلمات قابلة للتحليل.');
   }
-  if (unrecognizableRatio > 0.5) {
+  if (finalUnrecognizableRatio > 0.5) {
     ambiguities.push(
       `نسبة الكلمات غير المعروفة صرفياً أو معجمياً مرتفعة (${unrecognizableCount} من ${morphs.length}).`
     );
   }
 
   let confidence: EngineConfidence = 'high';
-  if (hasHemistichSeparator(rawText) || morphs.length === 0 || unrecognizableRatio > 0.5) {
+  if (
+    hasHemistichSeparator(rawText) ||
+    morphs.length === 0 ||
+    sentenceType === 'fragment' ||
+    finalUnrecognizableRatio > 0.5
+  ) {
     confidence = 'low';
   } else if (
     unrecognizableCount > 0 ||
@@ -991,15 +2197,44 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
     confidence = 'medium';
   }
 
-  const sentenceNote =
-    sentenceType === 'verbal'
-      ? 'جملة فعلية ابتدائية لا محل لها من الإعراب.'
-      : sentenceType === 'nominal'
-      ? 'جملة اسمية ابتدائية لا محل لها من الإعراب.'
-      : 'تركيب جزئي يحتاج إلى سياق جملة مكتملة.';
+  const sentenceNote = firstIsInterrogative
+    ? 'جملة استفهامية ابتدائية لا محل لها من الإعراب.'
+    : firstIsVocative
+    ? 'جملة نداء ابتدائية لا محل لها من الإعراب.'
+    : sentenceType === 'verbal'
+    ? 'جملة فعلية ابتدائية لا محل لها من الإعراب.'
+    : sentenceType === 'nominal'
+    ? 'جملة اسمية ابتدائية لا محل لها من الإعراب.'
+    : 'تركيب جزئي يحتاج إلى سياق جملة مكتملة.';
+
+  // Ordered, de-duplicated إعراب الجمل list
+  const pushUniqueClause = (c: ParsedClause) => {
+    if (!c.segment.trim()) return;
+    if (clauses.some((existing) => existing.segment === c.segment && existing.iRab === c.iRab)) return;
+    clauses.push(c);
+  };
+
+  pushUniqueClause({
+    segment: rawText.trim(),
+    iRab: sentenceNote,
+    hasPlace: false,
+  });
+
+  if (inVerbalPredicate && verbalPredicateStartIdx >= 0 && verbalPredicateEndIdx > verbalPredicateStartIdx) {
+    pushUniqueClause({
+      segment: rawWords.slice(verbalPredicateStartIdx, verbalPredicateEndIdx).join(' '),
+      iRab: verbalPredicateCaseLabel,
+      hasPlace: true,
+    });
+  }
+
+  for (const rc of completedRelativeClauses) pushUniqueClause(rc);
+  for (const hc of completedHalClauses) pushUniqueClause(hc);
+  for (const cc of coordVerbClauses) pushUniqueClause(cc);
 
   return {
     tokens,
+    clauses,
     sentenceType,
     sentenceNote,
     confidence,

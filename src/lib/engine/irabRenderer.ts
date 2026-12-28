@@ -24,10 +24,23 @@ function buildMorphemes(tok: AnalyzedToken): Morpheme[] {
   else if (m.weakVerbType !== 'none') baseNote = 'معتل الآخر';
   else if (m.inferredPatternLabel) baseNote = `استنتاج صرفي (${m.inferredPatternLabel})`;
 
+  const hasStrippedEnclitics = m.enclitics.length > 0;
+  const hasStrippedProclitics = m.proclitics.length > 0;
+  const stripRawProclitic = (raw: string) =>
+    hasStrippedProclitics ? raw.replace(/^[وف][\u064E-\u0652]*/, '') : raw;
+  const baseSegment =
+    m.isInferredPresentVerb
+      ? hasStrippedEnclitics
+        ? m.stem
+        : stripRawProclitic(m.rawSurface)
+      : m.closedClass?.surface
+      ? m.closedClass.surface
+      : m.lexicon?.wordClass === 'verb' && !tok.isVerb
+      ? m.stem || m.rawSurface
+      : m.lexicon?.surface || m.stem || m.rawSurface;
+
   parts.push({
-    segment: m.isInferredPresentVerb
-      ? m.rawSurface
-      : m.lexicon?.surface || m.stem || m.rawSurface,
+    segment: baseSegment,
     role: tok.shortTag,
     note: baseNote,
   });
@@ -140,13 +153,16 @@ export function renderLocalEngineEntry(
     source: 'local_engine',
     sourceNote,
     words,
-    sentences: [
-      {
-        segment: rawText.trim(),
-        iRab: syntax.sentenceNote,
-        hasPlace: false,
-      },
-    ],
+    sentences:
+      syntax.clauses && syntax.clauses.length > 0
+        ? syntax.clauses
+        : [
+            {
+              segment: rawText.trim(),
+              iRab: syntax.sentenceNote,
+              hasPlace: false,
+            },
+          ],
     createdAt: now,
     updatedAt: now,
   };

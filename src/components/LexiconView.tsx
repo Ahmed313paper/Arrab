@@ -2,12 +2,72 @@ import React, { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import type { LangMode, LexiconSeedItem } from '../types/arrab';
 import { normalizeArabic, normalizeRoot } from '../lib/arabicNormalize';
+import {
+  CLOSED_CLASS_ENTRIES,
+  LEXICON_STATS,
+  OPEN_LEXICON_ENTRIES,
+  lookupByRoot,
+  searchCuratedLexicon,
+  type ClosedClassEntry,
+  type OpenLexiconEntry,
+} from '../lib/engine/lexiconTables';
 import { useStrings } from '../lib/i18n';
+import { SourceBadge } from './SourceBadge';
 
 interface LexiconViewProps {
   items: LexiconSeedItem[];
   lang: LangMode;
   onSelectItem: (item: LexiconSeedItem) => void;
+}
+
+function closedToSeedItem(cc: ClosedClassEntry, idx: number): LexiconSeedItem {
+  const isIndeclinable =
+    cc.category !== 'adverb' || Boolean(cc.isIndeclinableAdverb);
+  return {
+    id: `cur_cc_${cc.normalized}_${idx}`,
+    surface: cc.surface,
+    normalized: cc.normalized,
+    wordClass: cc.wordClass,
+    isIndeclinable,
+    fixedRule: cc.examSummary,
+    shortTag: cc.shortTag,
+    role: cc.role,
+    contextualMeaning: cc.meaning,
+    extraNote: cc.reasoning,
+    source: 'verified_local',
+  };
+}
+
+function openToSeedItem(entry: OpenLexiconEntry, idx: number): LexiconSeedItem {
+  const shortTag =
+    entry.wordClass === 'verb'
+      ? entry.transitivity === 'intransitive'
+        ? 'فعل لازم'
+        : 'فعل متعدٍ'
+      : entry.wordClass === 'proper_noun'
+      ? 'اسم علم'
+      : entry.isAdjective
+      ? 'صفة / اسم'
+      : entry.isVerbalNoun
+      ? 'مصدر / اسم'
+      : 'اسم';
+
+  return {
+    id: `cur_op_${entry.normalized}_${entry.wordClass}_${idx}`,
+    surface: entry.surface,
+    normalized: entry.normalized,
+    root: entry.root,
+    normalizedRoot: entry.root ? normalizeRoot(entry.root) : undefined,
+    pattern: entry.pattern,
+    wordClass: entry.wordClass,
+    isIndeclinable: false,
+    shortTag,
+    role: entry.wordClass === 'verb' ? 'verb_particle' : 'nominative',
+    contextualMeaning: entry.meaning,
+    numberOrPlural: entry.pluralOrForm || entry.presentForm,
+    extraNote: entry.diptoteReason,
+    source: 'morphology_local',
+  };
 }
 
 export const LexiconView: React.FC<LexiconViewProps> = ({
@@ -19,28 +79,85 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | 'indeclinable' | 'declinable'>('all');
 
+  // Merge Dexie lexiconSeed FIRST so richer existing cards win, then append unique curated entries
+  const { mergedItems, byNormalized } = useMemo(() => {
+    const map = new Map<string, LexiconSeedItem>();
+    for (const item of items) {
+      if (!map.has(item.normalized)) {
+        map.set(item.normalized, item);
+      }
+    }
+    CLOSED_CLASS_ENTRIES.forEach((cc, idx) => {
+      if (!map.has(cc.normalized)) {
+        map.set(cc.normalized, closedToSeedItem(cc, idx));
+      }
+    });
+    OPEN_LEXICON_ENTRIES.forEach((entry, idx) => {
+      if (!map.has(entry.normalized)) {
+        map.set(entry.normalized, openToSeedItem(entry, idx));
+      }
+    });
+    return { mergedItems: Array.from(map.values()), byNormalized: map };
+  }, [items]);
+
   const filtered = useMemo(() => {
     const qNorm = normalizeArabic(search);
     const rNorm = normalizeRoot(search);
 
-    return items.filter((item) => {
-      if (kindFilter === 'indeclinable' && !item.isIndeclinable) return false;
-      if (kindFilter === 'declinable' && item.isIndeclinable) return false;
-      if (!qNorm) return true;
-      return (
+    const curatedNormSet = new Set<string>();
+    if (qNorm) {
+      for (const hit of lookupByRoot(search)) {
+        curatedNormSet.add(hit.normalized);
+      }
+      for (const hit of searchCuratedLexicon(search, LEXICON_STATS.totalCount)) {
+        curatedNormSet.add(hit.normalized);
+      }
+    }
+
+    const matches: LexiconSeedItem[] = [];
+    for (const item of mergedItems) {
+      if (kindFilter === 'indeclinable' && !item.isIndeclinable) continue;
+      if (kindFilter === 'declinable' && item.isIndeclinable) continue;
+      if (!qNorm) {
+        matches.push(item);
+        continue;
+      }
+      const exactRootHit = Boolean(rNorm && item.normalizedRoot === rNorm);
+      if (
+        curatedNormSet.has(item.normalized) ||
+        exactRootHit ||
         item.normalized.includes(qNorm) ||
-        (item.normalizedRoot ? item.normalizedRoot.includes(rNorm) : false) ||
+        (rNorm && item.normalizedRoot ? item.normalizedRoot.includes(rNorm) : false) ||
         normalizeArabic(item.contextualMeaning).includes(qNorm)
-      );
-    });
-  }, [items, kindFilter, search]);
+      ) {
+        matches.push(item);
+      }
+    }
+
+    // Ensure root lookup matches remain surfaced even if only in curated index
+    if (qNorm) {
+      for (const norm of curatedNormSet) {
+        const hit = byNormalized.get(norm);
+        if (!hit || matches.includes(hit)) continue;
+        if (kindFilter === 'indeclinable' && !hit.isIndeclinable) continue;
+        if (kindFilter === 'declinable' && hit.isIndeclinable) continue;
+        matches.push(hit);
+      }
+    }
+
+    return matches;
+  }, [byNormalized, kindFilter, mergedItems, search]);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold">{s.lexicon.title}</h1>
-        <span className="text-xs tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
-          {filtered.length} / {items.length}
+        <span
+          className="text-xs tabular-nums"
+          style={{ color: 'var(--ink-secondary)' }}
+          title={`${LEXICON_STATS.totalCount}`}
+        >
+          {filtered.length} / {mergedItems.length}
         </span>
       </div>
 
@@ -156,6 +273,10 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
               <p className="text-xs leading-relaxed line-clamp-2" style={{ color: 'var(--ink-secondary)' }}>
                 {item.contextualMeaning}
               </p>
+
+              <div className="mt-auto pt-1">
+                <SourceBadge source={item.source} lang={lang} />
+              </div>
             </button>
           ))}
         </div>

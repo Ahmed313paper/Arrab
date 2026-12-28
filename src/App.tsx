@@ -25,7 +25,9 @@ import { usePrefsStore } from './store/useAppStore';
 import { normalizeArabic, makeCacheKey } from './lib/arabicNormalize';
 import { routeInput, type RouterModeHint } from './lib/router';
 import {
+  buildLocalReviewSummary,
   buildSimpleAiQuestion,
+  clearEngineCache,
   type RecognizedWordChip,
 } from './lib/engine/arrabEngine';
 import { buildBackupPayload, validateBackupJson, validateCorpusPackJson } from './lib/backup';
@@ -66,6 +68,7 @@ type ActiveOverlay =
       query: string;
       recognizedWords?: RecognizedWordChip[];
       ambiguities?: string[];
+      suggestion?: string;
     };
 
 type ConfirmAction =
@@ -130,6 +133,18 @@ export default function App() {
 
   const toastTimer = useRef<number | null>(null);
   const lastBackPress = useRef<number>(0);
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  // Reset scroll position and ensure body overflow never gets stuck on tab/overlay change
+  useEffect(() => {
+    document.body.style.overflow = '';
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [tab, overlay.type, overlay.type === 'reader' ? overlay.entryId : '']);
 
   const showToast = useCallback(
     (
@@ -351,6 +366,7 @@ export default function App() {
         query: route.query,
         recognizedWords: route.outcome.recognizedWords,
         ambiguities: route.outcome.ambiguities,
+        suggestion: route.outcome.suggestion,
       });
     },
     [corpusEntries, lexiconItems, modeHint, openEntry, query, recordHistory, userEntries]
@@ -600,6 +616,7 @@ export default function App() {
       try {
         await db.corpusEntries.bulkPut(pack.entries);
         await db.corpusPacks.put(meta);
+        clearEngineCache();
         await reloadFromDb();
         showToast(
           lang === 'ar'
@@ -683,12 +700,12 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen flex flex-col"
+      className="h-[100dvh] flex flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--ink)' }}
     >
-      {/* Top App Bar (compact sticky, MIRVA 3-zone header) */}
+      {/* Top App Bar (compact header, MIRVA 3-zone header) */}
       <header
-        className="sticky top-0 z-30 border-b backdrop-blur-md"
+        className="shrink-0 z-30 border-b backdrop-blur-md"
         style={{
           backgroundColor: 'color-mix(in srgb, var(--surface) 92%, transparent)',
           borderColor: 'var(--border)',
@@ -755,12 +772,15 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Container */}
+      {/* Main Scrollable Content Container */}
       <main
-        className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 ${
-          hideBottomNav ? 'pb-8' : 'pb-24 md:pb-10'
+        ref={mainRef}
+        className={`flex-1 min-h-0 w-full overflow-y-auto overflow-x-clip no-scrollbar ${
+          hideBottomNav ? 'pb-10' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10'
         }`}
+        style={{ WebkitOverflowScrolling: 'touch' }}
       >
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5">
         {!isOnline && (
           <div
             className="mb-4 flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium"
@@ -811,6 +831,11 @@ export default function App() {
             onToggleSaveEntry={() => void handleToggleSaveEntry()}
             onToggleReviewWord={(wordId, label) => void handleToggleReviewWord(wordId, label)}
             onCopyText={(text) => void handleCopy(text)}
+            onCopyReviewSummary={
+              activeEntry.source === 'local_engine'
+                ? () => void handleCopy(buildLocalReviewSummary(activeEntry))
+                : undefined
+            }
             onQuizAnswer={(wordId, role, ok) => void handleQuizAnswer(wordId, role, ok)}
             onQuizReveal={handleQuizReveal}
           />
@@ -832,6 +857,11 @@ export default function App() {
             lang={lang}
             recognizedWords={overlay.recognizedWords}
             ambiguities={overlay.ambiguities}
+            suggestion={overlay.suggestion}
+            onApplySuggestion={(suggested) => {
+              setQuery(suggested);
+              handleAnalyze(suggested, modeHint);
+            }}
             onBack={() => setOverlay({ type: 'none' })}
             onCopy={(t) => void handleCopy(t)}
             onOpenCorpusPacks={() => {
@@ -980,22 +1010,23 @@ export default function App() {
             onToast={(m, t) => showToast(m, t)}
           />
         )}
-      </main>
-
-      {/* Quiet desktop footer */}
-      <footer
-        className="hidden md:block border-t py-4 text-xs"
-        style={{ borderColor: 'var(--border)', color: 'var(--ink-muted)' }}
-      >
-        <div className="mx-auto max-w-6xl px-6 flex items-center justify-between gap-4">
-          <span translate="no">
-            {APP_EN} · {APP_AR}
-          </span>
-          <span translate="no">
-            {BRAND_EN} ({BRAND_AR})
-          </span>
         </div>
-      </footer>
+
+        {/* Quiet desktop footer */}
+        <footer
+          className="hidden md:block border-t py-4 mt-10 text-xs"
+          style={{ borderColor: 'var(--border)', color: 'var(--ink-muted)' }}
+        >
+          <div className="mx-auto max-w-6xl px-6 flex items-center justify-between gap-4">
+            <span translate="no">
+              {APP_EN} · {APP_AR}
+            </span>
+            <span translate="no">
+              {BRAND_EN} ({BRAND_AR})
+            </span>
+          </div>
+        </footer>
+      </main>
 
       <BottomNav
         activeTab={tab}
