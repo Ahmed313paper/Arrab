@@ -24,6 +24,10 @@ import { LEXICON_SEED } from './data/lexiconSeed';
 import { usePrefsStore } from './store/useAppStore';
 import { normalizeArabic, makeCacheKey } from './lib/arabicNormalize';
 import { routeInput, type RouterModeHint } from './lib/router';
+import {
+  buildSimpleAiQuestion,
+  type RecognizedWordChip,
+} from './lib/engine/arrabEngine';
 import { buildBackupPayload, validateBackupJson, validateCorpusPackJson } from './lib/backup';
 import { createInitialQuizStats, recordQuizAnswer } from './lib/quiz';
 import {
@@ -56,7 +60,13 @@ type ActiveOverlay =
   | { type: 'none' }
   | { type: 'reader'; entryId: string }
   | { type: 'single_word'; item: LexiconSeedItem | null; rawWord: string }
-  | { type: 'bridge'; mode: 'poetry' | 'prose' | 'quran_not_bundled'; query: string };
+  | {
+      type: 'bridge';
+      mode: 'poetry' | 'prose' | 'quran_not_bundled';
+      query: string;
+      recognizedWords?: RecognizedWordChip[];
+      ambiguities?: string[];
+    };
 
 type ConfirmAction =
   | null
@@ -95,6 +105,7 @@ export default function App() {
 
   const [corpusEntries, setCorpusEntries] = useState<GrammarEntry[]>(VERIFIED_CORPUS_SEED);
   const [userEntries, setUserEntries] = useState<GrammarEntry[]>([]);
+  const [ephemeralEngineEntry, setEphemeralEngineEntry] = useState<GrammarEntry | null>(null);
   const [lexiconItems, setLexiconItems] = useState<LexiconSeedItem[]>(LEXICON_SEED);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -228,8 +239,13 @@ export default function App() {
 
   const activeEntry = useMemo(() => {
     if (overlay.type !== 'reader') return null;
-    return allEntries.find((e) => e.id === overlay.entryId) || null;
-  }, [allEntries, overlay]);
+    const stored = allEntries.find((e) => e.id === overlay.entryId);
+    if (stored) return stored;
+    if (ephemeralEngineEntry && ephemeralEngineEntry.id === overlay.entryId) {
+      return ephemeralEngineEntry;
+    }
+    return null;
+  }, [allEntries, ephemeralEngineEntry, overlay]);
 
   const recordHistory = useCallback(async (item: Omit<HistoryItem, 'id' | 'timestamp'>) => {
     const record: HistoryItem = {
@@ -305,12 +321,37 @@ export default function App() {
         return;
       }
 
-      if (route.type === 'bridge_poetry') {
-        setOverlay({ type: 'bridge', mode: 'poetry', query: route.query });
+      if (route.type === 'not_found_poetry') {
+        setOverlay({
+          type: 'bridge',
+          mode: 'poetry',
+          query: route.query,
+          recognizedWords: route.recognizedWords,
+        });
         return;
       }
 
-      setOverlay({ type: 'bridge', mode: 'prose', query: route.query });
+      if (route.type === 'local_engine_hit') {
+        const entry = route.outcome.entry;
+        setEphemeralEngineEntry(entry);
+        openEntry(entry);
+        void recordHistory({
+          entryId: entry.id,
+          query: text,
+          normalizedQuery: entry.normalizedText,
+          kind: entry.kind,
+          source: 'local_engine',
+        });
+        return;
+      }
+
+      setOverlay({
+        type: 'bridge',
+        mode: 'prose',
+        query: route.query,
+        recognizedWords: route.outcome.recognizedWords,
+        ambiguities: route.outcome.ambiguities,
+      });
     },
     [corpusEntries, lexiconItems, modeHint, openEntry, query, recordHistory, userEntries]
   );
@@ -454,6 +495,14 @@ export default function App() {
         },
       });
     } else {
+      // Persist ephemeral local engine entry into userEntries when user explicitly saves it
+      if (
+        activeEntry.source === 'local_engine' &&
+        !userEntries.some((u) => u.id === activeEntry.id)
+      ) {
+        setUserEntries((prev) => [activeEntry, ...prev]);
+        await db.userEntries.put(activeEntry).catch(() => {});
+      }
       const bm: Bookmark = {
         id: `bm_s_${activeEntry.id}`,
         entryId: activeEntry.id,
@@ -467,7 +516,7 @@ export default function App() {
       void triggerLightHaptic();
       showToast(lang === 'ar' ? 'حُفظ في المكتبة' : 'Saved to library', 'ok');
     }
-  }, [activeEntry, bookmarks, lang, s.common.undo, showToast]);
+  }, [activeEntry, bookmarks, lang, s.common.undo, showToast, userEntries]);
 
   const handleToggleReviewWord = useCallback(
     async (wordId: string, label: string) => {
@@ -773,7 +822,7 @@ export default function App() {
             onBack={() => setOverlay({ type: 'none' })}
             onCopy={(t) => void handleCopy(t)}
             onUseInSentence={(w) => {
-              setOverlay({ type: 'bridge', mode: 'prose', query: w });
+              void handleCopy(buildSimpleAiQuestion(w, false));
             }}
           />
         ) : overlay.type === 'bridge' ? (
@@ -781,9 +830,9 @@ export default function App() {
             mode={overlay.mode}
             query={overlay.query}
             lang={lang}
-            byok={byok}
+            recognizedWords={overlay.recognizedWords}
+            ambiguities={overlay.ambiguities}
             onBack={() => setOverlay({ type: 'none' })}
-            onSaveEntry={(entry, prev) => void handleSaveBridgeEntry(entry, prev)}
             onCopy={(t) => void handleCopy(t)}
             onOpenCorpusPacks={() => {
               setOverlay({ type: 'none' });
@@ -922,6 +971,12 @@ export default function App() {
                 },
               })
             }
+            onSaveBridgeEntry={(entry, prev) => {
+              setTab('home');
+              setSettingsSub('root');
+              void handleSaveBridgeEntry(entry, prev);
+            }}
+            onCopy={(t) => void handleCopy(t)}
             onToast={(m, t) => showToast(m, t)}
           />
         )}

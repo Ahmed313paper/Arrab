@@ -52,10 +52,11 @@ export const SingleWordPanel: React.FC<SingleWordPanelProps> = ({
           <button
             type="button"
             onClick={() => onUseInSentence(rawWord)}
-            className="inline-flex min-h-[42px] items-center rounded-lg px-4 py-2 text-sm font-semibold text-white"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white"
             style={{ backgroundColor: 'var(--brand)' }}
           >
-            {s.home.openBridgeManual}
+            <Copy className="h-4 w-4" aria-hidden="true" />
+            <span>{s.bridge.copySimpleQuestionBtn}</span>
           </button>
         </div>
       </div>

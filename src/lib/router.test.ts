@@ -87,19 +87,22 @@ test('matches bundled poetry hemistich and routes unknown poetry/prose to bridge
     assert.equal(hit.entry.id, 'p_mutanabbi_azm');
   }
 
-  const poetryBridge = routeInput({
+  const poetryNotFound = routeInput({
     text: 'الخيل والليل والبيداء تعرفني … والسيف والرمح والقرطاس والقلم',
     corpusEntries: VERIFIED_CORPUS_SEED,
     userEntries: [],
     lexiconItems: LEXICON_SEED,
   });
-  assert.equal(poetryBridge.type, 'bridge_poetry');
+  assert.equal(poetryNotFound.type, 'not_found_poetry');
 
-  const proseBridge = routeInput({
-    text: 'قرأ الطالب الكتاب المفيد صباحا',
+  const proseLocal = routeInput({
+    text: 'قرأ الطالب الكتاب في المكتبة',
     corpusEntries: VERIFIED_CORPUS_SEED,
     userEntries: [],
     lexiconItems: LEXICON_SEED,
   });
-  assert.equal(proseBridge.type, 'bridge_prose');
+  assert.equal(proseLocal.type, 'local_engine_hit');
+  if (proseLocal.type === 'local_engine_hit') {
+    assert.equal(proseLocal.outcome.entry.source, 'local_engine');
+  }
 });

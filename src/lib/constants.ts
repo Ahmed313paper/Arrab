@@ -65,6 +65,11 @@ export const SOURCE_META = {
     en: 'Local Morphology',
     tone: 'neutral' as const,
   },
+  local_engine: {
+    ar: 'تحليل محلي — للتحقّق',
+    en: 'Local analysis — verify',
+    tone: 'warn' as const,
+  },
   imported_json: {
     ar: 'مستورد (JSON)',
     en: 'Imported JSON',

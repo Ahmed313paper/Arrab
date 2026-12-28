@@ -1,6 +1,7 @@
 export type SourceBadge =
   | 'verified_local'
   | 'morphology_local'
+  | 'local_engine'
   | 'imported_json'
   | 'ai_byok';
 
@@ -25,6 +26,7 @@ export type SettingsSubPage =
   | 'general'
   | 'grammar'
   | 'data'
+  | 'advanced'
   | 'byok'
   | 'updates'
   | 'about';

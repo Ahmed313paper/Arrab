@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const SourceBadgeSchema = z.enum([
   'verified_local',
   'morphology_local',
+  'local_engine',
   'imported_json',
   'ai_byok',
 ]);

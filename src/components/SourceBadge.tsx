@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Cpu, FileJson, BookMarked } from 'lucide-react';
+import { ShieldCheck, Cpu, FileJson, BookMarked, Scale } from 'lucide-react';
 import type { LangMode, SourceBadge as SourceBadgeType } from '../types/arrab';
 import { SOURCE_META } from '../lib/constants';
 
@@ -24,6 +24,8 @@ export const SourceBadge: React.FC<SourceBadgeProps> = ({ source, lang }) => {
   const Icon =
     source === 'verified_local'
       ? ShieldCheck
+      : source === 'local_engine'
+      ? Scale
       : source === 'imported_json'
       ? FileJson
       : source === 'ai_byok'

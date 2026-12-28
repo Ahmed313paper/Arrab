@@ -23,6 +23,7 @@ import type {
   ByokConfig,
   CardDepth,
   CorpusPackMeta,
+  GrammarEntry,
   LangMode,
   ReadingFont,
   SettingsSubPage,
@@ -42,6 +43,7 @@ import {
 import { useStrings } from '../lib/i18n';
 import { testByokConnection } from '../lib/byokClient';
 import { checkForUpdates, type UpdateCheckResult } from '../lib/updateCheck';
+import { AdvancedJsonBridge } from './AdvancedJsonBridge';
 
 interface SettingsViewProps {
   subPage: SettingsSubPage;
@@ -68,6 +70,8 @@ interface SettingsViewProps {
   onRestoreBackup: (rawJson: string) => void;
   onRequestClearHistory: () => void;
   onRequestClearImported: () => void;
+  onSaveBridgeEntry: (entry: GrammarEntry, previousVerse?: string) => void;
+  onCopy: (text: string) => void;
   onToast: (msg: string, tone?: 'default' | 'ok' | 'danger') => void;
 }
 
@@ -96,6 +100,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onRestoreBackup,
   onRequestClearHistory,
   onRequestClearImported,
+  onSaveBridgeEntry,
+  onCopy,
   onToast,
 }) => {
   const s = useStrings(lang);
@@ -172,7 +178,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       { id: 'general', title: s.settings.general, desc: s.settings.generalDesc, icon: Palette },
       { id: 'grammar', title: s.settings.grammar, desc: s.settings.grammarDesc, icon: SlidersHorizontal },
       { id: 'data', title: s.settings.data, desc: s.settings.dataDesc, icon: Database },
-      { id: 'byok', title: s.settings.byok, desc: s.settings.byokDesc, icon: KeyRound },
+      { id: 'advanced', title: s.settings.advanced, desc: s.settings.advancedDesc, icon: KeyRound },
       { id: 'updates', title: s.settings.updates, desc: s.settings.updatesDesc, icon: RefreshCw },
       { id: 'about', title: s.settings.about, desc: s.settings.aboutDesc, icon: Info },
     ];
@@ -279,6 +285,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     general: s.settings.general,
     grammar: s.settings.grammar,
     data: s.settings.data,
+    advanced: s.settings.advanced,
     byok: s.settings.byok,
     updates: s.settings.updates,
     about: s.settings.about,
@@ -552,13 +559,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* ADVANCED BYOK API (NO <form>, HTTP headers only, allow paste) */}
-      {subPage === 'byok' && (
-        <div
-          className="rounded-xl border p-5 space-y-4"
-          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-        >
-          <p
+      {/* ADVANCED TOOLS: JSON Bridge + BYOK API (NO <form>, HTTP headers only, allow paste) */}
+      {(subPage === 'advanced' || subPage === 'byok') && (
+        <div className="space-y-4">
+          {subPage === 'advanced' && (
+            <AdvancedJsonBridge
+              lang={lang}
+              byok={byok}
+              onSaveEntry={onSaveBridgeEntry}
+              onCopy={onCopy}
+            />
+          )}
+
+          <div
+            className="rounded-xl border p-5 space-y-4"
+            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+          >
+            <h2 className="text-sm font-bold">{s.settings.byok}</h2>
+            <p
             className="rounded-lg border p-3 text-xs leading-relaxed"
             style={{
               borderColor: 'var(--border)',
@@ -724,6 +742,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <span>{s.settings.byokDelete}</span>
               </button>
             )}
+          </div>
           </div>
         </div>
       )}

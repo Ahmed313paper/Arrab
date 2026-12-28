@@ -7,6 +7,13 @@ import {
   tokenizeArabic,
 } from './arabicNormalize';
 
+import {
+  analyzeWithLocalEngine,
+  extractRecognizedWords,
+  type LocalEngineOutcome,
+  type RecognizedWordChip,
+} from './engine/arrabEngine';
+
 export type RouterModeHint = 'auto' | 'quran' | 'poetry' | 'prose';
 
 export type RouteResult =
@@ -30,14 +37,20 @@ export type RouteResult =
       normalized: string;
     }
   | {
-      type: 'bridge_poetry';
+      type: 'not_found_poetry';
       query: string;
       firstHemistich: string;
       secondHemistich?: string;
+      recognizedWords: RecognizedWordChip[];
     }
   | {
-      type: 'bridge_prose';
+      type: 'local_engine_hit';
+      outcome: LocalEngineOutcome;
+    }
+  | {
+      type: 'local_engine_low';
       query: string;
+      outcome: LocalEngineOutcome;
     }
   | {
       type: 'empty';
@@ -64,7 +77,7 @@ export function routeInput({
     return { type: 'empty' };
   }
 
-  // 1. Check user cache / imported entries first (userEntries)
+  // 1. Local Corpus & Cache FIRST: NEVER call arrabEngine if matched.
   const exactUser = userEntries.find(
     (entry) => normalizeArabic(entry.vocalizedText) === normalized || entry.normalizedText === normalized
   );
@@ -72,7 +85,6 @@ export function routeInput({
     return { type: 'entry_hit', entry: exactUser, matchType: 'exact_cache' };
   }
 
-  // 2. Check verified local corpus entries
   const exactCorpus = corpusEntries.find(
     (entry) =>
       normalizeArabic(entry.vocalizedText) === normalized ||
@@ -85,7 +97,6 @@ export function routeInput({
     return { type: 'entry_hit', entry: exactCorpus, matchType: 'exact_corpus' };
   }
 
-  // 2b. Check partial/hemistich/substring hit for multi-word queries
   const tokens = tokenizeArabic(trimmed);
   if (tokens.length >= 2) {
     const partialCorpus = corpusEntries.find((entry) => {
@@ -110,12 +121,7 @@ export function routeInput({
     }
   }
 
-  // 3. Quran Safety Rule: never send automatic AI calls for Quran mode
-  if (modeHint === 'quran') {
-    return { type: 'quran_not_bundled', query: trimmed, normalized };
-  }
-
-  // 4. Single word input (1 Arabic token)
+  // 2. Single Word Mode (1 Arabic token)
   if (tokens.length === 1 && modeHint === 'auto') {
     const wordKey = tokens[0];
     const rootKey = normalizeRoot(wordKey);
@@ -130,7 +136,6 @@ export function routeInput({
       return { type: 'single_word_hit', item: lexHit };
     }
 
-    // Fallback check against any root match only if exact 3-letter root exists
     const exactRoot =
       rootKey.length === 3
         ? lexiconItems.find((item) => item.normalizedRoot === rootKey)
@@ -142,19 +147,34 @@ export function routeInput({
     return { type: 'single_word_unknown', word: trimmed, normalized: wordKey };
   }
 
-  // 5. Poetry verse detection or explicit poetry mode
+  // 3. Explicit Quran Mode Guard: NEVER invoke rule engine or guess i'rab
+  if (modeHint === 'quran') {
+    return { type: 'quran_not_bundled', query: trimmed, normalized };
+  }
+
+  // 4. Poetry Guard: unknown poetry does NOT run the prose rule engine
   if (modeHint === 'poetry' || hasHemistichSeparator(trimmed)) {
     const { first, second } = splitHemistichs(trimmed);
     return {
-      type: 'bridge_poetry',
+      type: 'not_found_poetry',
       query: trimmed,
       firstHemistich: first,
       secondHemistich: second,
+      recognizedWords: extractRecognizedWords(trimmed),
     };
   }
 
-  // 6. Unknown prose sentence
-  return { type: 'bridge_prose', query: trimmed };
+  // 5. Unknown Multi-Word Prose ONLY -> local offline grammar engine
+  if (tokens.length >= 2) {
+    const outcome = analyzeWithLocalEngine(trimmed);
+    if (outcome.confidence === 'low') {
+      return { type: 'local_engine_low', query: trimmed, outcome };
+    }
+    return { type: 'local_engine_hit', outcome };
+  }
+
+  // Single token with explicit prose hint falls back honestly to single-word unknown
+  return { type: 'single_word_unknown', word: trimmed, normalized };
 }
 
 export function inferEntryKind(text: string, modeHint: RouterModeHint = 'auto'): EntryKind {

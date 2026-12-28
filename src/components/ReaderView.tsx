@@ -310,6 +310,16 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               {entry.words.map((_, idx) => wordButton(idx))}
             </div>
 
+            {entry.source === 'local_engine' && (
+              <p
+                className="mb-2 text-center text-xs font-medium"
+                style={{ color: 'var(--warn)' }}
+                role="status"
+              >
+                {s.reader.localEngineNotice}
+              </p>
+            )}
+
             <p className="text-xs text-center" style={{ color: 'var(--ink-muted)' }}>
               {s.reader.tapWordHint}
             </p>
