@@ -5,7 +5,7 @@ import { renderLocalEngineEntry } from './irabRenderer';
 import { analyzeSentenceSyntax, type EngineConfidence } from './syntaxRules';
 import { suggestSentenceCorrection } from './typoSuggest';
 
-export const ENGINE_VERSION = '4.0.0';
+export const ENGINE_VERSION = '5.0.0';
 
 const MAX_ENGINE_CACHE = 100;
 const engineCache = new Map<string, LocalEngineOutcome>();
@@ -51,27 +51,45 @@ export function extractRecognizedWords(rawText: string): RecognizedWordChip[] {
   const seen = new Set<string>();
   const chips: RecognizedWordChip[] = [];
 
-  for (const raw of words) {
+  for (let i = 0; i < words.length; i++) {
+    const raw = words[i];
     const morph = analyzeMorphology(raw);
+    const prevMorph = i > 0 ? analyzeMorphology(words[i - 1]) : undefined;
+    const afterPreposition = prevMorph?.closedClass?.category === 'preposition';
     if (seen.has(morph.normalized)) continue;
 
+    // Hard Preposition Context Guard: never label an adverb homograph as ظرف زمان right after a preposition
     if (morph.closedClass) {
       seen.add(morph.normalized);
-      chips.push({
-        surface: morph.rawSurface,
-        normalized: morph.normalized,
-        shortTag: morph.closedClass.shortTag,
-        meaning: morph.closedClass.meaning,
-        isIndeclinable: true,
-      });
+      if (afterPreposition && morph.closedClass.category === 'adverb') {
+        chips.push({
+          surface: morph.rawSurface,
+          normalized: morph.normalized,
+          shortTag: 'اسم مجرور',
+          meaning: morph.closedClass.meaning,
+          isIndeclinable: false,
+        });
+      } else {
+        chips.push({
+          surface: morph.rawSurface,
+          normalized: morph.normalized,
+          shortTag: morph.closedClass.shortTag,
+          meaning: morph.closedClass.meaning,
+          isIndeclinable: true,
+        });
+      }
     } else if (morph.lexicon) {
       seen.add(morph.normalized);
       chips.push({
         surface: morph.rawSurface,
         normalized: morph.normalized,
         shortTag:
-          morph.lexicon.wordClass === 'verb'
-            ? 'فعل'
+          afterPreposition && morph.lexicon.wordClass === 'noun'
+            ? 'اسم مجرور'
+            : morph.lexicon.wordClass === 'verb'
+            ? morph.isImperativeVerb
+              ? 'فعل أمر'
+              : 'فعل'
             : morph.lexicon.wordClass === 'proper_noun'
             ? 'اسم علم'
             : 'اسم',

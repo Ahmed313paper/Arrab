@@ -998,12 +998,413 @@ export function detectNumberCategory(
   return 'singular';
 }
 
+// Read-only secondary hint map populated lazily from public/data/lexicon/index.json (Phase 5)
+export interface CorpusLexiconHint {
+  surface: string;
+  normalized: string;
+  root?: string;
+  wordClass: 'noun' | 'verb' | 'particle' | 'proper_noun';
+  shortTag: string;
+  meaning: string;
+}
+
+let CORPUS_LEXICON_HINTS: Map<string, CorpusLexiconHint> | null = null;
+
+export function registerCorpusLexiconHints(hints: Map<string, CorpusLexiconHint>): void {
+  CORPUS_LEXICON_HINTS = hints;
+}
+
+const COMPLEX_IMPERATIVE_FEM_OBJ_STEMS: Record<
+  string,
+  { stemDisplay: string; baseVerb: string; root: string; meaning: string }
+> = {
+  حي: { stemDisplay: 'حَيِّ', baseVerb: 'حَيَّى', root: 'ح-ي-ي', meaning: 'ردّ التحية والسلام.' },
+  ساعد: { stemDisplay: 'سَاعِدِ', baseVerb: 'سَاعَدَ', root: 'س-ع-د', meaning: 'أعان وعاون.' },
+  اسمع: { stemDisplay: 'اسْمَعِ', baseVerb: 'سَمِعَ', root: 'س-م-ع', meaning: 'أصغى واستمع.' },
+  اكرم: { stemDisplay: 'أَكْرِمِ', baseVerb: 'أَكْرَمَ', root: 'ك-ر-م', meaning: 'أحسن الضيافة والتقدير.' },
+  علم: { stemDisplay: 'عَلِّمِ', baseVerb: 'عَلَّمَ', root: 'ع-ل-م', meaning: 'درّس وأفاد علماً.' },
+  ذكر: { stemDisplay: 'ذَكِّرِ', baseVerb: 'ذَكَّرَ', root: 'ذ-ك-ر', meaning: 'نبّه وأعاد إلى الذهن.' },
+  انصر: { stemDisplay: 'انْصُرِ', baseVerb: 'نَصَرَ', root: 'ن-ص-ر', meaning: 'أعان وأيّد.' },
+  ارحم: { stemDisplay: 'ارْحَمِ', baseVerb: 'رَحِمَ', root: 'ر-ح-م', meaning: 'رقّ وعطف.' },
+};
+
+const COMPLEX_PAST_VERBS: Record<
+  string,
+  {
+    stemDisplay: string;
+    root: string;
+    meaning: string;
+    transitivity: Transitivity;
+    enclitics: EncliticSegment[];
+  }
+> = {
+  حييت: {
+    stemDisplay: 'حَيَّى',
+    root: 'ح-ي-ي',
+    meaning: 'ألقى التحية والسلام.',
+    transitivity: 'transitive',
+    enclitics: [
+      { text: 'تُ', normalized: 'ت', role: 'subject_pronoun', label: 'تاء الفاعل ضمير متصل مبني على الضم في محل رفع فاعل' },
+    ],
+  },
+  اعطيتني: {
+    stemDisplay: 'أَعْطَى',
+    root: 'ع-ط-و',
+    meaning: 'منح ووهب.',
+    transitivity: 'ditransitive',
+    enclitics: [
+      { text: 'تَ', normalized: 'ت', role: 'subject_pronoun', label: 'تاء الفاعل ضمير متصل مبني في محل رفع فاعل' },
+      { text: 'نِ', normalized: 'ن', role: 'prevention_nun', label: 'نون الوقاية حرف مبني على الكسر لا محل له من الإعراب' },
+      { text: 'ي', normalized: 'ي', role: 'pronoun_possessive_or_obj', label: 'ياء المتكلم ضمير متصل مبني في محل نصب مفعول به' },
+    ],
+  },
+  علمتني: {
+    stemDisplay: 'عَلَّمَ',
+    root: 'ع-ل-م',
+    meaning: 'درّس وأفاد علماً.',
+    transitivity: 'ditransitive',
+    enclitics: [
+      { text: 'تَ', normalized: 'ت', role: 'subject_pronoun', label: 'تاء الفاعل ضمير متصل مبني في محل رفع فاعل' },
+      { text: 'نِ', normalized: 'ن', role: 'prevention_nun', label: 'نون الوقاية حرف مبني على الكسر لا محل له من الإعراب' },
+      { text: 'ي', normalized: 'ي', role: 'pronoun_possessive_or_obj', label: 'ياء المتكلم ضمير متصل مبني في محل نصب مفعول به' },
+    ],
+  },
+  احببتك: {
+    stemDisplay: 'أَحَبَّ',
+    root: 'ح-ب-ب',
+    meaning: 'ودّ وأحبّ.',
+    transitivity: 'transitive',
+    enclitics: [
+      { text: 'تُ', normalized: 'ت', role: 'subject_pronoun', label: 'تاء الفاعل ضمير متصل مبني على الضم في محل رفع فاعل' },
+      { text: 'كَ', normalized: 'ك', role: 'pronoun_possessive_or_obj', label: 'كاف الخطاب ضمير متصل مبني في محل نصب مفعول به' },
+    ],
+  },
+  دعوتك: {
+    stemDisplay: 'دَعَا',
+    root: 'د-ع-و',
+    meaning: 'نادى ودعا.',
+    transitivity: 'transitive',
+    enclitics: [
+      { text: 'تُ', normalized: 'ت', role: 'subject_pronoun', label: 'تاء الفاعل ضمير متصل مبني على الضم في محل رفع فاعل' },
+      { text: 'كَ', normalized: 'ك', role: 'pronoun_possessive_or_obj', label: 'كاف الخطاب ضمير متصل مبني في محل نصب مفعول به' },
+    ],
+  },
+};
+
+function makeBaseMorph(rawSurface: string, normalized: string): MorphAnalysis {
+  return {
+    rawSurface,
+    normalized,
+    proclitics: [],
+    stem: normalized,
+    enclitics: [],
+    hasDefiniteAl: false,
+    hasPrepositionPrefix: false,
+    hasConjunctionPrefix: false,
+    numberCategory: 'singular',
+    nounSubtype: 'regular',
+    isDiptote: false,
+    hasTanweenFath: /\u064B/.test(rawSurface),
+    hasTanweenDamm: /\u064C/.test(rawSurface),
+    hasTanweenKasr: /\u064D/.test(rawSurface),
+    looksAccusativeTanweenAlif: false,
+    isInferredPresentVerb: false,
+    isFiveVerbs: false,
+    weakVerbType: 'none',
+    hasFeminineTa: false,
+    isDefiniteByIdafa: false,
+    isDerivedParticiple: false,
+    isNonHumanPlural: false,
+    isImperativeVerb: false,
+    isPassiveVoice: false,
+    isVerbalNoun: false,
+    isPurposeNoun: false,
+    inferredByPattern: false,
+  };
+}
+
+/**
+ * Phase 5 Diacritic-First Homograph Resolver:
+ * Prevents blind diacritic-stripping from misclassifying vocalized homographs
+ * (بُعْدٍ vs بَعْدَ, مِنْ vs مَنْ, عِلْم vs عَلَم, إِلَى vs إِلَّا, أَنَّ/أَنْ/إِنَّ/إِنْ).
+ */
+function resolveVocalizedHomograph(rawSurface: string, normalized: string): MorphAnalysis | null {
+  const base = makeBaseMorph(rawSurface, normalized);
+
+  // 1. بُعْد (noun: distance) vs بَعْد (adverb: after)
+  if (normalized === 'بعد' && (/ب\u064F/.test(rawSurface) || base.hasTanweenKasr || base.hasTanweenDamm || base.hasTanweenFath)) {
+    return {
+      ...base,
+      stem: 'بعد',
+      isVerbalNoun: true,
+      lexicon: {
+        surface: 'بُعْد',
+        normalized: 'بعد',
+        wordClass: 'noun',
+        root: 'ب-ع-د',
+        pattern: 'فُعْل',
+        animacy: 'abstract',
+        gender: 'm',
+        isVerbalNoun: true,
+        meaning: 'المسافة والنأي والابتعاد (اسم مصدر، وليس ظرفاً).',
+      },
+    };
+  }
+
+  // 2. مِنْ (preposition) vs مَنْ (interrogative/relative/conditional)
+  if (normalized === 'من') {
+    if (/م\u0650/.test(rawSurface)) {
+      return {
+        ...base,
+        closedClass: CLOSED_CLASS_MAP['من'],
+      };
+    }
+    if (/م\u064E/.test(rawSurface)) {
+      return {
+        ...base,
+        closedClass: {
+          surface: 'مَنْ',
+          normalized: 'من',
+          category: 'interrogative',
+          shortTag: 'اسم استفهام / موصول',
+          examSummary: 'اسم مبني على السكون (للعاقل: استفهام أو موصول أو شرط بحسب السياق).',
+          reasoning: 'الفتحة على الميم (مَنْ) تميّزها عن حرف الجر (مِنْ).',
+          meaning: 'للعاقل (استفهام أو موصول أو شرط).',
+          role: 'indeclinable',
+          wordClass: 'noun',
+          fixedBuildSign: 'السكون',
+        },
+      };
+    }
+  }
+
+  // 3. عِلْم (knowledge) vs عَلَم (flag / proper noun)
+  if (normalized === 'علم') {
+    if (/ع\u0650/.test(rawSurface)) {
+      return {
+        ...base,
+        lexicon: {
+          surface: 'عِلْم',
+          normalized: 'علم',
+          wordClass: 'noun',
+          root: 'ع-ل-م',
+          pattern: 'فِعْل',
+          animacy: 'abstract',
+          gender: 'm',
+          meaning: 'المعرفة والإدراك واليقين.',
+        },
+      };
+    }
+    if (/ع\u064Eل\u064E/.test(rawSurface)) {
+      return {
+        ...base,
+        lexicon: {
+          surface: 'عَلَم',
+          normalized: 'علم',
+          wordClass: 'noun',
+          root: 'ع-ل-م',
+          pattern: 'فَعَل',
+          animacy: 'inanimate',
+          gender: 'm',
+          meaning: 'الراية أو الشيء البارز أو الاسم الخاص.',
+        },
+      };
+    }
+  }
+
+  // 4. إِلَّا (exception) vs إِلَى (preposition)
+  if (normalized === 'الا' || (normalized === 'الي' && rawSurface.includes('\u0651'))) {
+    if (rawSurface.includes('\u0651') || rawSurface.endsWith('ا')) {
+      return {
+        ...base,
+        closedClass: CLOSED_CLASS_MAP['الا'],
+      };
+    }
+  }
+
+  // 5. أَنَّ / أَنْ / إِنَّ / إِنْ when vocalized
+  if (normalized === 'ان') {
+    if (/إ\u0650?ن\u0651/.test(rawSurface)) {
+      return { ...base, closedClass: CLOSED_CLASS_MAP['ان'] };
+    }
+    if (/أ\u064E?ن\u0651/.test(rawSurface)) {
+      return {
+        ...base,
+        closedClass: {
+          surface: 'أَنَّ',
+          normalized: 'ان',
+          category: 'inna_sister',
+          shortTag: 'حرف ناسخ مصدري',
+          examSummary: 'حرف توكيد ونصب ومصدر مبني على الفتح لا محل له من الإعراب.',
+          reasoning: 'من أخوات إنّ: ينصب اسمه ويرفع خبره.',
+          meaning: 'التوكيد والمصدرية.',
+          role: 'verb_particle',
+          wordClass: 'particle',
+          fixedBuildSign: 'الفتح',
+        },
+      };
+    }
+    if (/أ\u064E?ن\u0652/.test(rawSurface)) {
+      return {
+        ...base,
+        closedClass: {
+          surface: 'أَنْ',
+          normalized: 'ان',
+          category: 'subjunctive',
+          shortTag: 'حرف مصدري ونصب',
+          examSummary: 'حرف مصدري ونصب واستقبال مبني على السكون لا محل له من الإعراب.',
+          reasoning: 'ينصب الفعل المضارع ويؤوّل مع ما بعده بمصدر.',
+          meaning: 'المصدرية ونصب المضارع.',
+          role: 'verb_particle',
+          wordClass: 'particle',
+          fixedBuildSign: 'السكون',
+        },
+      };
+    }
+    if (/إ\u0650?ن\u0652/.test(rawSurface)) {
+      return {
+        ...base,
+        closedClass: {
+          surface: 'إِنْ',
+          normalized: 'ان',
+          category: 'jussive',
+          shortTag: 'حرف شرط جازم',
+          examSummary: 'حرف شرط جازم مبني على السكون لا محل له من الإعراب.',
+          reasoning: 'يجزم فعلين: فعل الشرط وجوابه.',
+          meaning: 'الشرط والتعليق.',
+          role: 'verb_particle',
+          wordClass: 'particle',
+          fixedBuildSign: 'السكون',
+        },
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Phase 5 Multi-Morpheme Complex Verb Analyzer:
+ * Decomposes Prefix x Stem x Suffix for geminate/doubly-weak verbs & stacked imperative+fem+wiqaya+obj.
+ */
+function analyzeComplexVerb(rawSurface: string, normalized: string): MorphAnalysis | null {
+  const base = makeBaseMorph(rawSurface, normalized);
+  const proclitics: ProcliticSegment[] = [];
+  let core = normalized;
+
+  // Optional leading conjunction فـ / وـ
+  if (core.length >= 5 && (core.startsWith('ف') || core.startsWith('و'))) {
+    const ch = core[0];
+    const candidate = core.slice(1);
+    if (
+      COMPLEX_PAST_VERBS[candidate] ||
+      (candidate.endsWith('يني') && candidate.length >= 5 && COMPLEX_IMPERATIVE_FEM_OBJ_STEMS[candidate.slice(0, -3)])
+    ) {
+      proclitics.push({
+        text: ch === 'ف' ? 'فـ' : 'و',
+        normalized: ch,
+        role: 'conjunction',
+        label:
+          ch === 'ف'
+            ? 'حرف عطف / فاء رابطة مبني على الفتح لا محل له من الإعراب'
+            : 'حرف عطف مبني على الفتح لا محل له من الإعراب',
+      });
+      core = candidate;
+    }
+  }
+
+  // Case 1: Stacked imperative + ياء المخاطبة + نون الوقاية + ياء المتكلم (e.g., فَحَيِّينِي، سَاعِدِينِي)
+  if (core.endsWith('يني') && core.length >= 5) {
+    const stemKey = core.slice(0, -3);
+    const hit = COMPLEX_IMPERATIVE_FEM_OBJ_STEMS[stemKey];
+    if (hit) {
+      return {
+        ...base,
+        proclitics,
+        hasConjunctionPrefix: proclitics.length > 0,
+        stem: hit.stemDisplay,
+        isImperativeVerb: true,
+        enclitics: [
+          {
+            text: 'ي',
+            normalized: 'ي',
+            role: 'subject_pronoun',
+            label: 'ياء المخاطبة ضمير متصل مبني على السكون في محل رفع فاعل',
+          },
+          {
+            text: 'نِ',
+            normalized: 'ن',
+            role: 'prevention_nun',
+            label: 'نون الوقاية حرف مبني على الكسر لا محل له من الإعراب',
+          },
+          {
+            text: 'ي',
+            normalized: 'ي',
+            role: 'pronoun_possessive_or_obj',
+            label: 'ياء المتكلم ضمير متصل مبني على السكون في محل نصب مفعول به',
+          },
+        ],
+        lexicon: {
+          surface: hit.stemDisplay,
+          normalized: stemKey,
+          wordClass: 'verb',
+          transitivity: 'transitive',
+          transitive: true,
+          root: hit.root,
+          meaning: hit.meaning,
+        },
+      };
+    }
+  }
+
+  // Case 2: Complex/doubled/weak past verbs + subject/object enclitics (e.g., حَيَّيْتُ، أَعْطَيْتَنِي، أَحْبَبْتُكَ)
+  const pastHit = COMPLEX_PAST_VERBS[core];
+  if (pastHit) {
+    // Preserve explicit short vowel on attached ك (e.g., كِ vs كَ)
+    const enclitics = pastHit.enclitics.map((enc) => {
+      if (enc.normalized === 'ك' && /ك\u0650$/.test(rawSurface)) {
+        return {
+          ...enc,
+          text: 'كِ',
+          label: 'كاف الخطاب ضمير متصل مبني على الكسر في محل نصب مفعول به',
+        };
+      }
+      return enc;
+    });
+    return {
+      ...base,
+      proclitics,
+      hasConjunctionPrefix: proclitics.length > 0,
+      stem: pastHit.stemDisplay,
+      enclitics,
+      lexicon: {
+        surface: pastHit.stemDisplay,
+        normalized: core,
+        wordClass: 'verb',
+        transitivity: pastHit.transitivity,
+        transitive: pastHit.transitivity !== 'intransitive',
+        root: pastHit.root,
+        meaning: pastHit.meaning,
+      },
+    };
+  }
+
+  return null;
+}
+
 export function analyzeMorphology(rawSurface: string): MorphAnalysis {
   const hasTanweenFath = /\u064B/.test(rawSurface);
   const hasTanweenDamm = /\u064C/.test(rawSurface);
   const hasTanweenKasr = /\u064D/.test(rawSurface);
   const normalized = normalizeArabic(rawSurface);
   const rawEndsAlifMaqsura = /ى[\u064B-\u065F]*$/.test(rawSurface);
+
+  // 0. Phase 5: Diacritic-first homograph resolution & complex multi-morpheme verbs
+  const homographHit = resolveVocalizedHomograph(rawSurface, normalized);
+  if (homographHit) return homographHit;
+
+  const complexVerbHit = analyzeComplexVerb(rawSurface, normalized);
+  if (complexVerbHit) return complexVerbHit;
 
   // Unvocalized accusative tanween alif (e.g., جميلا -> جميل, غدا -> غد)
   const looksAccusativeTanweenAlif =
@@ -1170,8 +1571,47 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
   // 4. Enclitic stripping
   const enc = stripEnclitics(rawSurface, stemForEnc, pro.hasDefiniteAl);
 
-  // 5. Stem lexicon / present verb / apocopated weak lookup
+  // Phase 5: Preserve explicit kasra on attached كِ (e.g., سَفْحَكِ) and allow 3+ letter poetic noun stems
+  if (enc.enclitics.length === 0 && /ك[\u064E\u0650]?$/.test(rawSurface) && stemForEnc.length >= 4 && !pro.hasDefiniteAl) {
+    const bareStem = stemForEnc.slice(0, -1);
+    if (bareStem.length >= 3 && !CLOSED_CLASS_MAP[stemForEnc] && !OPEN_LEXICON_MAP[stemForEnc]) {
+      const isFemKaf = /ك\u0650$/.test(rawSurface);
+      enc.stem = bareStem;
+      enc.enclitics = [
+        {
+          text: isFemKaf ? 'كِ' : 'كَ',
+          normalized: 'ك',
+          role: 'pronoun_possessive_or_obj',
+          label: isFemKaf
+            ? 'كاف الخطاب ضمير متصل مبني على الكسر في محل جر مضاف إليه'
+            : 'كاف الخطاب ضمير متصل مبني على الفتح في محل جر مضاف إليه',
+        },
+      ];
+    }
+  } else {
+    // Update existing stripped ك label if explicit kasra is present
+    for (const e of enc.enclitics) {
+      if (e.normalized === 'ك' && /ك\u0650$/.test(rawSurface)) {
+        e.text = 'كِ';
+        e.label = 'كاف الخطاب ضمير متصل مبني على الكسر في محل جر مضاف إليه';
+      }
+    }
+  }
+
+  // 5. Stem lexicon / present verb / apocopated weak lookup (+ read-only corpus lexicon hint)
   const stemResolved = resolveLexiconStem(enc.stem, rawSurface);
+  if (!stemResolved.lexicon && CORPUS_LEXICON_HINTS) {
+    const hint = CORPUS_LEXICON_HINTS.get(enc.stem) || CORPUS_LEXICON_HINTS.get(pro.stem);
+    if (hint && hint.wordClass !== 'particle') {
+      stemResolved.lexicon = {
+        surface: hint.surface,
+        normalized: hint.normalized,
+        wordClass: hint.wordClass,
+        root: hint.root,
+        meaning: hint.meaning,
+      };
+    }
+  }
   const closedAfterStrip = CLOSED_CLASS_MAP[enc.stem];
 
   // 6. Unseen verb & noun morphological pattern inference
@@ -1207,12 +1647,17 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
       const hasTanween = hasTanweenFath || hasTanweenDamm || hasTanweenKasr;
       const hasPluralOrDual =
         enc.enclitics.some((e) => ['ون', 'ين', 'ان', 'ات'].includes(e.normalized));
+      const hasPossessiveKaf =
+        enc.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj' && e.normalized === 'ك') &&
+        enc.stem.length >= 3;
 
-      if (hasDefNoun || hasTaMarbuta || hasTanween || hasPluralOrDual) {
+      if (hasDefNoun || hasTaMarbuta || hasTanween || hasPluralOrDual || hasPossessiveKaf) {
         inferredByPattern = true;
         inferredWordClass = 'noun';
         inferredPatternLabel = hasDefNoun
           ? 'اسم معرّف بـ (ال)'
+          : hasPossessiveKaf
+          ? 'اسم مضاف إلى ضمير (معرّف بالإضافة)'
           : hasTaMarbuta
           ? 'اسم مختوم بتاء مربوطة'
           : hasPluralOrDual

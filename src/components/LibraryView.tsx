@@ -379,13 +379,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       )}
 
-      <p className="text-xs leading-relaxed tabular-nums" style={{ color: 'var(--ink-muted)' }}>
-        {quranIndex && poetryIndex
-          ? lang === 'ar'
-            ? `تضم المكتبة محلياً ${quranIndex.ayahCount.toLocaleString('en-US')} آية قرآنية موثّقة (${quranIndex.surahCount} سورة) و${poetryIndex.poemCount.toLocaleString('en-US')} قصيدة كلاسيكية (${poetryIndex.verseCount.toLocaleString('en-US')} بيتاً)، بالإضافة إلى ${entries.length} نموذجاً تأسيسياً. يمكنك إضافة حزم إضافية من الإعدادات ← البيانات والحزم.`
-            : `Offline library includes ${quranIndex.ayahCount.toLocaleString('en-US')} verified Quran ayahs (${quranIndex.surahCount} surahs), ${poetryIndex.poemCount.toLocaleString('en-US')} classical poems (${poetryIndex.verseCount.toLocaleString('en-US')} verses), and ${entries.length} starter entries.`
-          : s.library.packNotice}
-      </p>
     </div>
   );
 };

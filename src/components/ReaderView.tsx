@@ -18,6 +18,7 @@ import type {
   QuizSessionStats,
 } from '../types/arrab';
 import { ROLE_META } from '../lib/constants';
+import { formatSurahSubtitle } from '../lib/corpusLoader';
 import { useStrings } from '../lib/i18n';
 import { getAccuracyPercent, type QuizOption } from '../lib/quiz';
 import { SourceBadge } from './SourceBadge';
@@ -78,6 +79,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 }) => {
   const s = useStrings(lang);
   const [sentencesOpen, setSentencesOpen] = useState(true);
+  const [altOpen, setAltOpen] = useState(false);
   const activeWord = entry.words[selectedWordIndex] || entry.words[0];
 
   // Keyboard navigation shortcuts (MIRVA Rule 5)
@@ -162,7 +164,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
   const metadataLine =
     entry.kind === 'quran' && entry.surahName
-      ? `${s.reader.surah} ${entry.surahName} · ${s.reader.ayah} ${entry.ayahNumber ?? ''}`
+      ? formatSurahSubtitle(entry.surahName, entry.ayahNumber, lang)
       : entry.kind === 'poetry'
       ? [entry.poet, entry.meter ? `${s.reader.meter}: ${entry.meter}` : undefined]
           .filter(Boolean)
@@ -445,10 +447,43 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             </div>
           )}
 
-          {entry.sourceNote && (
-            <p className="px-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
-              {entry.sourceNote}
-            </p>
+          {/* Quiet expandable alternateAnalysis pill when runner-up parse is close in score */}
+          {entry.alternateAnalysis && (
+            <div
+              className="rounded-xl border overflow-hidden"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border)',
+              }}
+            >
+              <button
+                type="button"
+                aria-expanded={altOpen}
+                onClick={() => setAltOpen((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 px-4 py-3 text-xs font-semibold"
+                style={{ color: 'var(--accent-text)' }}
+              >
+                <span>
+                  {s.reader.alternatives}: {entry.alternateAnalysis.label}
+                </span>
+                {altOpen ? (
+                  <ChevronUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+              {altOpen && (
+                <div
+                  className="border-t px-4 py-3 text-xs leading-relaxed space-y-1"
+                  style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
+                >
+                  <p className="font-semibold" style={{ color: 'var(--ink)' }}>
+                    {entry.alternateAnalysis.summary}
+                  </p>
+                  <p>{entry.alternateAnalysis.reasoning}</p>
+                </div>
+              )}
+            </div>
           )}
         </div>
 

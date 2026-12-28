@@ -1,4 +1,4 @@
-import type { GrammarRole } from '../../types/arrab';
+import type { AlternativeAnalysis, GrammarRole } from '../../types/arrab';
 import { hasHemistichSeparator, normalizeRoot } from '../arabicNormalize';
 import type { Animacy } from './lexiconTables';
 import { analyzeMorphology, type MorphAnalysis } from './morphology';
@@ -18,6 +18,7 @@ export interface AnalyzedToken {
   contextMeaning?: string;
   wordClassOverride?: 'noun' | 'verb' | 'particle' | 'proper_noun';
   extraNote?: string;
+  alternatives?: AlternativeAnalysis[];
 }
 
 export interface ParsedClause {
@@ -35,6 +36,8 @@ export interface SyntaxAnalysisResult {
   ambiguities: string[];
   inferredWords: string[];
   unknownCount: number;
+  score?: number;
+  alternateAnalysis?: AlternativeAnalysis;
 }
 
 export function getNominativeSign(m: MorphAnalysis): { sign: string; shortNote: string } {
@@ -225,15 +228,30 @@ function isDualRelative(m: MorphAnalysis): boolean {
 
 function describeEncliticExtra(m: MorphAnalysis, kind: 'noun' | 'verb'): string {
   const hasWiqaya = m.enclitics.some((e) => e.role === 'prevention_nun');
+  const subject = m.enclitics.find((e) => e.role === 'subject_pronoun');
   const pronoun = m.enclitics.find((e) => e.role === 'pronoun_possessive_or_obj');
-  if (!pronoun) return '';
+  const parts: string[] = [];
+
   if (kind === 'verb') {
-    if (hasWiqaya) {
-      return '؛ والنون للوقاية حرف مبني على الكسر لا محل له من الإعراب، والياء ضمير متصل مبني على السكون في محل نصب مفعول به';
+    if (subject) {
+      parts.push(`؛ و${subject.label}`);
     }
-    return `؛ والضمير المتصل «${pronoun.text}» مبني في محل نصب مفعول به`;
+    if (pronoun) {
+      if (hasWiqaya) {
+        parts.push(
+          '؛ والنون للوقاية حرف مبني على الكسر لا محل له من الإعراب، والياء ضمير متصل مبني على السكون في محل نصب مفعول به'
+        );
+      } else {
+        const buildSign = pronoun.text === 'كِ' ? 'على الكسر ' : '';
+        parts.push(`؛ والضمير المتصل «${pronoun.text}» مبني ${buildSign}في محل نصب مفعول به`);
+      }
+    }
+    return parts.join('');
   }
-  return `؛ وهو مضاف (معرّف بالإضافة)، والضمير المتصل «${pronoun.text}» مبني في محل جر مضاف إليه`;
+
+  if (!pronoun) return '';
+  const buildSign = pronoun.text === 'كِ' ? 'على الكسر ' : '';
+  return `؛ وهو مضاف (معرّف بالإضافة)، والضمير المتصل «${pronoun.text}» مبني ${buildSign}في محل جر مضاف إليه`;
 }
 
 function resolveImpliedPronoun(
@@ -299,8 +317,18 @@ function describeVerb(
     (prev?.normalized === 'لا' && m.isInferredPresentVerb && m.weakVerbType === 'jussive_apocopated') ||
     opts.inheritedMood === 'jussive';
 
-  // Imperative singular verb (اكتبْ, اقرأْ, ادرسْ)
+  // Imperative verb (singular vs attached to ياء المخاطبة e.g. فَحَيِّينِي)
   if (m.isImperativeVerb) {
+    const hasFemAddress = m.enclitics.some((e) => e.role === 'subject_pronoun' && e.normalized === 'ي');
+    if (hasFemAddress) {
+      return {
+        shortTag: 'فعل أمر',
+        examSummary: `فعل أمر مبني على حذف النون لاتصاله بياء المخاطبة${describeEncliticExtra(m, 'verb')}.`,
+        reasoning: 'فعل الأمر المتصل بياء المخاطبة يُبنى على حذف النون، وتُعرب ياء المخاطبة فاعلاً.',
+        mood: 'indicative',
+        isPassive: false,
+      };
+    }
     return {
       shortTag: 'فعل أمر',
       examSummary: `فعل أمر مبني على السكون الظاهر${describeEncliticExtra(m, 'verb')}.`,
@@ -969,6 +997,26 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         if (lastPrepLabel) {
           const prepText = lastPrepLabel;
           lastPrepLabel = null;
+          // Built-on-damm prepositional adverb (e.g., مِنْ بَعْدُ / مِنْ قَبْلُ)
+          const isBuiltOnDamm =
+            (m.normalized === 'بعد' || m.normalized === 'قبل' || m.normalized === 'فوق' || m.normalized === 'تحت') &&
+            /\u064F$/.test(m.rawSurface) &&
+            !m.hasTanweenDamm;
+          if (isBuiltOnDamm) {
+            tokens.push({
+              morph: m,
+              role: 'genitive',
+              shortTag: 'اسم مجرور (مبني على الضم)',
+              examSummary: `ظرف مقطوع عن الإضافة مبني على الضم في محل جر بـ «${prepText}».`,
+              reasoning: `قُطع عن الإضافة لفظاً مع نية المعنى فبُني على الضم في محل جر بحرف الجر «${prepText}».`,
+              isVerb: false,
+              isRecognized: true,
+              inferredByPattern: false,
+              contextMeaning: cc.meaning,
+              wordClassOverride: 'noun',
+            });
+            continue;
+          }
           const { sign, shortNote } = getGenitiveSign(m);
           tokens.push({
             morph: m,
@@ -2232,6 +2280,67 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
   for (const hc of completedHalClauses) pushUniqueClause(hc);
   for (const cc of coordVerbClauses) pushUniqueClause(cc);
 
+  // Phase 5: Scored multi-hypothesis evaluation & optional runner-up alternateAnalysis
+  let hypothesisScore = 0;
+  let alternateAnalysis: AlternativeAnalysis | undefined;
+
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const t = tokens[idx];
+    const prevT = idx > 0 ? tokens[idx - 1] : undefined;
+
+    // Positive syntactic weights
+    if (prevT?.morph.closedClass?.category === 'preposition' && t.role === 'genitive') {
+      hypothesisScore += 12;
+    }
+    if (t.isRecognized) hypothesisScore += 5;
+    if (t.morph.hasTanweenKasr && t.role === 'genitive') hypothesisScore += 8;
+    if (t.morph.hasTanweenFath && t.role === 'accusative') hypothesisScore += 8;
+    if (t.morph.hasTanweenDamm && t.role === 'nominative') hypothesisScore += 8;
+
+    // Negative syntactic weights
+    if (prevT?.morph.closedClass?.category === 'preposition' && t.shortTag.includes('ظرف')) {
+      hypothesisScore -= 25;
+    }
+    if (!t.isRecognized && t.shortTag.includes('مبتدأ')) {
+      hypothesisScore -= 15;
+    }
+
+    // Detect close runner-up: unvocalized تاء التأنيث vs تاء الفاعل (e.g. كتبت الدرس)
+    if (
+      !alternateAnalysis &&
+      t.isVerb &&
+      t.morph.rawSurface.endsWith('ت') &&
+      !/[\u064E\u064F\u0650\u0652]$/.test(t.morph.rawSurface) &&
+      (t.morph.hasFeminineTa || t.morph.enclitics.some((e) => e.role === 'subject_pronoun'))
+    ) {
+      alternateAnalysis = {
+        label: `احتمال آخر لـ «${t.morph.rawSurface}»`,
+        summary: t.morph.hasFeminineTa
+          ? `يمكن قراءة «${t.morph.rawSurface}» بتاء الفاعل (تُ / تَ / تِ) في محل رفع فاعل، فيكون الفعل مبنياً على السكون.`
+          : `يمكن قراءة «${t.morph.rawSurface}» بتاء التأنيث الساكنة (تْ) لا محل لها من الإعراب إذا كان الفاعل مؤنثاً.`,
+        reasoning: 'غياب التشكيل على التاء الأخيرة يجعل الوجهين جائزَين نحوياً.',
+      };
+      t.alternatives = [...(t.alternatives || []), alternateAnalysis];
+    }
+
+    // Detect close runner-up: نعت vs مضاف إليه / بدل ambiguity on unvocalized noun pairs
+    if (
+      !alternateAnalysis &&
+      t.shortTag.includes('مضاف إليه') &&
+      prevT &&
+      !prevT.morph.hasDefiniteAl &&
+      !t.morph.hasDefiniteAl &&
+      !t.morph.hasTanweenKasr
+    ) {
+      alternateAnalysis = {
+        label: `وجه آخر لـ «${t.morph.rawSurface}»`,
+        summary: `يجوز إعراب «${t.morph.rawSurface}» نعتاً لـ «${prevT.morph.rawSurface}» إذا كان المقصود الوصف لا الإضافة.`,
+        reasoning: 'النكرتان المتتاليتان دون تنوين صريح تحتملان الإضافة أو الوصف (النعت).',
+      };
+      t.alternatives = [...(t.alternatives || []), alternateAnalysis];
+    }
+  }
+
   return {
     tokens,
     clauses,
@@ -2241,5 +2350,7 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
     ambiguities,
     inferredWords,
     unknownCount: unrecognizableCount,
+    score: hypothesisScore,
+    alternateAnalysis,
   };
 }

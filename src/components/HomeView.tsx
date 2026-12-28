@@ -1,19 +1,20 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import {
   Search,
   ClipboardPaste,
   X,
-  BookOpen,
-  Feather,
   Clock,
   Trash2,
-  ArrowLeft,
-  ArrowRight,
+  Star,
+  Bookmark,
+  Lightbulb,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
-import type { GrammarEntry, HistoryItem, LangMode } from '../types/arrab';
+import type { Bookmark as BookmarkType, GrammarEntry, HistoryItem, LangMode } from '../types/arrab';
 import type { RouterModeHint } from '../lib/router';
+import { hasHemistichSeparator, tokenizeArabic } from '../lib/arabicNormalize';
 import { useStrings } from '../lib/i18n';
-import { SourceBadge } from './SourceBadge';
 
 interface HomeViewProps {
   query: string;
@@ -21,12 +22,69 @@ interface HomeViewProps {
   lang: LangMode;
   corpusEntries: GrammarEntry[];
   history: HistoryItem[];
+  bookmarks: BookmarkType[];
   onQueryChange: (val: string) => void;
   onModeChange: (mode: RouterModeHint) => void;
   onAnalyze: (textOverride?: string, modeOverride?: RouterModeHint) => void;
   onOpenEntry: (entry: GrammarEntry) => void;
   onClearHistory: () => void;
+  onDeleteHistoryItem: (id: string) => void;
+  onTogglePinHistory: (item: HistoryItem) => void;
   onSelectHistory: (item: HistoryItem) => void;
+  onRemoveBookmark: (bm: BookmarkType) => void;
+}
+
+const GRAMMAR_TIPS: Array<{
+  titleAr: string;
+  titleEn: string;
+  bodyAr: string;
+  bodyEn: string;
+}> = [
+  {
+    titleAr: 'فرق «بُعْد» عن «بَعْد»',
+    titleEn: 'Difference between بُعْد and بَعْد',
+    bodyAr: '«بُعْد» بالضم اسم مصدر بمعنى المسافة ويُجرّ بعد حرف الجر (عَنْ بُعْدٍ)، أما «بَعْد» بالفتح فظرف زمان أو مكان (عُدْتُ بَعْدَ الغروبِ).',
+    bodyEn: 'بُعْد (damma) is a noun meaning distance (genitive after عَنْ), whereas بَعْد (fatha) is an adverb of time/place.',
+  },
+  {
+    titleAr: 'تاء التأنيث الساكنة مقابل تاء الفاعل',
+    titleEn: 'Feminine تْ vs. Subject تَ/تُ/تِ',
+    bodyAr: 'تاء التأنيث الساكنة حرف لا محل له من الإعراب (كَتَبَتْ)، أما تاء الفاعل المتحركة فضمير متصل في محل رفع فاعل ويُبنى الفعل معها على السكون (كَتَبْتُ).',
+    bodyEn: 'Feminine تْ is a silent particle with no case, while vowelled تُ/تَ/تِ is an attached subject pronoun.',
+  },
+  {
+    titleAr: 'إعراب جمع المؤنث السالم',
+    titleEn: 'Sound Feminine Plural Case',
+    bodyAr: 'يُرفع جمع المؤنث السالم بالضمة، ويُنصب ويُجرّ بالكسرة (نيابةً عن الفتحة في النصب): «كرّمتُ المتفوّقاتِ».',
+    bodyEn: 'Sound feminine plurals take damma in nominative and kasra in both accusative and genitive.',
+  },
+];
+
+function getTimeGroup(iso: string): 'today' | 'yesterday' | 'earlier' {
+  const d = new Date(iso);
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startYesterday = startToday - 86400000;
+  const ts = d.getTime();
+  if (ts >= startToday) return 'today';
+  if (ts >= startYesterday) return 'yesterday';
+  return 'earlier';
+}
+
+function getSourceDotAndLabel(
+  item: HistoryItem,
+  lang: LangMode
+): { color: string; label: string } {
+  if (item.kind === 'quran') {
+    return { color: 'var(--ok)', label: lang === 'ar' ? 'قرآن' : 'Quran' };
+  }
+  if (item.kind === 'poetry') {
+    return { color: 'var(--role-indeclinable)', label: lang === 'ar' ? 'شعر' : 'Poetry' };
+  }
+  if (item.source === 'ai_byok') {
+    return { color: 'var(--warn)', label: lang === 'ar' ? 'مساعد' : 'Assistant' };
+  }
+  return { color: 'var(--accent-text)', label: lang === 'ar' ? 'محلي' : 'Local' };
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -35,15 +93,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
   lang,
   corpusEntries,
   history,
+  bookmarks,
   onQueryChange,
   onModeChange,
   onAnalyze,
   onOpenEntry,
   onClearHistory,
+  onDeleteHistoryItem,
+  onTogglePinHistory,
   onSelectHistory,
+  onRemoveBookmark,
 }) => {
   const s = useStrings(lang);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [workspaceTab, setWorkspaceTab] = useState<'history' | 'saved'>('history');
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [tipExpanded, setTipExpanded] = useState(false);
+  const [tipDismissed, setTipDismissed] = useState(false);
+
+  const tipIndex = useMemo(() => new Date().getDate() % GRAMMAR_TIPS.length, []);
+  const tip = GRAMMAR_TIPS[tipIndex];
 
   // Desktop shortcut: Ctrl/Cmd+K or "/" focuses analyzer input
   useEffect(() => {
@@ -72,41 +141,78 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const modes: Array<{ id: RouterModeHint; label: string }> = [
     { id: 'auto', label: s.home.modeAuto },
-    { id: 'quran', label: s.home.modeQuran },
+    { id: 'quran', label: lang === 'ar' ? 'قرآن' : s.home.modeQuran },
     { id: 'poetry', label: s.home.modePoetry },
     { id: 'prose', label: s.home.modeProse },
   ];
 
-  // Featured starter cards
-  const starters = [
-    corpusEntries.find((e) => e.id === 'q_1_2'),
-    corpusEntries.find((e) => e.id === 'q_108_1'),
-    corpusEntries.find((e) => e.id === 'q_112_1'),
-    corpusEntries.find((e) => e.id === 'p_mutanabbi_azm'),
-    corpusEntries.find((e) => e.id === 'p_imru_qais'),
-    corpusEntries.find((e) => e.id === 'p_abu_atahiya'),
-  ].filter(Boolean) as GrammarEntry[];
+  // Quiet live pre-analysis indicator
+  const liveHint = useMemo(() => {
+    const trimmed = query.trim();
+    if (!trimmed) return null;
+    const hasDiacritics = /[\u064B-\u0652]/.test(trimmed);
+    const tokens = tokenizeArabic(trimmed);
+    if (modeHint === 'quran') {
+      return lang === 'ar' ? 'بحث قرآني موثّق (6,236 آية)' : 'Verified Quran lookup';
+    }
+    if (modeHint === 'poetry' || hasHemistichSeparator(trimmed)) {
+      return lang === 'ar' ? 'شطر شعري' : 'Poetry verse';
+    }
+    if (tokens.length === 1) {
+      return lang === 'ar' ? 'كلمة مفردة — بحث في المعجم' : 'Single word — Lexicon lookup';
+    }
+    if (hasDiacritics) {
+      return lang === 'ar' ? 'تشكيل صريح — سيُعتمد في التحليل' : 'Explicit diacritics — will be respected';
+    }
+    if (tokens.length >= 4 && /^(قلنا|بسم|الحمد|قل|انا|يا ايها|ان الله)/.test(tokens.slice(0, 2).join(' '))) {
+      return lang === 'ar' ? 'آية محتملة' : 'Possible Quran verse';
+    }
+    return null;
+  }, [lang, modeHint, query]);
 
-  const quickExamples = [
-    'الحمد لله رب العالمين',
-    'كتاب',
-    'هذا',
-    'على قدر أهل العزم تأتي العزائم',
-  ];
+  const savedBookmarks = useMemo(
+    () => bookmarks.filter((b) => b.kind === 'saved'),
+    [bookmarks]
+  );
 
-  const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
+  const savedKeySet = useMemo(() => {
+    const set = new Set<string>();
+    for (const b of savedBookmarks) {
+      set.add(b.entryId);
+      if (b.sublabel) set.add(b.sublabel);
+    }
+    return set;
+  }, [savedBookmarks]);
+
+  const groupedHistory = useMemo(() => {
+    const groups: Record<'today' | 'yesterday' | 'earlier', HistoryItem[]> = {
+      today: [],
+      yesterday: [],
+      earlier: [],
+    };
+    for (const item of history) {
+      groups[getTimeGroup(item.timestamp)].push(item);
+    }
+    return groups;
+  }, [history]);
+
+  const entryById = useMemo(() => {
+    const map = new Map<string, GrammarEntry>();
+    for (const e of corpusEntries) map.set(e.id, e);
+    return map;
+  }, [corpusEntries]);
 
   return (
-    <div className="space-y-6">
-      {/* Streamlined Analyzer Composer (NO <form> tag per MIRVA Rule 12) */}
+    <div className="space-y-5">
+      {/* Smart Composer (NO <form> tag per MIRVA Rule 12) */}
       <section
-        className="rounded-2xl border p-4 sm:p-5 space-y-4"
+        className="rounded-2xl border p-4 sm:p-5 space-y-3.5"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--border)',
         }}
       >
-        {/* Mode segmented selector */}
+        {/* Single-row mode pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {modes.map((m) => {
             const active = modeHint === m.id;
@@ -129,7 +235,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         {/* Smart Input (NO <form>, autoComplete="off", onPaste enabled) */}
-        <div className="space-y-3">
+        <div className="space-y-2">
           <label htmlFor="arrab-smart-input" className="sr-only">
             {s.home.inputLabel}
           </label>
@@ -140,58 +246,67 @@ export const HomeView: React.FC<HomeViewProps> = ({
               backgroundColor: 'var(--bg)',
             }}
           >
-            <textarea
-              id="arrab-smart-input"
-              ref={inputRef}
-              rows={2}
-              autoComplete="off"
-              value={query}
-              onChange={(e) => onQueryChange(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  onAnalyze();
-                }
-              }}
-              placeholder={s.home.inputPlaceholder}
-              className="w-full resize-none bg-transparent text-base sm:text-lg leading-relaxed focus:outline-none selectable-text"
-              style={{ color: 'var(--ink)' }}
-            />
-            <div
-              className="mt-2 flex items-center justify-between gap-2 pt-2 border-t"
-              style={{ borderColor: 'var(--border)' }}
-            >
-              <div className="flex items-center gap-1.5">
+            <div className="relative flex items-start gap-2">
+              <textarea
+                id="arrab-smart-input"
+                ref={inputRef}
+                rows={2}
+                autoComplete="off"
+                value={query}
+                onChange={(e) => onQueryChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    onAnalyze();
+                  }
+                }}
+                placeholder={s.home.inputPlaceholder}
+                className="w-full resize-none bg-transparent text-base sm:text-lg leading-relaxed focus:outline-none selectable-text"
+                style={{ color: 'var(--ink)' }}
+              />
+              {query && (
                 <button
                   type="button"
-                  onClick={handlePaste}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:opacity-80 whitespace-nowrap"
+                  onClick={() => onQueryChange('')}
+                  aria-label={s.home.clearBtn}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border hover:opacity-80"
                   style={{
                     borderColor: 'var(--border)',
                     backgroundColor: 'var(--surface)',
                     color: 'var(--ink-secondary)',
                   }}
                 >
-                  <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{s.home.pasteBtn}</span>
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => onQueryChange('')}
-                    aria-label={s.home.clearBtn}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:opacity-80 whitespace-nowrap"
-                    style={{
-                      borderColor: 'var(--border)',
-                      backgroundColor: 'var(--surface)',
-                      color: 'var(--ink-secondary)',
-                    }}
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{s.home.clearBtn}</span>
-                  </button>
-                )}
+              )}
+            </div>
+
+            {liveHint && (
+              <div
+                className="mt-1.5 text-[11px] font-medium"
+                style={{ color: 'var(--accent-text)' }}
+              >
+                {liveHint}
               </div>
+            )}
+
+            <div
+              className="mt-2 flex items-center justify-between gap-2 pt-2 border-t"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <button
+                type="button"
+                onClick={handlePaste}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:opacity-80 whitespace-nowrap"
+                style={{
+                  borderColor: 'var(--border)',
+                  backgroundColor: 'var(--surface)',
+                  color: 'var(--ink-secondary)',
+                }}
+              >
+                <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{s.home.pasteBtn}</span>
+              </button>
 
               <button
                 type="button"
@@ -204,143 +319,318 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </button>
             </div>
           </div>
-
-          {/* Quick try rounded pill chips */}
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
-              {s.home.tryExamples}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {quickExamples.map((ex) => (
-                <button
-                  key={ex}
-                  type="button"
-                  onClick={() => {
-                    onQueryChange(ex);
-                    onAnalyze(ex, 'auto');
-                  }}
-                  className="inline-flex min-h-[34px] items-center rounded-full border px-3.5 py-1 text-xs font-medium transition-opacity hover:opacity-85 whitespace-nowrap"
-                  style={{
-                    borderColor: 'var(--brand-soft-border)',
-                    backgroundColor: 'var(--brand-soft)',
-                    color: 'var(--accent-text)',
-                  }}
-                >
-                  {ex}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
 
-      {/* Verified Starter Texts Grid */}
-      <section className="space-y-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-bold">{s.home.quickStarters}</h2>
-          <span className="text-xs tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
-            {corpusEntries.length} {lang === 'ar' ? 'نصاً موثّقاً' : 'verified items'}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {starters.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => onOpenEntry(entry)}
-              className="group flex flex-col items-start justify-between gap-3 rounded-xl border p-4 text-start transition-opacity hover:opacity-90"
-              style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <div className="w-full space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    {entry.kind === 'quran' ? (
-                      <BookOpen className="h-3.5 w-3.5" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
-                    ) : (
-                      <Feather className="h-3.5 w-3.5" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
-                    )}
-                    <span>{entry.title}</span>
-                  </span>
-                </div>
-                <p className="font-reading text-xl leading-[1.9] line-clamp-2" style={{ color: 'var(--ink)' }}>
-                  {entry.vocalizedText}
-                </p>
-              </div>
-              <div className="w-full flex items-center justify-between gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border)' }}>
-                <SourceBadge source={entry.source} lang={lang} />
-                <span className="inline-flex items-center gap-1 font-medium tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
-                  <span>{entry.words.length}</span>
-                  <ArrowIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Recent History */}
+      {/* Two-Tab Workspace: السجل (default) | المحفوظات */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-bold inline-flex items-center gap-2">
-            <Clock className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
-            <span>{s.home.recentTitle}</span>
-          </h2>
-          {history.length > 0 && (
+          <div
+            className="inline-flex rounded-lg p-1 gap-1"
+            style={{ backgroundColor: 'var(--surface-subtle)' }}
+            role="tablist"
+          >
             <button
               type="button"
-              onClick={onClearHistory}
-              className="inline-flex items-center gap-1.5 text-xs font-medium hover:opacity-80"
-              style={{ color: 'var(--danger)' }}
+              role="tab"
+              aria-selected={workspaceTab === 'history'}
+              onClick={() => {
+                setWorkspaceTab('history');
+                setConfirmClear(false);
+              }}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3.5 py-1 text-xs font-semibold transition-opacity whitespace-nowrap"
+              style={{
+                backgroundColor: workspaceTab === 'history' ? 'var(--surface)' : 'transparent',
+                color: workspaceTab === 'history' ? 'var(--accent-text)' : 'var(--ink-secondary)',
+              }}
             >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{s.home.clearHistory}</span>
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{lang === 'ar' ? 'السجل' : 'History'}</span>
+              {history.length > 0 && (
+                <span className="tabular-nums opacity-75">({history.length})</span>
+              )}
             </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'saved'}
+              onClick={() => {
+                setWorkspaceTab('saved');
+                setConfirmClear(false);
+              }}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3.5 py-1 text-xs font-semibold transition-opacity whitespace-nowrap"
+              style={{
+                backgroundColor: workspaceTab === 'saved' ? 'var(--surface)' : 'transparent',
+                color: workspaceTab === 'saved' ? 'var(--accent-text)' : 'var(--ink-secondary)',
+              }}
+            >
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{lang === 'ar' ? 'المحفوظات' : 'Saved'}</span>
+              {savedBookmarks.length > 0 && (
+                <span className="tabular-nums opacity-75">({savedBookmarks.length})</span>
+              )}
+            </button>
+          </div>
+
+          {workspaceTab === 'history' && history.length > 0 && (
+            confirmClear ? (
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearHistory();
+                    setConfirmClear(false);
+                  }}
+                  className="rounded-md px-2.5 py-1 text-xs font-semibold text-white"
+                  style={{ backgroundColor: 'var(--danger)' }}
+                >
+                  {s.common.confirm}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="rounded-md border px-2.5 py-1 text-xs font-medium"
+                  style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
+                >
+                  {s.common.cancel}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="inline-flex items-center gap-1 text-xs font-medium hover:opacity-80"
+                style={{ color: 'var(--danger)' }}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{s.home.clearHistory}</span>
+              </button>
+            )
           )}
         </div>
 
-        {history.length === 0 ? (
+        {workspaceTab === 'history' ? (
+          history.length === 0 ? (
+            <div
+              className="rounded-xl border p-5 text-center text-xs leading-relaxed"
+              style={{
+                borderColor: 'var(--border)',
+                backgroundColor: 'var(--surface)',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              {lang === 'ar'
+                ? 'لا يوجد سجل بعد — اكتب جملة أو آية أو بيت شعر بالأعلى للبدء.'
+                : 'No history yet — enter a sentence, verse, or poem above to start.'}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {(['today', 'yesterday', 'earlier'] as const).map((groupKey) => {
+                const list = groupedHistory[groupKey];
+                if (list.length === 0) return null;
+                const groupLabel =
+                  groupKey === 'today'
+                    ? lang === 'ar'
+                      ? 'اليوم'
+                      : 'Today'
+                    : groupKey === 'yesterday'
+                    ? lang === 'ar'
+                      ? 'أمس'
+                      : 'Yesterday'
+                    : lang === 'ar'
+                    ? 'سابقاً'
+                    : 'Earlier';
+
+                return (
+                  <div key={groupKey} className="space-y-1.5">
+                    <div className="px-1 text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>
+                      {groupLabel}
+                    </div>
+                    <div
+                      className="rounded-xl border divide-y overflow-hidden"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+                    >
+                      {list.map((item) => {
+                        const dot = getSourceDotAndLabel(item, lang);
+                        const wordCount = item.query.trim().split(/\s+/).filter(Boolean).length;
+                        const isPinned =
+                          (item.entryId ? savedKeySet.has(item.entryId) : false) ||
+                          savedKeySet.has(item.query);
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 px-3.5 py-2.5"
+                            style={{ borderColor: 'var(--border)' }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => onSelectHistory(item)}
+                              className="min-w-0 flex-1 text-start space-y-0.5 hover:opacity-85"
+                            >
+                              <div className="text-sm font-medium truncate">{item.query}</div>
+                              <div className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                                <span className="inline-flex items-center gap-1 font-semibold">
+                                  <span
+                                    className="h-2 w-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: dot.color }}
+                                    aria-hidden="true"
+                                  />
+                                  <span>{dot.label}</span>
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="tabular-nums">
+                                  {lang === 'ar' ? `${wordCount} كلمة` : `${wordCount} words`}
+                                </span>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => onTogglePinHistory(item)}
+                                aria-label={isPinned ? (lang === 'ar' ? 'إزالة من المحفوظات' : 'Remove bookmark') : (lang === 'ar' ? 'حفظ في المحفوظات' : 'Bookmark')}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg hover:opacity-80"
+                                style={{
+                                  color: isPinned ? 'var(--accent-text)' : 'var(--ink-muted)',
+                                }}
+                              >
+                                <Star
+                                  className="h-4 w-4"
+                                  fill={isPinned ? 'currentColor' : 'none'}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteHistoryItem(item.id)}
+                                aria-label={lang === 'ar' ? 'حذف من السجل' : 'Delete from history'}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg hover:opacity-80"
+                                style={{ color: 'var(--ink-muted)' }}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : savedBookmarks.length === 0 ? (
           <div
-            className="rounded-xl border p-5 text-sm"
+            className="rounded-xl border p-5 text-center text-xs leading-relaxed"
             style={{
               borderColor: 'var(--border)',
               backgroundColor: 'var(--surface)',
               color: 'var(--ink-secondary)',
             }}
           >
-            {s.home.noHistory}
+            {lang === 'ar'
+              ? 'لا توجد نصوص محفوظة بعد — اضغط أيقونة النجمة على أي نتيجة لتثبيتها هنا.'
+              : 'No saved items yet — tap the star icon on any result to pin it here.'}
           </div>
         ) : (
           <div
             className="rounded-xl border divide-y overflow-hidden"
             style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
           >
-            {history.slice(0, 8).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectHistory(item)}
-                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start hover:opacity-85"
-                style={{ borderColor: 'var(--border)' }}
-              >
-                <div className="min-w-0">
-                  <div className="text-sm font-medium truncate">{item.query}</div>
-                  <div className="mt-0.5 text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                    {new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA' : 'en-US', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(item.timestamp))}
-                  </div>
+            {savedBookmarks.map((bm) => {
+              const entry = entryById.get(bm.entryId);
+              return (
+                <div
+                  key={bm.id}
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5"
+                  style={{ borderColor: 'var(--border)' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (entry) {
+                        onOpenEntry(entry);
+                      } else if (bm.sublabel || bm.label) {
+                        const text = bm.sublabel || bm.label;
+                        onQueryChange(text);
+                        onAnalyze(text, 'auto');
+                      }
+                    }}
+                    className="min-w-0 flex-1 text-start space-y-0.5 hover:opacity-85"
+                  >
+                    <div className="text-sm font-semibold truncate">{bm.label}</div>
+                    {bm.sublabel && bm.sublabel !== bm.label && (
+                      <div className="text-xs truncate" style={{ color: 'var(--ink-secondary)' }}>
+                        {bm.sublabel}
+                      </div>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveBookmark(bm)}
+                    aria-label={`${s.library.remove} ${bm.label}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:opacity-80"
+                    style={{ color: 'var(--ink-muted)' }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
-                {item.source && <SourceBadge source={item.source} lang={lang} />}
-              </button>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
+
+      {/* Lightweight Rotating Grammar Tip (دقيقة نحوية) */}
+      {!tipDismissed && (
+        <section
+          className="rounded-xl border overflow-hidden"
+          style={{
+            borderColor: 'var(--border)',
+            backgroundColor: 'var(--surface)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+            <button
+              type="button"
+              aria-expanded={tipExpanded}
+              onClick={() => setTipExpanded((v) => !v)}
+              className="flex min-w-0 flex-1 items-center gap-2 text-start text-xs font-semibold"
+            >
+              <Lightbulb className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+              <span className="truncate">
+                <span style={{ color: 'var(--accent-text)' }}>
+                  {lang === 'ar' ? 'دقيقة نحوية: ' : 'Grammar Tip: '}
+                </span>
+                {lang === 'ar' ? tip.titleAr : tip.titleEn}
+              </span>
+              {tipExpanded ? (
+                <ChevronUp className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTipDismissed(true)}
+              aria-label={s.common.close}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:opacity-80"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          {tipExpanded && (
+            <div
+              className="border-t px-3.5 py-2.5 text-xs leading-relaxed"
+              style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
+            >
+              {lang === 'ar' ? tip.bodyAr : tip.bodyEn}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

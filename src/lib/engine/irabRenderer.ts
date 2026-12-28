@@ -102,7 +102,7 @@ function mapTokenToWord(tok: AnalyzedToken, index: number, entryId: string): Wor
     morphemes: buildMorphemes(tok),
     reasoning: tok.reasoning,
     elidedOrImplied: tok.elidedOrImplied,
-    alternatives: [],
+    alternatives: tok.alternatives || [],
     lexicon: {
       contextualMeaning,
       root: m.lexicon?.root,
@@ -153,6 +153,7 @@ export function renderLocalEngineEntry(
     source: 'local_engine',
     sourceNote,
     words,
+    alternateAnalysis: syntax.alternateAnalysis,
     sentences:
       syntax.clauses && syntax.clauses.length > 0
         ? syntax.clauses

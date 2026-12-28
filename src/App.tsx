@@ -35,6 +35,7 @@ import {
 } from './lib/engine/arrabEngine';
 import {
   buildQuranEntryFromCorpus,
+  loadExpandedLexicon,
   loadPoetryIndex,
   loadQuranIndex,
   searchPoetryIndex,
@@ -42,6 +43,7 @@ import {
   type PoetrySearchHit,
   type QuranSearchHit,
 } from './lib/corpusLoader';
+import { analyzeWithByok } from './lib/byokClient';
 import { buildBackupPayload, validateBackupJson, validateCorpusPackJson } from './lib/backup';
 import { createInitialQuizStats, recordQuizAnswer } from './lib/quiz';
 import {
@@ -143,6 +145,7 @@ export default function App() {
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [byokLoading, setByokLoading] = useState(false);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -275,6 +278,8 @@ export default function App() {
 
   useEffect(() => {
     void reloadFromDb();
+    // Lazily warm expanded lexicon hints in background (stays outside main JS bundle)
+    void loadExpandedLexicon();
   }, [reloadFromDb]);
 
   // All entries merged (userEntries override same-id corpus if any)
@@ -296,18 +301,54 @@ export default function App() {
   }, [allEntries, ephemeralEngineEntry, overlay]);
 
   const recordHistory = useCallback(async (item: Omit<HistoryItem, 'id' | 'timestamp'>) => {
+    const existing = history.find((p) => p.normalizedQuery === item.normalizedQuery);
     const record: HistoryItem = {
-      id: `h_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      id: existing?.id || `h_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       timestamp: new Date().toISOString(),
       ...item,
     };
-    setHistory((prev) => [record, ...prev.filter((p) => p.normalizedQuery !== record.normalizedQuery)].slice(0, 40));
+    setHistory((prev) =>
+      [record, ...prev.filter((p) => p.normalizedQuery !== record.normalizedQuery)].slice(0, 200)
+    );
     try {
       await db.history.put(record);
     } catch {
       // Non-fatal
     }
+  }, [history]);
+
+  const handleDeleteHistoryItem = useCallback(async (id: string) => {
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+    await db.history.delete(id).catch(() => {});
   }, []);
+
+  const handleTogglePinHistory = useCallback(
+    async (item: HistoryItem) => {
+      const targetId = item.entryId || `hist_${item.id}`;
+      const existing = bookmarks.find(
+        (b) => b.kind === 'saved' && (b.entryId === targetId || b.sublabel === item.query)
+      );
+      if (existing) {
+        setBookmarks((prev) => prev.filter((b) => b.id !== existing.id));
+        await db.bookmarks.delete(existing.id).catch(() => {});
+        showToast(lang === 'ar' ? 'أُزيل من المحفوظات' : 'Removed from saved');
+      } else {
+        const bm: Bookmark = {
+          id: `bm_s_${targetId}`,
+          entryId: targetId,
+          kind: 'saved',
+          label: item.query,
+          sublabel: item.query,
+          createdAt: new Date().toISOString(),
+        };
+        setBookmarks((prev) => [bm, ...prev]);
+        await db.bookmarks.put(bm).catch(() => {});
+        void triggerLightHaptic();
+        showToast(lang === 'ar' ? 'حُفظ في المحفوظات' : 'Saved', 'ok');
+      }
+    },
+    [bookmarks, lang, showToast]
+  );
 
   const openEntry = useCallback(
     (entry: GrammarEntry, wordId?: string) => {
@@ -609,6 +650,26 @@ export default function App() {
       showToast(lang === 'ar' ? 'تم التحقق والحفظ محلياً' : 'Validated & saved locally', 'ok');
     },
     [byok.model, byok.provider, lang, openEntry, recordHistory, showToast]
+  );
+
+  const hasOptionalByokKey = Boolean(byok.enabled && byok.apiKey.trim());
+
+  const handleAnalyzeBridgeWithByok = useCallback(
+    async (text: string, mode: 'poetry' | 'prose') => {
+      if (!hasOptionalByokKey) return;
+      setByokLoading(true);
+      try {
+        const res = await analyzeWithByok(byok, { text, kind: mode });
+        if (res.ok) {
+          await handleSaveBridgeEntry(res.data);
+        } else {
+          showToast(lang === 'ar' ? res.messageAr : res.messageEn, 'danger');
+        }
+      } finally {
+        setByokLoading(false);
+      }
+    },
+    [byok, handleSaveBridgeEntry, hasOptionalByokKey, lang, showToast]
   );
 
   // Bookmarks & review queue
@@ -1043,6 +1104,13 @@ export default function App() {
             query={overlay.query}
             lang={lang}
             showOnlineSearch={showOnlineSearch}
+            hasByokKey={hasOptionalByokKey && overlay.mode !== 'quran_not_bundled'}
+            byokLoading={byokLoading}
+            onAnalyzeWithByok={
+              overlay.mode !== 'quran_not_bundled'
+                ? () => void handleAnalyzeBridgeWithByok(overlay.query, overlay.mode === 'poetry' ? 'poetry' : 'prose')
+                : undefined
+            }
             poetryMeta={overlay.poetryMeta}
             recognizedWords={overlay.recognizedWords}
             ambiguities={overlay.ambiguities}
@@ -1066,6 +1134,7 @@ export default function App() {
             lang={lang}
             corpusEntries={allEntries}
             history={history}
+            bookmarks={bookmarks}
             onQueryChange={setQuery}
             onModeChange={setModeHint}
             onAnalyze={handleAnalyze}
@@ -1080,19 +1149,13 @@ export default function App() {
               });
             }}
             onClearHistory={() => {
-              setConfirmAction({
-                title: s.common.deleteConfirmTitle,
-                description:
-                  lang === 'ar'
-                    ? 'هل تريد مسح سجل البحث بالكامل؟'
-                    : 'Clear all search history from this device?',
-                onConfirm: async () => {
-                  setHistory([]);
-                  await db.history.clear().catch(() => {});
-                  showToast(lang === 'ar' ? 'تم مسح السجل' : 'History cleared');
-                },
-              });
+              setHistory([]);
+              void db.history.clear().catch(() => {});
+              showToast(lang === 'ar' ? 'تم مسح السجل' : 'History cleared');
             }}
+            onDeleteHistoryItem={(id) => void handleDeleteHistoryItem(id)}
+            onTogglePinHistory={(item) => void handleTogglePinHistory(item)}
+            onRemoveBookmark={(bm) => void handleRemoveBookmark(bm)}
             onSelectHistory={(item) => {
               const found = item.entryId ? allEntries.find((e) => e.id === item.entryId) : undefined;
               if (found) {

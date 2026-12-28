@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Search, Sparkles } from 'lucide-react';
 import type { LangMode, LexiconSeedItem } from '../types/arrab';
 import { normalizeArabic, normalizeRoot } from '../lib/arabicNormalize';
 import {
@@ -11,6 +11,8 @@ import {
   type ClosedClassEntry,
   type OpenLexiconEntry,
 } from '../lib/engine/lexiconTables';
+import { analyzeMorphology } from '../lib/engine/morphology';
+import { loadExpandedLexicon, mapExpandedLexiconToItems } from '../lib/corpusLoader';
 import { useStrings } from '../lib/i18n';
 import { SourceBadge } from './SourceBadge';
 
@@ -80,8 +82,23 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
   const s = useStrings(lang);
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | 'indeclinable' | 'declinable'>('all');
+  const [expandedItems, setExpandedItems] = useState<LexiconSeedItem[]>([]);
+  const [visibleLimit, setVisibleLimit] = useState(120);
 
-  // Merge Dexie lexiconSeed FIRST so richer existing cards win, then append unique curated entries
+  // Lazy-load expanded Quran morphology lexicon (4,448+ verified entries, outside main JS bundle)
+  useEffect(() => {
+    let active = true;
+    void loadExpandedLexicon().then((payload) => {
+      if (active && payload) {
+        setExpandedItems(mapExpandedLexiconToItems(payload));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Merge Dexie lexiconSeed & curated entries FIRST (richer school explanations win), then expanded entries
   const { mergedItems, byNormalized } = useMemo(() => {
     const map = new Map<string, LexiconSeedItem>();
     for (const item of items) {
@@ -99,8 +116,13 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
         map.set(entry.normalized, openToSeedItem(entry, idx));
       }
     });
+    for (const exp of expandedItems) {
+      if (!map.has(exp.normalized)) {
+        map.set(exp.normalized, exp);
+      }
+    }
     return { mergedItems: Array.from(map.values()), byNormalized: map };
-  }, [items]);
+  }, [expandedItems, items]);
 
   const filtered = useMemo(() => {
     const qNorm = normalizeArabic(search);
@@ -150,6 +172,30 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
     return matches;
   }, [byNormalized, kindFilter, mergedItems, search]);
 
+  const morphologicalFallback = useMemo(() => {
+    const q = search.trim();
+    if (!q || filtered.length > 0) return null;
+    if (!/[\u0621-\u064A]/.test(q)) return null;
+    const m = analyzeMorphology(q);
+    return {
+      surface: q,
+      stem: m.stem,
+      root: m.lexicon?.root || (m.stem.length === 3 ? m.stem.split('').join('-') : undefined),
+      pattern: m.lexicon?.pattern || m.inferredPatternLabel,
+      wordClass:
+        m.lexicon?.wordClass ||
+        m.inferredWordClass ||
+        (m.isInferredPresentVerb || m.isImperativeVerb ? 'verb' : 'noun'),
+      proclitics: m.proclitics.map((p) => `${p.text} (${p.label})`),
+      enclitics: m.enclitics.map((e) => `${e.text} (${e.label})`),
+    };
+  }, [filtered.length, search]);
+
+  const visibleItems = useMemo(
+    () => filtered.slice(0, visibleLimit),
+    [filtered, visibleLimit]
+  );
+
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden gap-4">
       {/* Pinned search header (never scrolls off-screen when keyboard opens) */}
@@ -192,7 +238,31 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
             ['declinable', s.lexicon.filterDeclinable],
           ] as const).map(([id, label]) => {
             const active = kindFilter === id;
-            return (
+            const morphologicalFallback = useMemo(() => {
+    const q = search.trim();
+    if (!q || filtered.length > 0) return null;
+    if (!/[\u0621-\u064A]/.test(q)) return null;
+    const m = analyzeMorphology(q);
+    return {
+      surface: q,
+      stem: m.stem,
+      root: m.lexicon?.root || (m.stem.length === 3 ? m.stem.split('').join('-') : undefined),
+      pattern: m.lexicon?.pattern || m.inferredPatternLabel,
+      wordClass:
+        m.lexicon?.wordClass ||
+        m.inferredWordClass ||
+        (m.isInferredPresentVerb || m.isImperativeVerb ? 'verb' : 'noun'),
+      proclitics: m.proclitics.map((p) => `${p.text} (${p.label})`),
+      enclitics: m.enclitics.map((e) => `${e.text} (${e.label})`),
+    };
+  }, [filtered.length, search]);
+
+  const visibleItems = useMemo(
+    () => filtered.slice(0, visibleLimit),
+    [filtered, visibleLimit]
+  );
+
+  return (
               <button
                 key={id}
                 type="button"
@@ -219,19 +289,77 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
       {filtered.length === 0 ? (
-        <div
-          className="rounded-xl border p-6 text-center text-sm"
-          style={{
-            borderColor: 'var(--border)',
-            backgroundColor: 'var(--surface)',
-            color: 'var(--ink-secondary)',
-          }}
-        >
-          {s.lexicon.empty}
-        </div>
+        morphologicalFallback ? (
+          <div
+            className="rounded-xl border p-5 space-y-3"
+            style={{
+              borderColor: 'var(--brand-soft-border)',
+              backgroundColor: 'var(--surface)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-reading text-2xl font-bold">{morphologicalFallback.surface}</span>
+              <span
+                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold"
+                style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{lang === 'ar' ? 'تحليل صرفي تقديري' : 'Estimated Morphology'}</span>
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <div style={{ color: 'var(--ink-secondary)' }}>{s.reader.wordClass}</div>
+                <div className="mt-0.5 font-semibold">
+                  {s.reader.wordClassNames[morphologicalFallback.wordClass]}
+                </div>
+              </div>
+              <div>
+                <div style={{ color: 'var(--ink-secondary)' }}>
+                  {lang === 'ar' ? 'الجذع المستخلص' : 'Stem'}
+                </div>
+                <div className="mt-0.5 font-reading text-base font-bold">{morphologicalFallback.stem}</div>
+              </div>
+              {morphologicalFallback.root && (
+                <div>
+                  <div style={{ color: 'var(--ink-secondary)' }}>{s.reader.root}</div>
+                  <div className="mt-0.5 font-reading text-base font-bold">{morphologicalFallback.root}</div>
+                </div>
+              )}
+              {morphologicalFallback.pattern && (
+                <div>
+                  <div style={{ color: 'var(--ink-secondary)' }}>{s.reader.pattern}</div>
+                  <div className="mt-0.5 font-semibold">{morphologicalFallback.pattern}</div>
+                </div>
+              )}
+            </div>
+            {(morphologicalFallback.proclitics.length > 0 || morphologicalFallback.enclitics.length > 0) && (
+              <div className="border-t pt-2.5 text-xs space-y-1" style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}>
+                {morphologicalFallback.proclitics.length > 0 && (
+                  <div>{lang === 'ar' ? 'السوابق: ' : 'Prefixes: '}{morphologicalFallback.proclitics.join(' · ')}</div>
+                )}
+                {morphologicalFallback.enclitics.length > 0 && (
+                  <div>{lang === 'ar' ? 'اللواحق: ' : 'Suffixes: '}{morphologicalFallback.enclitics.join(' · ')}</div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div
+            className="rounded-xl border p-6 text-center text-sm"
+            style={{
+              borderColor: 'var(--border)',
+              backgroundColor: 'var(--surface)',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            {s.lexicon.empty}
+          </div>
+        )
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filtered.map((item) => (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {visibleItems.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -288,6 +416,25 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
               </div>
             </button>
           ))}
+          </div>
+          {filtered.length > visibleLimit && (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((v) => v + 120)}
+                className="min-h-[40px] rounded-lg border px-5 py-2 text-xs font-semibold hover:opacity-85"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'var(--surface)',
+                  color: 'var(--accent-text)',
+                }}
+              >
+                {lang === 'ar'
+                  ? `عرض المزيد (${filtered.length - visibleLimit} متبقية)`
+                  : `Show more (${filtered.length - visibleLimit} remaining)`}
+              </button>
+            </div>
+          )}
         </div>
       )}
       </div>

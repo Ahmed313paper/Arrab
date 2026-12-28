@@ -8,6 +8,7 @@ import {
   Info,
   Globe,
   Feather,
+  Sparkles,
 } from 'lucide-react';
 import type { LangMode } from '../types/arrab';
 import {
@@ -29,6 +30,9 @@ interface BridgePanelProps {
   query: string;
   lang: LangMode;
   showOnlineSearch?: boolean;
+  hasByokKey?: boolean;
+  byokLoading?: boolean;
+  onAnalyzeWithByok?: () => void;
   poetryMeta?: ArchivedPoetryMeta;
   recognizedWords?: RecognizedWordChip[];
   ambiguities?: string[];
@@ -48,6 +52,9 @@ export const BridgePanel: React.FC<BridgePanelProps> = ({
   query,
   lang,
   showOnlineSearch = true,
+  hasByokKey = false,
+  byokLoading = false,
+  onAnalyzeWithByok,
   poetryMeta,
   recognizedWords = [],
   ambiguities = [],
@@ -309,13 +316,42 @@ export const BridgePanel: React.FC<BridgePanelProps> = ({
           </div>
         )}
 
-        {/* Primary copy AI question + Privacy-first online search buttons */}
+        {/* Primary copy AI question + Privacy-first online search + optional BYOK assistant (only if user configured key) */}
         <div className="flex flex-wrap items-center gap-2.5 pt-2">
+          {hasByokKey && onAnalyzeWithByok && (
+            <button
+              type="button"
+              disabled={byokLoading}
+              onClick={onAnalyzeWithByok}
+              className="inline-flex w-full sm:w-auto min-h-[46px] items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+              style={{ backgroundColor: 'var(--brand)' }}
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {byokLoading
+                  ? lang === 'ar'
+                    ? 'جارٍ التحليل عبر المساعد…'
+                    : 'Analyzing…'
+                  : lang === 'ar'
+                  ? 'تحليل عبر المساعد الاختياري'
+                  : 'Analyze with Optional Assistant'}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => onCopy(plainQuestion)}
-            className="inline-flex w-full sm:w-auto min-h-[46px] items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-            style={{ backgroundColor: 'var(--brand)' }}
+            className="inline-flex w-full sm:w-auto min-h-[46px] items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
+            style={
+              hasByokKey
+                ? {
+                    border: '1px solid var(--border-strong)',
+                    backgroundColor: 'var(--bg)',
+                    color: 'var(--ink)',
+                  }
+                : { backgroundColor: 'var(--brand)', color: '#FFFFFF' }
+            }
           >
             <Copy className="h-4 w-4" aria-hidden="true" />
             <span>{s.bridge.copySimpleQuestionBtn}</span>

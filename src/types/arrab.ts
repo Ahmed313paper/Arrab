@@ -94,6 +94,7 @@ export interface GrammarEntry {
   poeticLicenseNote?: string;
   words: WordAnalysis[];
   sentences: SentenceAnalysis[];
+  alternateAnalysis?: AlternativeAnalysis;
   createdAt: string;
   updatedAt: string;
 }

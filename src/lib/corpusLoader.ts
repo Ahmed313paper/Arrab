@@ -1,4 +1,5 @@
-import type { GrammarEntry, GrammarRole, WordAnalysis, WordClass } from '../types/arrab';
+import type { GrammarEntry, GrammarRole, LexiconSeedItem, WordAnalysis, WordClass } from '../types/arrab';
+import { registerCorpusLexiconHints, type CorpusLexiconHint } from './engine/morphology';
 
 export interface QuranSurahMeta {
   n: number;
@@ -410,6 +411,95 @@ export async function buildQuranEntryFromCorpus(
     createdAt: now,
     updatedAt: now,
   };
+}
+
+export interface ExpandedLexiconPayload {
+  schemaVersion: number;
+  source: string;
+  entryCount: number;
+  rootCount: number;
+  /** [surface, normalized, root, normalizedRoot, wordClass, shortTag, role, isIndeclinable, meaning] */
+  entries: Array<[string, string, string, string, string, string, string, number, string]>;
+}
+
+let expandedLexiconCache: ExpandedLexiconPayload | null = null;
+let expandedLexiconPromise: Promise<ExpandedLexiconPayload | null> | null = null;
+
+/**
+ * Deduplicates "سورة" when formatting Quran reader subtitles
+ * (e.g., "سُورَةُ الأَنْبِيَاءِ" -> "سُورَةُ الأَنْبِيَاءِ · آية 69", never "سورة سُورَةُ الأَنْبِيَاءِ").
+ */
+export function formatSurahSubtitle(
+  surahName: string,
+  ayahNumber: number | undefined,
+  lang: 'ar' | 'en'
+): string {
+  const cleanName = surahName.trim();
+  const normStart = normalizeQuranSearchText(cleanName);
+  const hasSurahPrefix = normStart.startsWith('سوره') || /^surah\b/i.test(cleanName);
+  const surahPart =
+    lang === 'ar'
+      ? hasSurahPrefix
+        ? cleanName
+        : `سورة ${cleanName}`
+      : hasSurahPrefix
+      ? cleanName
+      : `Surah ${cleanName}`;
+  if (ayahNumber === undefined) return surahPart;
+  return lang === 'ar' ? `${surahPart} · آية ${ayahNumber}` : `${surahPart} · Ayah ${ayahNumber}`;
+}
+
+export async function loadExpandedLexicon(): Promise<ExpandedLexiconPayload | null> {
+  if (expandedLexiconCache) return expandedLexiconCache;
+  if (!expandedLexiconPromise) {
+    expandedLexiconPromise = fetch('/data/lexicon/index.json')
+      .then((res) => (res.ok ? (res.json() as Promise<ExpandedLexiconPayload>) : null))
+      .then((data) => {
+        if (data && Array.isArray(data.entries) && data.entries.length > 0) {
+          expandedLexiconCache = data;
+          const hintMap = new Map<string, CorpusLexiconHint>();
+          for (const [surface, normalized, root, , wordClass, shortTag, , , meaning] of data.entries) {
+            if (!hintMap.has(normalized)) {
+              hintMap.set(normalized, {
+                surface,
+                normalized,
+                root: root || undefined,
+                wordClass: (wordClass === 'verb' || wordClass === 'particle' || wordClass === 'proper_noun'
+                  ? wordClass
+                  : 'noun') as CorpusLexiconHint['wordClass'],
+                shortTag,
+                meaning,
+              });
+            }
+          }
+          registerCorpusLexiconHints(hintMap);
+          return data;
+        }
+        return null;
+      })
+      .catch(() => null);
+  }
+  return expandedLexiconPromise;
+}
+
+export function mapExpandedLexiconToItems(payload: ExpandedLexiconPayload): LexiconSeedItem[] {
+  return payload.entries.map(
+    ([surface, normalized, root, normalizedRoot, wordClass, shortTag, role, isIndeclinable, meaning], idx) => ({
+      id: `exp_lex_${normalized}_${idx}`,
+      surface,
+      normalized,
+      root: root || undefined,
+      normalizedRoot: normalizedRoot || undefined,
+      wordClass: (wordClass === 'verb' || wordClass === 'particle' || wordClass === 'proper_noun'
+        ? wordClass
+        : 'noun') as WordClass,
+      isIndeclinable: Boolean(isIndeclinable),
+      shortTag,
+      role: mapRole(role),
+      contextualMeaning: meaning,
+      source: 'verified_local',
+    })
+  );
 }
 
 /**

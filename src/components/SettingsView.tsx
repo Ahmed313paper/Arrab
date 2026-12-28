@@ -118,6 +118,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   } | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [packUrl, setPackUrl] = useState('');
+  const [fetchingPackUrl, setFetchingPackUrl] = useState(false);
+
+  const handleImportPackFromUrl = async () => {
+    const trimmed = packUrl.trim();
+    if (!trimmed.startsWith('https://')) {
+      onToast(
+        lang === 'ar' ? 'يرجى إدخال رابط HTTPS صالح.' : 'Please enter a valid HTTPS URL.',
+        'danger'
+      );
+      return;
+    }
+    setFetchingPackUrl(true);
+    try {
+      const res = await fetch(trimmed);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      onImportCorpusPack(text);
+      setPackUrl('');
+    } catch (err) {
+      onToast(
+        lang === 'ar'
+          ? `تعذر تحميل الحزمة من الرابط: ${err instanceof Error ? err.message : String(err)}`
+          : `Failed to fetch pack: ${err instanceof Error ? err.message : String(err)}`,
+        'danger'
+      );
+    } finally {
+      setFetchingPackUrl(false);
+    }
+  };
 
   const ChevronIcon = lang === 'ar' ? ChevronLeft : ChevronRight;
 
@@ -484,6 +514,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span>{s.settings.downloadSamplePack}</span>
             </button>
 
+            {/* Zero-key static HTTPS pack updater */}
+            <div className="space-y-2 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
+              <label htmlFor="static-pack-url" className="block text-xs font-bold">
+                {lang === 'ar'
+                  ? 'إضافة / تحديث حزمة من رابط مباشر (بدون مفتاح API)'
+                  : 'Add / Update Static Pack via HTTPS URL (No API Key)'}
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="static-pack-url"
+                  type="url"
+                  dir="ltr"
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={packUrl}
+                  onChange={(e) => setPackUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="flex-1 min-w-0 min-h-[42px] rounded-lg border px-3 py-2 text-xs font-mono-ltr"
+                  style={{
+                    borderColor: 'var(--border)',
+                    backgroundColor: 'var(--bg)',
+                    color: 'var(--ink)',
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={fetchingPackUrl || !packUrl.trim()}
+                  onClick={() => void handleImportPackFromUrl()}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 whitespace-nowrap"
+                  style={{ backgroundColor: 'var(--brand)' }}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {fetchingPackUrl
+                      ? lang === 'ar'
+                        ? 'جارٍ التحميل…'
+                        : 'Downloading…'
+                      : lang === 'ar'
+                      ? 'تحميل واستيراد'
+                      : 'Fetch & Import'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
               <button
                 type="button"
@@ -571,7 +646,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             className="rounded-xl border p-5 space-y-4"
             style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
           >
-            <h2 className="text-sm font-bold">{s.settings.byok}</h2>
+            <h2 className="text-sm font-bold">
+              {lang === 'ar'
+                ? 'مساعد ذكي اختياري (غير مطلوب للبحث أو الإعراب المحلي)'
+                : 'Optional Smart Assistant (Not Required for Search or Local Parsing)'}
+            </h2>
             <p
             className="rounded-lg border p-3 text-xs leading-relaxed"
             style={{
