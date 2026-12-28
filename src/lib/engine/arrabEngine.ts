@@ -5,7 +5,7 @@ import { renderLocalEngineEntry } from './irabRenderer';
 import { analyzeSentenceSyntax, type EngineConfidence } from './syntaxRules';
 import { suggestSentenceCorrection } from './typoSuggest';
 
-export const ENGINE_VERSION = '6.0.0';
+export const ENGINE_VERSION = '7.0.0';
 
 const MAX_ENGINE_CACHE = 100;
 const engineCache = new Map<string, LocalEngineOutcome>();

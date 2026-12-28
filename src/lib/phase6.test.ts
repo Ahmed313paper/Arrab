@@ -11,8 +11,8 @@ import { VERIFIED_CORPUS_SEED } from '../data/corpusSeed';
 import { LEXICON_SEED } from '../data/lexiconSeed';
 import { routeInput } from './router';
 
-test('Phase 6: ENGINE_VERSION is 6.0.0', () => {
-  assert.equal(ENGINE_VERSION, '6.0.0');
+test('Phase 6: ENGINE_VERSION is at least 6.0.0', () => {
+  assert.ok(Number(ENGINE_VERSION.split('.')[0]) >= 6);
 });
 
 test('Phase 6 Regression Guard: examSummary NEVER duplicates attached pronoun rulings across verbs, nouns, and Nawasikh', () => {

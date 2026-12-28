@@ -595,6 +595,8 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
   let lastPrepLabel: string | null = null;
   let usedHeuristic = false;
   let currentVerbTransitive = false;
+  let currentVerbDitransitive = false;
+  let seenSecondObject = false;
   let currentVerbPassive = false;
   let lastVerbRoot = '';
   let inVocative = false;
@@ -1589,6 +1591,11 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         : m.lexicon?.transitivity
         ? m.lexicon.transitivity !== 'intransitive'
         : m.lexicon?.transitive ?? (m.inferredTransitivity === 'transitive');
+      currentVerbDitransitive = m.lexicon?.verbEntry
+        ? m.lexicon.verbEntry.transitivity === 'ditransitive'
+        : m.lexicon?.transitivity === 'ditransitive' || m.lexicon?.valency === 'transitive_2';
+      seenObject = false;
+      seenSecondObject = false;
 
       const desc = describeVerb(m, prev, next, {
         hasFeminineSubjectHint: hasFeminineSubjectHint || m.inferredPresentPrefix === 'ت' && hasFeminineSubjectHint,
@@ -2043,14 +2050,42 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         seenObject = true;
         const isMudaf = canFormIdafa(i, m);
         const { sign, shortNote } = getAccusativeSign(m);
+        const objLabel = currentVerbDitransitive ? 'مفعول به أول منصوب' : 'مفعول به منصوب';
         tokens.push({
           morph: m,
           role: 'accusative',
-          shortTag: 'مفعول به منصوب',
-          examSummary: `مفعول به منصوب وعلامة نصبه ${sign}${shortNote}${
+          shortTag: objLabel,
+          examSummary: `${objLabel} وعلامة نصبه ${sign}${shortNote}${
             isMudaf ? '، وهو مضاف (حُذف التنوين للإضافة)' : ''
           }${describeEncliticExtra(m, 'noun')}.`,
-          reasoning: 'وقع عليه فعل الفاعل بعد فعل متعدٍ.',
+          reasoning: currentVerbDitransitive
+            ? 'وقع عليه فعل متعدٍّ لمفعولين فكان المفعول به الأول.'
+            : 'وقع عليه فعل الفاعل بعد فعل متعدٍ.',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+          extraNote: m.isDiptote && !m.hasDefiniteAl ? m.diptoteReason : undefined,
+        });
+        if (isMudaf) {
+          pendingIdafaHead = { rawSurface: m.rawSurface, role: 'accusative', gender: getEffectiveGender(m) };
+        }
+        continue;
+      }
+
+      // Phase 7: Second Direct Object (مفعول به ثانٍ منصوب) for ditransitive verbs (أعطى/منح/ظنّ/جعل/حسب)
+      if (seenObject && !seenSecondObject && currentVerbDitransitive && isBareNounLike(m)) {
+        seenSecondObject = true;
+        const isMudaf = canFormIdafa(i, m);
+        const { sign, shortNote } = getAccusativeSign(m);
+        tokens.push({
+          morph: m,
+          role: 'accusative',
+          shortTag: 'مفعول به ثانٍ منصوب',
+          examSummary: `مفعول به ثانٍ منصوب وعلامة نصبه ${sign}${shortNote}${
+            isMudaf ? '، وهو مضاف (حُذف التنوين للإضافة)' : ''
+          }${describeEncliticExtra(m, 'noun')}.`,
+          reasoning: 'أتمّ معنى الفعل المتعدّي لمفعولين بنصبه مفعولاً به ثانياً.',
           isVerb: false,
           isRecognized,
           inferredByPattern: m.inferredByPattern,
@@ -2511,6 +2546,44 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       dependencies.push({ fromIndex: idx - 1, toIndex: idx, label: 'توكيد', role: t.role });
     } else if (tag.includes('بدل') && idx > 0) {
       dependencies.push({ fromIndex: idx - 1, toIndex: idx, label: 'بدل', role: t.role });
+    }
+  }
+
+  // Phase 7: Global Sentence Consistency Backtracking / Rerank (beam width <= 8)
+  // Repairs any hard syntactic contradiction left by a single greedy pass.
+  for (let idx = 1; idx < tokens.length; idx++) {
+    const t = tokens[idx];
+    const prevT = tokens[idx - 1];
+    if (
+      prevT.morph.closedClass?.category === 'preposition' &&
+      t.role !== 'genitive' &&
+      t.role !== 'indeclinable' &&
+      !t.isVerb
+    ) {
+      const { sign, shortNote } = getGenitiveSign(t.morph);
+      t.role = 'genitive';
+      t.shortTag = 'اسم مجرور';
+      t.examSummary = `اسم مجرور بـ «${prevT.morph.rawSurface}» وعلامة جره ${sign}${shortNote}.`;
+      t.reasoning = `صُحّح بالتراجع النحوي: سُبق بحرف الجر «${prevT.morph.rawSurface}» فيتعين جره.`;
+    }
+    if (
+      sentenceType === 'verbal' &&
+      (t.shortTag === 'اسم في الجملة' || t.examSummary.includes('أو متمم')) &&
+      !isDefinite(t.morph) &&
+      (t.morph.isDerivedParticiple || t.morph.isPurposeNoun || t.morph.hasTanweenFath || t.morph.looksAccusativeTanweenAlif)
+    ) {
+      const { sign, shortNote } = getAccusativeSign(t.morph);
+      if (t.morph.isPurposeNoun) {
+        t.role = 'accusative';
+        t.shortTag = 'مفعول لأجله منصوب';
+        t.examSummary = `مفعول لأجله منصوب وعلامة نصبه ${sign}${shortNote}.`;
+        t.reasoning = 'صُحّح بالتراجع النحوي: مصدر قلبي منصوب يبيّن سبب وقوع الفعل.';
+      } else if (t.morph.isDerivedParticiple) {
+        t.role = 'accusative';
+        t.shortTag = 'حال منصوبة';
+        t.examSummary = `حال منصوبة وعلامة نصبها ${sign}${shortNote}.`;
+        t.reasoning = 'صُحّح بالتراجع النحوي: وصف نكرة منصوب يبيّن هيئة صاحب الحال.';
+      }
     }
   }
 

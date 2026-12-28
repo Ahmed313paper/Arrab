@@ -4,12 +4,14 @@
  */
 
 export type Transitivity = 'transitive' | 'intransitive' | 'ditransitive';
+export type VerbValency = 'intransitive' | 'transitive_1' | 'transitive_2';
 export type VerbWeakType = 'sound' | 'defective' | 'hollow' | 'assimilated';
 
 export interface VerbLexiconEntry {
   surface: string;
   normalized: string;
   transitivity: Transitivity;
+  valency?: VerbValency;
   transitive: boolean;
   presentForm: string;
   root: string;
@@ -30,10 +32,17 @@ function v(
   weakType: VerbWeakType = 'sound',
   imperfectHint?: string
 ): VerbLexiconEntry {
+  const valency: VerbValency =
+    transitivity === 'ditransitive'
+      ? 'transitive_2'
+      : transitivity === 'transitive'
+      ? 'transitive_1'
+      : 'intransitive';
   return {
     surface,
     normalized,
     transitivity,
+    valency,
     transitive: transitivity !== 'intransitive',
     presentForm,
     root,
@@ -70,6 +79,12 @@ export const VERBS_LEXICON: VerbLexiconEntry[] = [
   v('حَمَلَ', 'حمل', 'transitive', 'يَحْمِلُ', 'ح-م-ل', 'فَعَلَ', 'رفع ونقل الشيء.'),
   v('أَخَذَ', 'اخذ', 'transitive', 'يَأْخُذُ', 'أ-خ-ذ', 'فَعَلَ', 'تناول الشيء وحازه.'),
   v('أَعْطَى', 'اعطي', 'ditransitive', 'يُعْطِي', 'ع-ط-و', 'أَفْعَلَ', 'منح وناول غيره.', 'defective'),
+  v('مَنَحَ', 'منح', 'ditransitive', 'يَمْنَحُ', 'م-ن-ح', 'فَعَلَ', 'أعطى ووهب (متعدٍ لمفعولين).'),
+  v('ظَنَّ', 'ظن', 'ditransitive', 'يَظُنُّ', 'ظ-ن-ن', 'فَعَلَ', 'رجّح وحسب (من أفعال القلوب، ينصب مفعولين).'),
+  v('حَسِبَ', 'حسب', 'ditransitive', 'يَحْسَبُ', 'ح-س-ب', 'فَعِلَ', 'ظنّ وقدّر (ينصب مفعولين).'),
+  v('جَعَلَ', 'جعل', 'ditransitive', 'يَجْعَلُ', 'ج-ع-ل', 'فَعَلَ', 'صيّر وحوّل (ينصب مفعولين).'),
+  v('وَجَدَ', 'وجد', 'ditransitive', 'يَجِدُ', 'و-ج-د', 'فَعَلَ', 'أدرك وعلم أو عثر على الشيء.', 'assimilated'),
+  v('وَقَفَ', 'وقف', 'intransitive', 'يَقِفُ', 'و-ق-ف', 'فَعَلَ', 'انتصب قائماً أو توقّف.', 'assimilated'),
   v('رَأَى', 'راي', 'transitive', 'يَرَى', 'ر-أ-ي', 'فَعَلَ', 'أبصر بعينه أو أدرك.', 'defective', 'يَرَى'),
   v('سَمِعَ', 'سمع', 'transitive', 'يَسْمَعُ', 'س-م-ع', 'فَعِلَ', 'أدرك الصوت بأذنه.'),
   v('فَهِمَ', 'فهم', 'transitive', 'يَفْهَمُ', 'ف-ه-م', 'فَعِلَ', 'أدرك المعنى وتصوّره.'),

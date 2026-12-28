@@ -1,6 +1,7 @@
 import { normalizeArabic } from '../arabicNormalize';
 import {
   CLOSED_CLASS_MAP,
+  DERIVED_STATE_ADJS,
   DIPTOTE_SET,
   FIVE_NOUNS_MAP,
   NON_HUMAN_PLURAL_SET,
@@ -1943,7 +1944,11 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
     !inferredWordClass?.includes('verb') &&
     enc.enclitics.some((e) => e.role === 'pronoun_possessive_or_obj');
   const isDefiniteByIdafa = isNounWithPossessive;
-  const isDerivedParticiple = Boolean(stemResolved.lexicon?.isDerivedParticiple);
+  const isDerivedParticiple =
+    Boolean(stemResolved.lexicon?.isDerivedParticiple) ||
+    DERIVED_STATE_ADJS.has(stemBaseKey) ||
+    DERIVED_STATE_ADJS.has(enc.stem) ||
+    DERIVED_STATE_ADJS.has(normalized);
   const isNonHumanPlural =
     NON_HUMAN_PLURAL_SET.has(stemBaseKey) ||
     NON_HUMAN_PLURAL_SET.has(enc.stem) ||

@@ -2,6 +2,7 @@ export type SourceBadge =
   | 'verified_local'
   | 'morphology_local'
   | 'local_engine'
+  | 'neural_hybrid'
   | 'imported_json'
   | 'ai_byok';
 

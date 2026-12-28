@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 export const ANDROID_PACKAGE_ID = 'com.mirva.arrab';
 export const BRAND_EN = 'MIRVA';
 export const BRAND_AR = 'ميرفا';
@@ -69,6 +69,11 @@ export const SOURCE_META = {
     ar: 'تحليل محلي — للتحقّق',
     en: 'Local analysis — verify',
     tone: 'warn' as const,
+  },
+  neural_hybrid: {
+    ar: 'تحليل ذكي محلي — للتحقّق',
+    en: 'On-device AI — verify',
+    tone: 'brand' as const,
   },
   imported_json: {
     ar: 'مستورد (JSON)',

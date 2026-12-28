@@ -55,6 +55,9 @@ import {
   triggerLightHaptic,
 } from './lib/nativeBridge';
 import { computeQuizWeakSpots, exportIrabCardPng } from './lib/phase6Tools';
+import { getInstalledNeuralMeta } from './lib/neural/modelStore';
+import { runOnDeviceNeuralParser } from './lib/neural/onnxRunner';
+import { adjudicateHybridAnalysis } from './lib/neural/hybridAdjudicator';
 import { exportTextFile } from './lib/exportFile';
 import { useBackGuard } from './hooks/useBackGuard';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
@@ -508,6 +511,17 @@ export default function App() {
           kind: entry.kind,
           source: 'local_engine',
         });
+        // Optional Phase 7 on-device ONNX refinement (prose ONLY, strictly if installed & enabled)
+        if (getInstalledNeuralMeta()?.enabled) {
+          const surfaceWords = entry.words.map((w) => w.surface);
+          void runOnDeviceNeuralParser(surfaceWords).then((preds) => {
+            if (!preds) return;
+            const hybrid = adjudicateHybridAnalysis(route.outcome, preds);
+            if (hybrid.entry.source === 'neural_hybrid') {
+              setEphemeralEngineEntry(hybrid.entry);
+            }
+          });
+        }
         return;
       }
 

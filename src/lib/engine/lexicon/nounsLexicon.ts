@@ -3,9 +3,10 @@
  * participles, verbal nouns (مصادر), proper nouns, and diptotes (~300 entries).
  */
 
-import type { Transitivity } from './verbsLexicon';
+import type { Transitivity, VerbValency } from './verbsLexicon';
 
 export type Animacy = 'human' | 'animal' | 'inanimate' | 'place' | 'time' | 'abstract';
+export type SemanticClass = 'heart_masdar' | 'derived_adj' | 'animate' | 'place' | 'time' | 'abstract';
 
 export interface OpenLexiconEntry {
   surface: string;
@@ -15,7 +16,9 @@ export interface OpenLexiconEntry {
   isDerivedParticiple?: boolean;
   isNonHumanPlural?: boolean;
   isVerbalNoun?: boolean;
+  semanticClass?: SemanticClass;
   transitivity?: Transitivity;
+  valency?: VerbValency;
   transitive?: boolean;
   animacy?: Animacy;
   gender?: 'm' | 'f';
@@ -53,6 +56,13 @@ export const NON_HUMAN_PLURAL_SET = new Set([
   'بحار', 'شوارع', 'منازل', 'حدائق', 'حدايق', 'دروس', 'قصص', 'رسائل', 'رسايل', 'صور',
   'غرف', 'اسواق', 'كلمات', 'سيارات', 'طائرات', 'طايرات', 'ايام', 'الوان', 'افعال', 'اسماء',
   'نجوم', 'قصائد', 'قصايد', 'مصابيح', 'مفاتيح', 'موائد', 'موايد', 'ازهار', 'نوافذ', 'مدن',
+]);
+
+export const DERIVED_STATE_ADJS = new Set([
+  'شامخ', 'شامخا', 'سعيد', 'سعيدا', 'مبتسم', 'مبتسما', 'مسرع', 'مسرعا',
+  'واقف', 'واقفا', 'جالس', 'جالسا', 'مسرور', 'مسرورا', 'فرح', 'فرحا',
+  'حزين', 'حزينا', 'باكي', 'باكيا', 'ضاحك', 'ضاحكا', 'هادئ', 'هادئا',
+  'مطمئن', 'مطمئنا', 'مستعد', 'مستعدا', 'نشط', 'نشطا', 'منتصر', 'منتصرا',
 ]);
 
 export const PURPOSE_VERBAL_NOUNS = new Set([

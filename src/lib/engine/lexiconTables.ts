@@ -18,6 +18,7 @@ export {
 } from './lexicon/verbsLexicon';
 
 export {
+  DERIVED_STATE_ADJS,
   DIPTOTE_SET,
   DUAL_USE_ENTRIES,
   FIVE_NOUNS_MAP,
@@ -29,6 +30,7 @@ export {
   VERBAL_NOUN_SET,
   type Animacy,
   type OpenLexiconEntry,
+  type SemanticClass,
 } from './lexicon/nounsLexicon';
 
 export {

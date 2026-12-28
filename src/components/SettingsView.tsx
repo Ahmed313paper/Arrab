@@ -41,6 +41,16 @@ import {
 import { useStrings } from '../lib/i18n';
 import { testByokConnection } from '../lib/byokClient';
 import { checkForUpdates, type UpdateCheckResult } from '../lib/updateCheck';
+import {
+  deleteInstalledNeuralPack,
+  getInstalledNeuralMeta,
+  installNeuralPackFromLocalFiles,
+  installNeuralPackFromManifestUrl,
+  setNeuralPackEnabled,
+  type DownloadProgress,
+  type InstalledNeuralPackMeta,
+} from '../lib/neural/modelStore';
+import { resetOnnxSession } from '../lib/neural/onnxRunner';
 import { AdvancedJsonBridge } from './AdvancedJsonBridge';
 
 interface SettingsViewProps {
@@ -120,6 +130,85 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [packUrl, setPackUrl] = useState('');
   const [fetchingPackUrl, setFetchingPackUrl] = useState(false);
+  const [neuralMeta, setNeuralMeta] = useState<InstalledNeuralPackMeta | null>(() =>
+    getInstalledNeuralMeta()
+  );
+  const [neuralManifestUrl, setNeuralManifestUrl] = useState('');
+  const [neuralProgress, setNeuralProgress] = useState<DownloadProgress | null>(null);
+  const neuralAbortRef = useRef<AbortController | null>(null);
+  const neuralLocalFilesRef = useRef<HTMLInputElement>(null);
+
+  const handleInstallNeuralFromUrl = async () => {
+    const url = neuralManifestUrl.trim();
+    if (!url.startsWith('https://')) {
+      onToast(
+        lang === 'ar' ? 'يرجى إدخال رابط HTTPS صالح لملف manifest.json.' : 'Enter a valid HTTPS manifest URL.',
+        'danger'
+      );
+      return;
+    }
+    const ac = new AbortController();
+    neuralAbortRef.current = ac;
+    setNeuralProgress({ stage: 'manifest', percent: 2 });
+    try {
+      const meta = await installNeuralPackFromManifestUrl(url, {
+        signal: ac.signal,
+        onProgress: setNeuralProgress,
+      });
+      resetOnnxSession();
+      setNeuralMeta(meta);
+      setNeuralManifestUrl('');
+      onToast(lang === 'ar' ? 'تم تثبيت النموذج المحلي والتحقق من SHA-256.' : 'Neural pack installed & verified.', 'ok');
+    } catch (err) {
+      if ((err as Error)?.name !== 'AbortError') {
+        onToast(err instanceof Error ? err.message : String(err), 'danger');
+      }
+    } finally {
+      neuralAbortRef.current = null;
+      setNeuralProgress(null);
+    }
+  };
+
+  const handleInstallNeuralLocalFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    const manifestFile = files.find((f) => f.name.endsWith('.json'));
+    const onnxFile = files.find((f) => f.name.endsWith('.onnx'));
+    const vocabFile = files.find((f) => f.name.endsWith('.txt'));
+    if (!manifestFile || !onnxFile || !vocabFile) {
+      onToast(
+        lang === 'ar'
+          ? 'اختر الملفات الثلاثة معاً: manifest.json و model.onnx و vocab.txt.'
+          : 'Select all 3 files: manifest.json, model.onnx, and vocab.txt.',
+        'danger'
+      );
+      return;
+    }
+    try {
+      const [manifestJson, modelBuffer, vocabText] = await Promise.all([
+        manifestFile.text(),
+        onnxFile.arrayBuffer(),
+        vocabFile.text(),
+      ]);
+      const meta = await installNeuralPackFromLocalFiles({
+        manifestJson,
+        modelBuffer,
+        vocabText,
+      });
+      resetOnnxSession();
+      setNeuralMeta(meta);
+      onToast(lang === 'ar' ? 'تم استيراد النموذج المحلي بنجاح.' : 'Local neural pack imported.', 'ok');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : String(err), 'danger');
+    }
+  };
+
+  const handleDeleteNeuralPack = async () => {
+    await deleteInstalledNeuralPack();
+    resetOnnxSession();
+    setNeuralMeta(null);
+    onToast(lang === 'ar' ? 'تم حذف النموذج المحلي وتحرير المساحة.' : 'Neural pack removed.');
+  };
 
   const handleImportPackFromUrl = async () => {
     const trimmed = packUrl.trim();
@@ -604,6 +693,151 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </div>
 
+          {/* Optional On-Device Neural Parser Pack Manager (ONNX · Offline · Zero API Key) */}
+          <div
+            className="rounded-xl border p-5 space-y-3.5"
+            style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold">
+                {lang === 'ar'
+                  ? 'المحلّل الذكي المحلي (أوفلاين · ONNX)'
+                  : 'On-Device Neural Parser (Offline · ONNX)'}
+              </h2>
+              <span
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-md"
+                style={{
+                  backgroundColor: neuralMeta ? 'var(--ok-soft)' : 'var(--surface-subtle)',
+                  color: neuralMeta ? 'var(--ok)' : 'var(--ink-secondary)',
+                }}
+              >
+                {neuralMeta
+                  ? lang === 'ar'
+                    ? 'مثبّت وجاهز'
+                    : 'Installed & Ready'
+                  : lang === 'ar'
+                  ? 'غير مثبّت (يعمل بالمحرّك القواعدي)'
+                  : 'Not installed (Rule Engine active)'}
+              </span>
+            </div>
+
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+              {lang === 'ar'
+                ? 'يعمل النموذج على الهاتف دون إنترنت ودون أي مفتاح API؛ قد لا يتوفّر رابط نموذج رسمي مدمج بعد حتى يتم نشر الحزمة المدرَّبة.'
+                : 'Runs completely offline on-device with zero API keys. No bundled default model URL is shipped until a trained pack is hosted.'}
+            </p>
+
+            {neuralMeta && (
+              <div
+                className="rounded-lg border p-3 space-y-2 text-xs"
+                style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
+              >
+                <div className="font-mono-ltr font-semibold" translate="no">
+                  {neuralMeta.manifest.displayName} · v{neuralMeta.manifest.version} ·{' '}
+                  {(neuralMeta.manifest.sizeBytes / (1024 * 1024)).toFixed(1)} MB
+                </div>
+                <div className="font-mono-ltr text-[11px]" style={{ color: 'var(--ink-secondary)' }} translate="no">
+                  License: {neuralMeta.manifest.license}
+                </div>
+                <label className="flex items-center justify-between gap-3 pt-1 cursor-pointer">
+                  <span className="font-semibold">
+                    {lang === 'ar' ? 'تفعيل التحليل الهجين بالنموذج المحلي' : 'Enable hybrid on-device parsing'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={neuralMeta.enabled}
+                    onChange={(e) => {
+                      const updated = setNeuralPackEnabled(e.target.checked);
+                      resetOnnxSession();
+                      setNeuralMeta(updated);
+                    }}
+                    className="h-5 w-5 accent-[#9D174D]"
+                  />
+                </label>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label htmlFor="neural-manifest-url" className="block text-xs font-semibold">
+                {lang === 'ar' ? 'تثبيت حزمة من رابط HTTPS (manifest.json)' : 'Install pack from HTTPS manifest URL'}
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="neural-manifest-url"
+                  type="url"
+                  dir="ltr"
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={neuralManifestUrl}
+                  onChange={(e) => setNeuralManifestUrl(e.target.value)}
+                  placeholder="https://.../manifest.json"
+                  className="flex-1 min-w-0 min-h-[42px] rounded-lg border px-3 py-2 text-xs font-mono-ltr"
+                  style={{
+                    borderColor: 'var(--border)',
+                    backgroundColor: 'var(--bg)',
+                    color: 'var(--ink)',
+                  }}
+                />
+                {neuralProgress ? (
+                  <button
+                    type="button"
+                    onClick={() => neuralAbortRef.current?.abort()}
+                    className="inline-flex min-h-[42px] items-center justify-center rounded-lg border px-4 py-2 text-xs font-semibold"
+                    style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
+                  >
+                    {lang === 'ar' ? `إلغاء (${neuralProgress.percent}%)` : `Cancel (${neuralProgress.percent}%)`}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!neuralManifestUrl.trim()}
+                    onClick={() => void handleInstallNeuralFromUrl()}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 whitespace-nowrap"
+                    style={{ backgroundColor: 'var(--brand)' }}
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{lang === 'ar' ? 'تثبيت الحزمة' : 'Install Pack'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <input
+                ref={neuralLocalFilesRef}
+                type="file"
+                multiple
+                accept=".json,.onnx,.txt"
+                className="hidden"
+                onChange={(e) => {
+                  void handleInstallNeuralLocalFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => neuralLocalFilesRef.current?.click()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold"
+                style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{lang === 'ar' ? 'استيراد ملفات حزمة محلية' : 'Import Local Pack Files'}</span>
+              </button>
+
+              {neuralMeta && (
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteNeuralPack()}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold"
+                  style={{ borderColor: 'var(--border)', color: 'var(--danger)' }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{lang === 'ar' ? 'حذف النموذج' : 'Delete Model'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
           <div
             className="rounded-xl border p-5 flex flex-wrap gap-2.5"
             style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
@@ -918,6 +1152,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <li>
                   <span className="font-semibold" style={{ color: 'var(--ink)' }}>ARBML Ashaar</span> (<span className="font-mono-ltr" translate="no">arbml/ashaar</span>) — Public-domain classical Arabic poetry archive.
                 </li>
+                {neuralMeta && (
+                  <li>
+                    <span className="font-semibold" style={{ color: 'var(--ink)' }}>{neuralMeta.manifest.displayName}</span>{' '}
+                    (<span className="font-mono-ltr" translate="no">{neuralMeta.manifest.license}</span>) — {neuralMeta.manifest.attribution}
+                  </li>
+                )}
               </ul>
             </div>
 
