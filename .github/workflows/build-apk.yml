@@ -51,8 +51,57 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK (runner pre-installed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "Using SDK_ROOT=$SDK_ROOT"
+
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          if [ -z "${SDKMANAGER:-}" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::Could not locate sdkmanager under $SDK_ROOT/cmdline-tools"
+            exit 1
+          fi
+          echo "Using SDKMANAGER=$SDKMANAGER"
+
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+
+          PACKAGES_TO_INSTALL=()
+          if [ ! -d "$SDK_ROOT/platform-tools" ]; then
+            PACKAGES_TO_INSTALL+=("platform-tools")
+          fi
+          if [ ! -d "$SDK_ROOT/platforms/android-36" ]; then
+            PACKAGES_TO_INSTALL+=("platforms;android-36")
+          fi
+
+          BT_INSTALLED="$(ls -1 "$SDK_ROOT/build-tools" 2>/dev/null | grep '^36\.' | sort -V | tail -n 1 || true)"
+          if [ -z "$BT_INSTALLED" ]; then
+            BT_PKG="$("$SDKMANAGER" --sdk_root="$SDK_ROOT" --list 2>/dev/null | grep -oE 'build-tools;36\.[0-9]+\.[0-9]+' | sort -uV | tail -n 1 || true)"
+            if [ -z "$BT_PKG" ]; then
+              BT_PKG="build-tools;36.0.0"
+            fi
+            echo "Resolved build-tools package: $BT_PKG"
+            PACKAGES_TO_INSTALL+=("$BT_PKG")
+          else
+            echo "Found pre-installed build-tools: $BT_INSTALLED"
+          fi
+
+          if [ "${#PACKAGES_TO_INSTALL[@]}" -gt 0 ]; then
+            echo "Installing missing SDK packages: ${PACKAGES_TO_INSTALL[*]}"
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "${PACKAGES_TO_INSTALL[@]}"
+          else
+            echo "All required Android SDK components (platform-tools, android-36, build-tools 36.x) are already installed."
+          fi
 
       - name: Export short commit SHA
         run: |
