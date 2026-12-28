@@ -5,13 +5,11 @@ const config: CapacitorConfig = {
   appId: 'com.mirva.arrab',
   appName: 'عَرّاب',
   webDir: 'dist',
-  backgroundColor: '#9D174D',
   server: {
     androidScheme: 'https',
   },
   android: {
     allowMixedContent: false,
-    backgroundColor: '#9D174D',
     buildOptions: {
       releaseType: 'APK',
     },
@@ -30,8 +28,8 @@ const config: CapacitorConfig = {
       overlaysWebView: true,
     },
     Keyboard: {
-      resize: KeyboardResize.Native,
-      resizeOnFullScreen: true,
+      resize: KeyboardResize.None,
+      resizeOnFullScreen: false,
     },
   },
 };

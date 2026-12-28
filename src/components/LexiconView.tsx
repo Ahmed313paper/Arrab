@@ -17,6 +17,7 @@ import { SourceBadge } from './SourceBadge';
 interface LexiconViewProps {
   items: LexiconSeedItem[];
   lang: LangMode;
+  keyboardOpen?: boolean;
   onSelectItem: (item: LexiconSeedItem) => void;
 }
 
@@ -73,6 +74,7 @@ function openToSeedItem(entry: OpenLexiconEntry, idx: number): LexiconSeedItem {
 export const LexiconView: React.FC<LexiconViewProps> = ({
   items,
   lang,
+  keyboardOpen = false,
   onSelectItem,
 }) => {
   const s = useStrings(lang);
@@ -211,7 +213,9 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
 
       {/* Scrollable results list */}
       <div
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-clip no-scrollbar pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8"
+        className={`flex-1 min-h-0 overflow-y-auto overflow-x-clip no-scrollbar ${
+          keyboardOpen ? 'pb-3' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8'
+        }`}
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
       {filtered.length === 0 ? (
@@ -232,7 +236,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
               key={item.id}
               type="button"
               onClick={() => onSelectItem(item)}
-              className="cv-auto flex flex-col items-start gap-2 rounded-xl border p-4 text-start transition-opacity hover:opacity-90"
+              className="flex flex-col items-start gap-2 rounded-xl border p-4 text-start transition-opacity hover:opacity-90"
               style={{
                 borderColor: 'var(--border)',
                 backgroundColor: 'var(--surface)',

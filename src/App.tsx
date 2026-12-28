@@ -6,6 +6,8 @@ import {
   BookA,
   Settings,
   WifiOff,
+  ArrowLeft,
+  ArrowRight,
 } from 'lucide-react';
 import type {
   Bookmark,
@@ -706,83 +708,122 @@ export default function App() {
     keyboardOpen || mobileSheetOpen || (tab === 'settings' && settingsSub !== 'root');
 
   const isLexiconPinned = overlay.type === 'none' && tab === 'lexicon';
+  const isSettingsSubPage =
+    overlay.type === 'none' && tab === 'settings' && settingsSub !== 'root';
+
+  const settingsSubTitles: Record<Exclude<SettingsSubPage, 'root'>, string> = {
+    general: s.settings.general,
+    grammar: s.settings.grammar,
+    data: s.settings.data,
+    advanced: s.settings.advanced,
+    byok: s.settings.byok,
+    updates: s.settings.updates,
+    about: s.settings.about,
+  };
+  const SettingsBackIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
   return (
     <div
-      className="h-[100dvh] flex flex-col overflow-hidden"
+      className="fixed inset-0 flex flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--ink)' }}
     >
       <SplashOverlay />
 
       {/* Single Top App Bar directly beneath system safe area */}
-      <header
-        className="shrink-0 z-30 border-b"
-        style={{
-          backgroundColor: 'var(--surface)',
-          borderColor: 'var(--border)',
-          paddingTop: 'env(safe-area-inset-top)',
-        }}
-      >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 h-14">
-          {/* Zone 1: Compact #9D174D emblem + Brand wordmark */}
-          <button
-            type="button"
-            onClick={() => {
-              setTab('home');
-              setOverlay({ type: 'none' });
-            }}
-            className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0 flex items-center gap-2.5"
-            translate="no"
-          >
-            <ArrabEmblem className="h-8 w-8" />
-            <span style={{ color: 'var(--accent-text)' }}>{lang === 'ar' ? APP_AR : APP_EN}</span>
-          </button>
-
-          {/* Zone 2: Desktop single-line navigation links */}
-          <nav
-            aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary Navigation'}
-            className="hidden md:flex items-center gap-6 text-sm font-medium"
-          >
-            {navItems.map((item) => {
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setTab(item.id);
-                    setOverlay({ type: 'none' });
-                    if (item.id === 'settings') setSettingsSub('root');
-                  }}
-                  aria-current={active ? 'page' : undefined}
-                  className="py-1 whitespace-nowrap shrink-0 border-b-2 transition-opacity"
-                  style={{
-                    color: active ? 'var(--accent-text)' : 'var(--ink-secondary)',
-                    borderColor: active ? 'var(--accent-text)' : 'transparent',
-                  }}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Smart Download Button (auto-hidden when standalone/installed) */}
-          <div className="flex items-center gap-2 shrink-0">
-            {!pwa.isInstalled && (
-              <button
-                type="button"
-                onClick={() => setDownloadOpen(true)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
-                style={{ backgroundColor: 'var(--brand)' }}
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{s.download.buttonLabel}</span>
-              </button>
-            )}
+      {isSettingsSubPage ? (
+        <header
+          className="shrink-0 z-30 border-b"
+          style={{
+            backgroundColor: 'var(--surface)',
+            borderColor: 'var(--border)',
+            paddingTop: 'env(safe-area-inset-top)',
+          }}
+        >
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 w-full px-4 sm:px-6 h-14">
+            <h1 className="text-lg font-bold truncate">
+              {settingsSubTitles[settingsSub as Exclude<SettingsSubPage, 'root'>]}
+            </h1>
+            <button
+              type="button"
+              onClick={() => setSettingsSub('root')}
+              aria-label={lang === 'ar' ? 'رجوع' : s.settings.backToSettings}
+              className="flex min-w-[40px] min-h-[40px] items-center justify-center rounded-full border shrink-0 transition-opacity hover:opacity-80"
+              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
+            >
+              <SettingsBackIcon className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
-        </div>
-      </header>
+        </header>
+      ) : (
+        <header
+          className="shrink-0 z-30 border-b"
+          style={{
+            backgroundColor: 'var(--surface)',
+            borderColor: 'var(--border)',
+            paddingTop: 'env(safe-area-inset-top)',
+          }}
+        >
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 h-14">
+            {/* Zone 1: Compact #9D174D emblem + Brand wordmark */}
+            <button
+              type="button"
+              onClick={() => {
+                setTab('home');
+                setOverlay({ type: 'none' });
+              }}
+              className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0 flex items-center gap-2.5"
+              translate="no"
+            >
+              <ArrabEmblem className="h-8 w-8" />
+              <span style={{ color: 'var(--accent-text)' }}>{lang === 'ar' ? APP_AR : APP_EN}</span>
+            </button>
+
+            {/* Zone 2: Desktop single-line navigation links */}
+            <nav
+              aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary Navigation'}
+              className="hidden md:flex items-center gap-6 text-sm font-medium"
+            >
+              {navItems.map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.id);
+                      setOverlay({ type: 'none' });
+                      if (item.id === 'settings') setSettingsSub('root');
+                    }}
+                    aria-current={active ? 'page' : undefined}
+                    className="py-1 whitespace-nowrap shrink-0 border-b-2 transition-opacity"
+                    style={{
+                      color: active ? 'var(--accent-text)' : 'var(--ink-secondary)',
+                      borderColor: active ? 'var(--accent-text)' : 'transparent',
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Zone 3: Smart Download Button (auto-hidden when standalone/installed) */}
+            <div className="flex items-center gap-2 shrink-0">
+              {!pwa.isInstalled && (
+                <button
+                  type="button"
+                  onClick={() => setDownloadOpen(true)}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: 'var(--brand)' }}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{s.download.buttonLabel}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+      )}
 
       {/* Main Scrollable Content Container */}
       <main
@@ -791,7 +832,11 @@ export default function App() {
           isLexiconPinned
             ? 'flex flex-col overflow-hidden'
             : `overflow-y-auto overflow-x-clip no-scrollbar ${
-                hideBottomNav ? 'pb-10' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10'
+                keyboardOpen
+                  ? 'pb-3'
+                  : hideBottomNav
+                  ? 'pb-10'
+                  : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10'
               }`
         }`}
         style={{ WebkitOverflowScrolling: 'touch' }}
@@ -950,6 +995,7 @@ export default function App() {
           <LexiconView
             items={lexiconItems}
             lang={lang}
+            keyboardOpen={keyboardOpen}
             onSelectItem={(item) =>
               setOverlay({ type: 'single_word', item, rawWord: item.surface })
             }

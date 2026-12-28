@@ -127,7 +127,7 @@ const AR = {
     emptyReview: 'قائمة المراجعة فارغة. أضف الكلمات التي أخطأت فيها من وضع الاختبار.',
     remove: 'إزالة',
     searchPlaceholder: 'ابحث في العناوين أو الكلمات…',
-    packNotice: 'تريد بقية السور؟ يمكنك استيراد حزم JSON موثّقة من الإعدادات ← البيانات والحزم.',
+    packNotice: 'تضم المكتبة حالياً النماذج التأسيسية الموثّقة فقط (17 نصاً). يمكنك إضافة حزم سور وقصائد إضافية من الإعدادات ← البيانات والحزم.',
   },
   lexicon: {
     title: 'المُعجَم والصرف',
@@ -357,7 +357,7 @@ const EN: typeof AR = {
     emptyReview: 'Your review queue is empty. Save missed words during Quiz Mode.',
     remove: 'Remove',
     searchPlaceholder: 'Search titles or words…',
-    packNotice: 'Need more surahs? Import verified JSON corpus packs in Settings > Data & Corpus Packs.',
+    packNotice: 'The library currently includes the verified starter texts only (17 entries). You can add more surahs and poems from Settings → Data & Corpus Packs.',
   },
   lexicon: {
     title: 'Lexicon & Morphology',

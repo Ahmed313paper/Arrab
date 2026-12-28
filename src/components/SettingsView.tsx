@@ -8,8 +8,6 @@ import {
   Info,
   ChevronLeft,
   ChevronRight,
-  ArrowRight,
-  ArrowLeft,
   Eye,
   EyeOff,
   Download,
@@ -118,7 +116,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
 
   const ChevronIcon = lang === 'ar' ? ChevronLeft : ChevronRight;
-  const BackIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
   const handleFileRead = (
     file: File | undefined,
@@ -281,31 +278,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   }
 
-  const subTitles: Record<Exclude<SettingsSubPage, 'root'>, string> = {
-    general: s.settings.general,
-    grammar: s.settings.grammar,
-    data: s.settings.data,
-    advanced: s.settings.advanced,
-    byok: s.settings.byok,
-    updates: s.settings.updates,
-    about: s.settings.about,
-  };
-
   return (
     <div className="max-w-2xl mx-auto space-y-5">
-      <div className="flex items-center justify-between gap-3 w-full">
-        <h1 className="text-lg font-bold truncate">{subTitles[subPage]}</h1>
-        <button
-          type="button"
-          onClick={() => onChangeSubPage('root')}
-          aria-label={lang === 'ar' ? 'رجوع' : s.settings.backToSettings}
-          className="flex min-w-[40px] min-h-[40px] items-center justify-center rounded-full border shrink-0 transition-opacity hover:opacity-80"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
-          <BackIcon className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
-
       {/* GENERAL */}
       {subPage === 'general' && (
         <div
