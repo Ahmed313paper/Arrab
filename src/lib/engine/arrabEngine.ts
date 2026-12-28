@@ -61,7 +61,15 @@ export function extractRecognizedWords(rawText: string): RecognizedWordChip[] {
     // Hard Preposition Context Guard: never label an adverb homograph as ظرف زمان right after a preposition
     if (morph.closedClass) {
       seen.add(morph.normalized);
-      if (afterPreposition && morph.closedClass.category === 'adverb') {
+      if (morph.normalized === 'لا' && prevMorph?.closedClass?.category === 'subjunctive') {
+        chips.push({
+          surface: morph.rawSurface,
+          normalized: morph.normalized,
+          shortTag: 'لا النافية',
+          meaning: 'حرف نفي غير عامل معترض بين أداة النصب والمضارع.',
+          isIndeclinable: true,
+        });
+      } else if (afterPreposition && morph.closedClass.category === 'adverb') {
         chips.push({
           surface: morph.rawSurface,
           normalized: morph.normalized,

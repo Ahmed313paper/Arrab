@@ -199,7 +199,7 @@ export const BridgePanel: React.FC<BridgePanelProps> = ({
               </div>
             </div>
           ) : (
-            <h2 className="text-lg font-bold">
+            <h2 className="text-lg font-bold text-balance">
               {isPoetry ? s.bridge.notFoundPoetryTitle : s.bridge.notFoundTitle}
             </h2>
           )}

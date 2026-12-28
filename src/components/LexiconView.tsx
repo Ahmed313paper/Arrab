@@ -1,18 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Sparkles } from 'lucide-react';
+import { Search, Sparkles, Globe } from 'lucide-react';
 import type { LangMode, LexiconSeedItem } from '../types/arrab';
-import { normalizeArabic, normalizeRoot } from '../lib/arabicNormalize';
+import { normalizeRoot } from '../lib/arabicNormalize';
 import {
   CLOSED_CLASS_ENTRIES,
-  LEXICON_STATS,
   OPEN_LEXICON_ENTRIES,
-  lookupByRoot,
-  searchCuratedLexicon,
   type ClosedClassEntry,
   type OpenLexiconEntry,
 } from '../lib/engine/lexiconTables';
-import { analyzeMorphology } from '../lib/engine/morphology';
-import { loadExpandedLexicon, mapExpandedLexiconToItems } from '../lib/corpusLoader';
+import { loadExpandedLexicon, mapExpandedLexiconToItems, openOnlineSearch } from '../lib/corpusLoader';
+import { analyzeLexiconFallback, rankLexiconSearch } from '../lib/lexiconMorphFallback';
 import { useStrings } from '../lib/i18n';
 import { SourceBadge } from './SourceBadge';
 
@@ -20,6 +17,7 @@ interface LexiconViewProps {
   items: LexiconSeedItem[];
   lang: LangMode;
   keyboardOpen?: boolean;
+  showOnlineSearch?: boolean;
   onSelectItem: (item: LexiconSeedItem) => void;
 }
 
@@ -77,6 +75,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
   items,
   lang,
   keyboardOpen = false,
+  showOnlineSearch = true,
   onSelectItem,
 }) => {
   const s = useStrings(lang);
@@ -99,7 +98,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
   }, []);
 
   // Merge Dexie lexiconSeed & curated entries FIRST (richer school explanations win), then expanded entries
-  const { mergedItems, byNormalized } = useMemo(() => {
+  const { mergedItems } = useMemo(() => {
     const map = new Map<string, LexiconSeedItem>();
     for (const item of items) {
       if (!map.has(item.normalized)) {
@@ -121,75 +120,22 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
         map.set(exp.normalized, exp);
       }
     }
-    return { mergedItems: Array.from(map.values()), byNormalized: map };
+    return { mergedItems: Array.from(map.values()) };
   }, [expandedItems, items]);
 
-  const filtered = useMemo(() => {
-    const qNorm = normalizeArabic(search);
-    const rNorm = normalizeRoot(search);
-
-    const curatedNormSet = new Set<string>();
-    if (qNorm) {
-      for (const hit of lookupByRoot(search)) {
-        curatedNormSet.add(hit.normalized);
-      }
-      for (const hit of searchCuratedLexicon(search, LEXICON_STATS.totalCount)) {
-        curatedNormSet.add(hit.normalized);
-      }
-    }
-
-    const matches: LexiconSeedItem[] = [];
-    for (const item of mergedItems) {
-      if (kindFilter === 'indeclinable' && !item.isIndeclinable) continue;
-      if (kindFilter === 'declinable' && item.isIndeclinable) continue;
-      if (!qNorm) {
-        matches.push(item);
-        continue;
-      }
-      const exactRootHit = Boolean(rNorm && item.normalizedRoot === rNorm);
-      if (
-        curatedNormSet.has(item.normalized) ||
-        exactRootHit ||
-        item.normalized.includes(qNorm) ||
-        (rNorm && item.normalizedRoot ? item.normalizedRoot.includes(rNorm) : false) ||
-        normalizeArabic(item.contextualMeaning).includes(qNorm)
-      ) {
-        matches.push(item);
-      }
-    }
-
-    // Ensure root lookup matches remain surfaced even if only in curated index
-    if (qNorm) {
-      for (const norm of curatedNormSet) {
-        const hit = byNormalized.get(norm);
-        if (!hit || matches.includes(hit)) continue;
-        if (kindFilter === 'indeclinable' && !hit.isIndeclinable) continue;
-        if (kindFilter === 'declinable' && hit.isIndeclinable) continue;
-        matches.push(hit);
-      }
-    }
-
-    return matches;
-  }, [byNormalized, kindFilter, mergedItems, search]);
+  const filtered = useMemo(
+    () => rankLexiconSearch(mergedItems, search, kindFilter),
+    [kindFilter, mergedItems, search]
+  );
 
   const morphologicalFallback = useMemo(() => {
     const q = search.trim();
     if (!q || filtered.length > 0) return null;
     if (!/[\u0621-\u064A]/.test(q)) return null;
-    const m = analyzeMorphology(q);
-    return {
-      surface: q,
-      stem: m.stem,
-      root: m.lexicon?.root || (m.stem.length === 3 ? m.stem.split('').join('-') : undefined),
-      pattern: m.lexicon?.pattern || m.inferredPatternLabel,
-      wordClass:
-        m.lexicon?.wordClass ||
-        m.inferredWordClass ||
-        (m.isInferredPresentVerb || m.isImperativeVerb ? 'verb' : 'noun'),
-      proclitics: m.proclitics.map((p) => `${p.text} (${p.label})`),
-      enclitics: m.enclitics.map((e) => `${e.text} (${e.label})`),
-    };
+    return analyzeLexiconFallback(q);
   }, [filtered.length, search]);
+
+  const isFiltered = search.trim().length > 0 || kindFilter !== 'all';
 
   const visibleItems = useMemo(
     () => filtered.slice(0, visibleLimit),
@@ -203,11 +149,16 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-bold">{s.lexicon.title}</h1>
           <span
-            className="text-xs tabular-nums"
+            className="text-xs font-medium tabular-nums"
             style={{ color: 'var(--ink-secondary)' }}
-            title={`${LEXICON_STATS.totalCount}`}
           >
-            {filtered.length} / {mergedItems.length}
+            {isFiltered
+              ? lang === 'ar'
+                ? `${filtered.length} من ${mergedItems.length}`
+                : `${filtered.length} of ${mergedItems.length}`
+              : lang === 'ar'
+              ? `${mergedItems.length} كلمة`
+              : `${mergedItems.length} words`}
           </span>
         </div>
 
@@ -238,31 +189,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
             ['declinable', s.lexicon.filterDeclinable],
           ] as const).map(([id, label]) => {
             const active = kindFilter === id;
-            const morphologicalFallback = useMemo(() => {
-    const q = search.trim();
-    if (!q || filtered.length > 0) return null;
-    if (!/[\u0621-\u064A]/.test(q)) return null;
-    const m = analyzeMorphology(q);
-    return {
-      surface: q,
-      stem: m.stem,
-      root: m.lexicon?.root || (m.stem.length === 3 ? m.stem.split('').join('-') : undefined),
-      pattern: m.lexicon?.pattern || m.inferredPatternLabel,
-      wordClass:
-        m.lexicon?.wordClass ||
-        m.inferredWordClass ||
-        (m.isInferredPresentVerb || m.isImperativeVerb ? 'verb' : 'noun'),
-      proclitics: m.proclitics.map((p) => `${p.text} (${p.label})`),
-      enclitics: m.enclitics.map((e) => `${e.text} (${e.label})`),
-    };
-  }, [filtered.length, search]);
-
-  const visibleItems = useMemo(
-    () => filtered.slice(0, visibleLimit),
-    [filtered, visibleLimit]
-  );
-
-  return (
+            return (
               <button
                 key={id}
                 type="button"
@@ -318,7 +245,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
                 <div style={{ color: 'var(--ink-secondary)' }}>
                   {lang === 'ar' ? 'الجذع المستخلص' : 'Stem'}
                 </div>
-                <div className="mt-0.5 font-reading text-base font-bold">{morphologicalFallback.stem}</div>
+                <div className="mt-0.5 font-reading text-base font-bold">{morphologicalFallback.displayStem}</div>
               </div>
               {morphologicalFallback.root && (
                 <div>
@@ -329,18 +256,40 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
               {morphologicalFallback.pattern && (
                 <div>
                   <div style={{ color: 'var(--ink-secondary)' }}>{s.reader.pattern}</div>
-                  <div className="mt-0.5 font-semibold">{morphologicalFallback.pattern}</div>
+                  <div className="mt-0.5 font-reading text-base font-bold">{morphologicalFallback.pattern}</div>
                 </div>
               )}
             </div>
-            {(morphologicalFallback.proclitics.length > 0 || morphologicalFallback.enclitics.length > 0) && (
+            {(morphologicalFallback.feminineTaNote ||
+              morphologicalFallback.proclitics.length > 0 ||
+              morphologicalFallback.enclitics.length > 0) && (
               <div className="border-t pt-2.5 text-xs space-y-1" style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}>
+                {morphologicalFallback.feminineTaNote && (
+                  <div>{lang === 'ar' ? 'ملاحظة: ' : 'Note: '}{morphologicalFallback.feminineTaNote}</div>
+                )}
                 {morphologicalFallback.proclitics.length > 0 && (
                   <div>{lang === 'ar' ? 'السوابق: ' : 'Prefixes: '}{morphologicalFallback.proclitics.join(' · ')}</div>
                 )}
                 {morphologicalFallback.enclitics.length > 0 && (
                   <div>{lang === 'ar' ? 'اللواحق: ' : 'Suffixes: '}{morphologicalFallback.enclitics.join(' · ')}</div>
                 )}
+              </div>
+            )}
+            {showOnlineSearch && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => openOnlineSearch(`معنى وجذر ${morphologicalFallback.surface}`, 'irab')}
+                  className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold hover:opacity-85"
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    backgroundColor: 'var(--bg)',
+                    color: 'var(--ink)',
+                  }}
+                >
+                  <Globe className="h-3.5 w-3.5" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+                  <span>{lang === 'ar' ? 'بحث عن المعنى والجذر في الإنترنت' : 'Search meaning & root online'}</span>
+                </button>
               </div>
             )}
           </div>

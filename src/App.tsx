@@ -1220,6 +1220,7 @@ export default function App() {
             items={lexiconItems}
             lang={lang}
             keyboardOpen={keyboardOpen}
+            showOnlineSearch={showOnlineSearch}
             onSelectItem={(item) =>
               setOverlay({ type: 'single_word', item, rawWord: item.surface })
             }

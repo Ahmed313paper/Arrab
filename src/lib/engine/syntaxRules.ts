@@ -1033,6 +1033,28 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         continue;
       }
 
+      // Disambiguate لا النافية immediately after كي / لكي / أن / حتى (e.g., كي لا تفيض)
+      if (
+        m.normalized === 'لا' &&
+        prev?.closedClass?.category === 'subjunctive'
+      ) {
+        seenNegation = true;
+        tokens.push({
+          morph: m,
+          role: 'verb_particle',
+          shortTag: 'لا النافية',
+          examSummary:
+            'لا النافية: حرف نفي مبني على السكون لا محل له من الإعراب (معترض غير عامل بين أداة النصب والفعل المضارع).',
+          reasoning: `وقعت «لا» بعد أداة النصب «${prev.rawSurface}» فهي نافية لا تمنع عمل النصب في المضارع بعدها.`,
+          isVerb: false,
+          isRecognized: true,
+          inferredByPattern: false,
+          contextMeaning: 'النفي المعترض بعد أداة النصب.',
+          wordClassOverride: 'particle',
+        });
+        continue;
+      }
+
       if (cc.category === 'preposition') {
         lastPrepLabel = m.rawSurface;
       } else if (cc.category === 'inna_sister') {
@@ -1597,13 +1619,29 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       seenObject = false;
       seenSecondObject = false;
 
-      const desc = describeVerb(m, prev, next, {
+      const prevSubjEffective =
+        prev?.closedClass?.category === 'subjunctive'
+          ? prev
+          : prev?.normalized === 'لا' && i >= 2 && morphs[i - 2]?.closedClass?.category === 'subjunctive'
+          ? morphs[i - 2]
+          : undefined;
+
+      const desc = describeVerb(m, prevSubjEffective || prev, next, {
         hasFeminineSubjectHint: hasFeminineSubjectHint || m.inferredPresentPrefix === 'ت' && hasFeminineSubjectHint,
         hasSecondPersonHint,
         treatTaAsFeminine,
         treatTaAsSubject,
         inheritedMood: isCoordinatedVerb && lastVerbInfo ? lastVerbInfo.mood : undefined,
       });
+
+      if (prevSubjEffective && prevSubjEffective.normalized === 'كي') {
+        const subjSlice = rawWords.slice(i - (prev?.normalized === 'لا' ? 2 : 1), i + 1).join(' ');
+        completedHalClauses.push({
+          segment: subjSlice,
+          iRab: 'المصدر المؤول من «كي» والفعل المضارع المنصوب في محل جر بحرف جر مقدّر (اللام للتعليل).',
+          hasPlace: true,
+        });
+      }
 
       currentVerbPassive = desc.isPassive;
       lastVerbRoot = m.lexicon?.root ? normalizeRoot(m.lexicon.root) : '';

@@ -1618,6 +1618,183 @@ function analyzePhase6SpecialForms(rawSurface: string, normalized: string): Morp
   return null;
 }
 
+const FEM_NOUN_TA_PROTECTED = new Set([
+  'مدرسه', 'مكتبه', 'قصه', 'رساله', 'حياه', 'قوه', 'معركه', 'لفته', 'صوره',
+  'ساحه', 'حديقه', 'لغه', 'كلمه', 'فكره', 'نظره', 'دمعه', 'ضحكه', 'صديقه',
+  'مدينه', 'غرفه', 'شجره', 'ورده', 'ورقه', 'نعمه', 'رحمه', 'حكمه', 'امه',
+]);
+
+/**
+ * Hamza-tolerant Form IV (أَفْعَلَ / افعل) & unseen past verb + attached pronoun analyzer.
+ * Strictly guarded against feminine ة-nouns + possessive pronouns (مدرستها، رسالتها، مكتبتها، حياتها...).
+ */
+function analyzeHamzaTolerantPastVerb(rawSurface: string, normalized: string): MorphAnalysis | null {
+  if (
+    CLOSED_CLASS_MAP[normalized] ||
+    OPEN_LEXICON_MAP[normalized] ||
+    PROTECTED_TA_NOUNS.has(normalized) ||
+    /[\u064B\u064C\u064D]/.test(rawSurface) ||
+    rawSurface.endsWith('ة')
+  ) {
+    return null;
+  }
+
+  const base = makeBaseMorph(rawSurface, normalized);
+  const proclitics: ProcliticSegment[] = [];
+  let core = normalized;
+  let rawCore = rawSurface;
+
+  if (core.length >= 6 && (core.startsWith('ف') || core.startsWith('و'))) {
+    const ch = core[0];
+    const rest = core.slice(1);
+    const restRaw = rawSurface.replace(/^[وف][\u064E-\u0652]*/, '');
+    if (
+      !(rest.startsWith('ال') && !restRaw.startsWith('أ')) &&
+      (/^[ا][^\s]{3,}ت(?:ها|هم|هن|هما|كم|كن|نا|ني|ه|ك)?$/.test(rest) ||
+        OPEN_LEXICON_MAP[rest.slice(0, -1)]?.wordClass === 'verb')
+    ) {
+      proclitics.push({
+        text: ch === 'ف' ? 'فَ' : 'وَ',
+        normalized: ch,
+        role: 'conjunction',
+        label:
+          ch === 'ف'
+            ? 'حرف عطف (الفاء) مبني على الفتح لا محل له من الإعراب'
+            : 'حرف عطف مبني على الفتح لا محل له من الإعراب',
+      });
+      core = rest;
+      rawCore = restRaw;
+    }
+  }
+
+  // CRITICAL DEFINITE NOUN GUARD: words starting with definite ال (البيت، البنت، الوقت، الصوت...) are NEVER Form IV verbs
+  if (core.startsWith('ال') && !rawCore.startsWith('أ')) {
+    return null;
+  }
+
+  // Case A: Past verb + تاء الفاعل + object pronoun (e.g., اغمضتها، اخبرته، ارسلتها، اكرمتها)
+  const objMatch = core.match(/^(.{3,6})ت(ها|هم|هن|هما|كم|كن|نا|ني|ه|ك)$/);
+  if (objMatch) {
+    const stemNorm = objMatch[1];
+    const objPron = objMatch[2];
+
+    // CRITICAL NOUN GUARD: check if stemNorm + ه is a feminine ة-noun (مدرستها -> مدرسه, حياتها -> حياه, رسالتها -> رساله)
+    const femNounCandidate = `${stemNorm}ه`;
+    if (
+      FEM_NOUN_TA_PROTECTED.has(femNounCandidate) ||
+      OPEN_LEXICON_MAP[femNounCandidate]?.wordClass === 'noun' ||
+      (CORPUS_LEXICON_HINTS?.get(femNounCandidate)?.wordClass === 'noun') ||
+      (stemNorm.startsWith('م') && stemNorm.length >= 4 && !OPEN_LEXICON_MAP[stemNorm])
+    ) {
+      return null;
+    }
+
+    const lexVerb = OPEN_LEXICON_MAP[stemNorm];
+    const looksFormIV = stemNorm.length === 4 && stemNorm.startsWith('ا');
+    if (lexVerb?.wordClass === 'verb' || looksFormIV) {
+      const enclitics: EncliticSegment[] = [
+        {
+          text: 'تُ',
+          normalized: 'ت',
+          role: 'subject_pronoun',
+          label: 'تاء الفاعل ضمير متصل مبني على الضم في محل رفع فاعل',
+        },
+      ];
+      if (objPron === 'ني') {
+        enclitics.push({
+          text: 'نِ',
+          normalized: 'ن',
+          role: 'prevention_nun',
+          label: 'نون الوقاية حرف مبني على الكسر لا محل له من الإعراب',
+        });
+        enclitics.push({
+          text: 'ي',
+          normalized: 'ي',
+          role: 'pronoun_possessive_or_obj',
+          label: 'ياء المتكلم ضمير متصل مبني على السكون في محل نصب مفعول به',
+        });
+      } else {
+        enclitics.push({
+          text: objPron,
+          normalized: objPron,
+          role: 'pronoun_possessive_or_obj',
+          label: `ضمير متصل مبني في محل نصب مفعول به`,
+        });
+      }
+      return {
+        ...base,
+        proclitics,
+        hasConjunctionPrefix: proclitics.length > 0,
+        stem: stemNorm,
+        enclitics,
+        inferredByPattern: !lexVerb,
+        inferredWordClass: 'verb',
+        inferredPatternLabel: !lexVerb ? 'فعل ماضٍ رباعي على وزن أَفْعَلَ' : undefined,
+        inferredTransitivity: 'transitive',
+        lexicon: lexVerb || {
+          surface: stemNorm,
+          normalized: stemNorm,
+          wordClass: 'verb',
+          transitivity: 'transitive',
+          transitive: true,
+          pattern: 'أَفْعَلَ',
+          meaning: 'فعل ماضٍ متعدٍّ (على وزن أَفْعَلَ).',
+        },
+      };
+    }
+  }
+
+  // Case B: Unseen/hamza-less Form IV past verb + ت (e.g., فامطرت، فاسرعت، فاقبلت، اضاءت)
+  const taMatch = core.match(/^([ا].{3})ت$/);
+  if (taMatch) {
+    const stemNorm = taMatch[1];
+    const femNounCandidate = `${stemNorm}ه`;
+    if (
+      FEM_NOUN_TA_PROTECTED.has(femNounCandidate) ||
+      OPEN_LEXICON_MAP[femNounCandidate]?.wordClass === 'noun'
+    ) {
+      return null;
+    }
+    const lexVerb = OPEN_LEXICON_MAP[stemNorm];
+    // Weak-final Form IV + تْ drops the weak letter (أعطت not أعطيت); reject unknown stems ending in ي/و (e.g., typo اشريت)
+    if (!lexVerb && (stemNorm.endsWith('ي') || stemNorm.endsWith('و'))) {
+      return null;
+    }
+    if (lexVerb?.wordClass === 'verb' || !OPEN_LEXICON_MAP[core]) {
+      return {
+        ...base,
+        proclitics,
+        hasConjunctionPrefix: proclitics.length > 0,
+        stem: stemNorm,
+        hasFeminineTa: true,
+        enclitics: [
+          {
+            text: 'تْ',
+            normalized: 'ت',
+            role: 'feminine_ta',
+            label: 'تاء التأنيث الساكنة حرف مبني على السكون لا محل له من الإعراب',
+          },
+        ],
+        inferredByPattern: !lexVerb,
+        inferredWordClass: 'verb',
+        inferredPatternLabel: !lexVerb ? 'فعل ماضٍ رباعي على وزن أَفْعَلَ' : undefined,
+        inferredTransitivity: lexVerb?.transitivity || 'intransitive',
+        lexicon: lexVerb || {
+          surface: stemNorm,
+          normalized: stemNorm,
+          wordClass: 'verb',
+          transitivity: 'intransitive',
+          transitive: false,
+          pattern: 'أَفْعَلَ',
+          meaning: 'فعل ماضٍ (على وزن أَفْعَلَ).',
+        },
+      };
+    }
+  }
+
+  return null;
+}
+
 export function analyzeMorphology(rawSurface: string): MorphAnalysis {
   const hasTanweenFath = /\u064B/.test(rawSurface);
   const hasTanweenDamm = /\u064C/.test(rawSurface);
@@ -1625,7 +1802,7 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
   const normalized = normalizeArabic(rawSurface);
   const rawEndsAlifMaqsura = /ى[\u064B-\u065F]*$/.test(rawSurface);
 
-  // 0. Phase 5 & 6: Diacritic-first homographs, Nawasikh/FiveNouns/Tawkid, and complex verbs
+  // 0. Phase 5, 6 & 7: Diacritic-first homographs, Nawasikh/FiveNouns/Tawkid, complex & Form IV verbs
   const homographHit = resolveVocalizedHomograph(rawSurface, normalized);
   if (homographHit) return homographHit;
 
@@ -1634,6 +1811,9 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
 
   const complexVerbHit = analyzeComplexVerb(rawSurface, normalized);
   if (complexVerbHit) return complexVerbHit;
+
+  const hamzaVerbHit = analyzeHamzaTolerantPastVerb(rawSurface, normalized);
+  if (hamzaVerbHit) return hamzaVerbHit;
 
   // Unvocalized accusative tanween alif (e.g., جميلا -> جميل, غدا -> غد)
   const looksAccusativeTanweenAlif =
