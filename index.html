@@ -38,7 +38,10 @@
           var raw = localStorage.getItem('arrab-prefs-v1');
           var prefs = raw ? JSON.parse(raw) : {};
           var state = prefs.state || prefs;
-          var theme = state.theme || 'light';
+          var prefTheme = state.theme || 'system';
+          var theme = prefTheme === 'system'
+            ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+            : prefTheme;
           var lang = state.lang || 'ar';
           var html = document.documentElement;
           html.dataset.theme = theme;
@@ -55,7 +58,7 @@
           if (meta) {
             meta.setAttribute(
               'content',
-              theme === 'oled' ? '#000000' : theme === 'dark' ? '#0E0A0D' : '#9D174D'
+              theme === 'oled' ? '#000000' : theme === 'dark' ? '#0E0A0D' : '#FFFFFF'
             );
           }
         } catch (e) {}

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
 export const ANDROID_PACKAGE_ID = 'com.mirva.arrab';
 export const BRAND_EN = 'MIRVA';
 export const BRAND_AR = 'ميرفا';

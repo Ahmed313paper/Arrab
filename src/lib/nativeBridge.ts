@@ -41,6 +41,16 @@ export function isStandalonePwa(): boolean {
   );
 }
 
+export function resolveThemeMode(theme: ThemeMode): 'light' | 'dark' | 'oled' {
+  if (theme === 'system') {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return 'light';
+  }
+  return theme;
+}
+
 /**
  * Single light haptic feedback (~18ms intent) for confirmations / quiz reveal.
  * Web-guarded and never duplicates LONG_PRESS haptics.
@@ -90,31 +100,37 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 }
 
 export async function syncNativeChrome(theme: ThemeMode): Promise<void> {
+  const resolved = resolveThemeMode(theme);
+  const chromeColor =
+    resolved === 'oled' ? '#000000' : resolved === 'dark' ? '#0E0A0D' : '#FFFFFF';
+
   if (typeof document !== 'undefined') {
     const html = document.documentElement;
-    html.dataset.theme = theme;
-    if (theme === 'dark' || theme === 'oled') {
+    html.dataset.theme = resolved;
+    if (resolved === 'dark' || resolved === 'oled') {
       html.classList.add('dark');
       html.style.colorScheme = 'dark';
     } else {
       html.classList.remove('dark');
       html.style.colorScheme = 'light';
     }
-    const color = theme === 'oled' ? '#000000' : theme === 'dark' ? '#0E0A0D' : '#9D174D';
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) {
       meta = document.createElement('meta');
       meta.setAttribute('name', 'theme-color');
       document.head.appendChild(meta);
     }
-    meta.setAttribute('content', color);
+    meta.setAttribute('content', chromeColor);
   }
 
   if (!isNativePlatform()) return;
   try {
-    const color = theme === 'oled' ? '#000000' : theme === 'dark' ? '#0E0A0D' : '#9D174D';
-    await StatusBar.setBackgroundColor({ color });
-    await StatusBar.setStyle({ style: Style.Dark });
+    await StatusBar.setOverlaysWebView({ overlay: true });
+    await StatusBar.setBackgroundColor({ color: chromeColor });
+    // Style.Light = dark icons on light background; Style.Dark = white icons on dark/OLED background
+    await StatusBar.setStyle({
+      style: resolved === 'light' ? Style.Light : Style.Dark,
+    });
   } catch {
     // Non-fatal
   }

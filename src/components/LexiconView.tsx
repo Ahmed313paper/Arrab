@@ -149,20 +149,20 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
   }, [byNormalized, kindFilter, mergedItems, search]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold">{s.lexicon.title}</h1>
-        <span
-          className="text-xs tabular-nums"
-          style={{ color: 'var(--ink-secondary)' }}
-          title={`${LEXICON_STATS.totalCount}`}
-        >
-          {filtered.length} / {mergedItems.length}
-        </span>
-      </div>
+    <div className="flex flex-col flex-1 min-h-0 overflow-hidden gap-4">
+      {/* Pinned search header (never scrolls off-screen when keyboard opens) */}
+      <div className="shrink-0 space-y-3" style={{ backgroundColor: 'var(--bg)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-bold">{s.lexicon.title}</h1>
+          <span
+            className="text-xs tabular-nums"
+            style={{ color: 'var(--ink-secondary)' }}
+            title={`${LEXICON_STATS.totalCount}`}
+          >
+            {filtered.length} / {mergedItems.length}
+          </span>
+        </div>
 
-      {/* Search & filter controls */}
-      <div className="space-y-3">
         <div
           className="flex items-center gap-2 rounded-xl border px-3 py-2"
           style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
@@ -183,7 +183,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
           {([
             ['all', s.lexicon.filterAll],
             ['indeclinable', s.lexicon.filterIndeclinable],
@@ -196,7 +196,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setKindFilter(id)}
-                className="min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-opacity"
+                className="min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
                 style={{
                   backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
                   color: active ? '#FFFFFF' : 'var(--ink-secondary)',
@@ -209,6 +209,11 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
         </div>
       </div>
 
+      {/* Scrollable results list */}
+      <div
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-clip no-scrollbar pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+      >
       {filtered.length === 0 ? (
         <div
           className="rounded-xl border p-6 text-center text-sm"
@@ -281,6 +286,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 };

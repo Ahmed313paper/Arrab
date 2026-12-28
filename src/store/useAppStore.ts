@@ -37,7 +37,7 @@ const DEFAULT_BYOK: ByokConfig = {
 export const usePrefsStore = create<PreferencesState>()(
   persist(
     (set) => ({
-      theme: 'light',
+      theme: 'system',
       lang: 'ar',
       readingFont: 'amiri',
       showUnderlines: true,

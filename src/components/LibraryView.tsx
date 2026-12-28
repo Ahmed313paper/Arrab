@@ -88,13 +88,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-bold">{s.library.title}</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-bold truncate">{s.library.title}</h1>
         <button
           type="button"
           onClick={onOpenDataPacks}
-          className="text-xs font-semibold underline underline-offset-4 hover:opacity-80"
-          style={{ color: 'var(--accent-text)' }}
+          className="inline-flex min-h-[34px] items-center rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0 hover:opacity-85"
+          style={{
+            borderColor: 'var(--brand-soft-border)',
+            backgroundColor: 'var(--brand-soft)',
+            color: 'var(--accent-text)',
+          }}
         >
           {s.bridge.goToPacksBtn}
         </button>
@@ -122,7 +126,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
           {filters.map((f) => {
             const active = filter === f.id;
             return (
@@ -131,7 +135,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(f.id)}
-                className="min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-opacity"
+                className="min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
                 style={{
                   backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
                   color: active ? '#FFFFFF' : 'var(--ink-secondary)',
@@ -236,8 +240,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <SourceBadge source={entry.source} lang={lang} />
-                  <span className="text-xs tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
-                    {entry.words.length}
+                  <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
+                    {lang === 'ar' ? `${entry.words.length} كلمة` : `${entry.words.length} words`}
                   </span>
                 </div>
               </button>

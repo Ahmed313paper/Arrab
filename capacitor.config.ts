@@ -18,8 +18,8 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1200,
-      launchAutoHide: true,
+      launchShowDuration: 0,
+      launchAutoHide: false,
       backgroundColor: '#9D174D',
       showSpinner: false,
       androidSplashResourceName: 'splash',
@@ -27,8 +27,6 @@ const config: CapacitorConfig = {
       splashImmersive: false,
     },
     StatusBar: {
-      style: 'DARK',
-      backgroundColor: '#9D174D',
       overlaysWebView: true,
     },
     Keyboard: {

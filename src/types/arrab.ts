@@ -16,7 +16,7 @@ export type EntryKind = 'quran' | 'poetry' | 'prose' | 'single_word';
 
 export type WordClass = 'noun' | 'verb' | 'particle' | 'proper_noun';
 
-export type ThemeMode = 'light' | 'dark' | 'oled';
+export type ThemeMode = 'system' | 'light' | 'dark' | 'oled';
 export type LangMode = 'ar' | 'en';
 export type ReadingFont = 'amiri' | 'naskh' | 'sans';
 export type CardDepth = 'concise' | 'full';

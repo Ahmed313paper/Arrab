@@ -15,7 +15,7 @@ const AR = {
     heroDesc:
       'يعمل محلياً بالكامل دون اتصال: ابحث في آيات التأسيس الموثّقة، أو الأبيات الشعرية، أو المفردات، أو أعرب الجمل النثرية البسيطة بقواعد النحو الأساسية.',
     inputLabel: 'أدخل آية أو بيت شعر أو جملة أو كلمة',
-    inputPlaceholder: 'مثال: الحمد لله رب العالمين، أو: كتاب، أو بيت شعر مفصول بـ …',
+    inputPlaceholder: 'اكتب جملة أو آية أو بيت شعر لإعرابه...',
     analyzeBtn: 'تحليل النص',
     clearBtn: 'مسح',
     pasteBtn: 'لصق',
@@ -113,7 +113,7 @@ const AR = {
     quranNotBundledTitle: 'هذه الآية غير مضمّنة في نواة التأسيس الحالية',
     quranNotBundledDesc:
       'حرصاً على الدقة التامة، لا يولّد عَرّاب إعراباً قرآنياً عشوائياً بالذكاء الاصطناعي. تتضمن النواة الحالية سُوَر الفاتحة والكوثر والإخلاص موثّقة يدوياً.',
-    goToPacksBtn: 'استيراد حزمة قرآن موثّقة',
+    goToPacksBtn: 'استيراد حزمة',
   },
   library: {
     title: 'القرآن والشعر والمحفوظات',
@@ -130,7 +130,7 @@ const AR = {
     packNotice: 'تريد بقية السور؟ يمكنك استيراد حزم JSON موثّقة من الإعدادات ← البيانات والحزم.',
   },
   lexicon: {
-    title: 'المُعجَم والصَّرف',
+    title: 'المُعجَم والصرف',
     searchPlaceholder: 'ابحث بكلمة أو جذر (مثل: ك-ت-ب أو كتب)…',
     filterAll: 'الكل',
     filterIndeclinable: 'مبني',
@@ -151,7 +151,7 @@ const AR = {
     grammarDesc: 'ألوان الإعراب، عمق البطاقة، وتلميحات الاختبار',
     data: 'البيانات وحزم النصوص',
     dataDesc: 'استيراد الحزم، النسخ الاحتياطي، ومسح السجل',
-    advanced: 'أدوات متقدّمة (للمتقدّمين والمعلمين)',
+    advanced: 'أدوات متقدّمة (للمعلمين والمطوّرين)',
     advancedDesc: 'استيراد التحليلات المنظّمة (JSON) وإعداد مفتاح API الشخصي',
     advancedBridgeTitle: 'جسر الاستيراد المنظّم (JSON)',
     advancedBridgeDesc: 'مخصّص للمعلمين والمتقدّمين لاستيراد تحليلات شعرية أو نثرية والتحقّق منها قبل الحفظ المحلي.',
@@ -165,6 +165,7 @@ const AR = {
     aboutDesc: 'الهوية، البناء، وسياسة البيانات المحلية',
     language: 'اللغة والاتجاه',
     theme: 'المظهر',
+    themeSystem: 'تلقائي (حسب الهاتف)',
     themeLight: 'فاتح',
     themeDark: 'داكن',
     themeOled: 'OLED أسود',
@@ -342,7 +343,7 @@ const EN: typeof AR = {
     quranNotBundledTitle: 'This Verse Is Not in the Starter Seed',
     quranNotBundledDesc:
       'For accuracy, ARRAB never generates unverified Quranic parsing with AI. The built-in seed includes verified Al-Fatihah, Al-Kawthar, and Al-Ikhlas.',
-    goToPacksBtn: 'Import Verified Quran Pack',
+    goToPacksBtn: 'Import Pack',
   },
   library: {
     title: 'Quran, Poetry & Saved',
@@ -394,6 +395,7 @@ const EN: typeof AR = {
     aboutDesc: 'Brand mark, build stamp, and local-only policy',
     language: 'Language & Direction',
     theme: 'Theme',
+    themeSystem: 'Auto (System)',
     themeLight: 'Light',
     themeDark: 'Dark',
     themeOled: 'OLED Black',

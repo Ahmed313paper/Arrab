@@ -34,7 +34,6 @@ import { buildBackupPayload, validateBackupJson, validateCorpusPackJson } from '
 import { createInitialQuizStats, recordQuizAnswer } from './lib/quiz';
 import {
   copyToClipboard,
-  hideNativeSplash,
   isNativePlatform,
   registerIncomingTextHandler,
   syncNativeChrome,
@@ -46,6 +45,8 @@ import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useStrings } from './lib/i18n';
 import { APP_AR, APP_EN, BRAND_AR, BRAND_EN } from './lib/constants';
+import { ArrabEmblem } from './components/ArrabEmblem';
+import { SplashOverlay } from './components/SplashOverlay';
 import { BottomNav } from './components/BottomNav';
 import { ConfirmModal } from './components/ConfirmModal';
 import { DownloadModal } from './components/DownloadModal';
@@ -165,9 +166,16 @@ export default function App() {
     []
   );
 
-  // Sync theme, direction, lang, reading font on <html>
+  // Sync theme, direction, lang, reading font on <html> and subscribe to OS Dark Mode changes
   useEffect(() => {
     void syncNativeChrome(theme);
+    if (theme !== 'system' || typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => {
+      void syncNativeChrome('system');
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, [theme]);
 
   useEffect(() => {
@@ -210,7 +218,6 @@ export default function App() {
     if ('serviceWorker' in navigator && !isNativePlatform()) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
-    void hideNativeSplash();
   }, []);
 
   // Seed & hydrate IndexedDB (Dexie)
@@ -698,31 +705,36 @@ export default function App() {
   const hideBottomNav =
     keyboardOpen || mobileSheetOpen || (tab === 'settings' && settingsSub !== 'root');
 
+  const isLexiconPinned = overlay.type === 'none' && tab === 'lexicon';
+
   return (
     <div
       className="h-[100dvh] flex flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--ink)' }}
     >
-      {/* Top App Bar (compact header, MIRVA 3-zone header) */}
+      <SplashOverlay />
+
+      {/* Single Top App Bar directly beneath system safe area */}
       <header
-        className="shrink-0 z-30 border-b backdrop-blur-md"
+        className="shrink-0 z-30 border-b"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--surface) 92%, transparent)',
+          backgroundColor: 'var(--surface)',
           borderColor: 'var(--border)',
           paddingTop: 'env(safe-area-inset-top)',
         }}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 h-14">
-          {/* Zone 1: Brand wordmark */}
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 h-14">
+          {/* Zone 1: Compact #9D174D emblem + Brand wordmark */}
           <button
             type="button"
             onClick={() => {
               setTab('home');
               setOverlay({ type: 'none' });
             }}
-            className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0 flex items-center gap-2"
+            className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0 flex items-center gap-2.5"
             translate="no"
           >
+            <ArrabEmblem className="h-8 w-8" />
             <span style={{ color: 'var(--accent-text)' }}>{lang === 'ar' ? APP_AR : APP_EN}</span>
           </button>
 
@@ -775,12 +787,20 @@ export default function App() {
       {/* Main Scrollable Content Container */}
       <main
         ref={mainRef}
-        className={`flex-1 min-h-0 w-full overflow-y-auto overflow-x-clip no-scrollbar ${
-          hideBottomNav ? 'pb-10' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10'
+        className={`flex-1 min-h-0 w-full ${
+          isLexiconPinned
+            ? 'flex flex-col overflow-hidden'
+            : `overflow-y-auto overflow-x-clip no-scrollbar ${
+                hideBottomNav ? 'pb-10' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10'
+              }`
         }`}
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5">
+        <div
+          className={`w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 ${
+            isLexiconPinned ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : ''
+          }`}
+        >
         {!isOnline && (
           <div
             className="mb-4 flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium"

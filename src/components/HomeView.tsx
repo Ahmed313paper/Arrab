@@ -12,9 +12,7 @@ import {
 } from 'lucide-react';
 import type { GrammarEntry, HistoryItem, LangMode } from '../types/arrab';
 import type { RouterModeHint } from '../lib/router';
-import { BRAND_ASSETS } from '../lib/constants';
 import { useStrings } from '../lib/i18n';
-import { BlueprintCircles } from './BlueprintBackdrop';
 import { SourceBadge } from './SourceBadge';
 
 interface HomeViewProps {
@@ -99,136 +97,120 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
   return (
-    <div className="space-y-8">
-      {/* Blueprint Hero + Smart Analyzer Input (NO <form> tag per MIRVA Rule 12) */}
+    <div className="space-y-6">
+      {/* Streamlined Analyzer Composer (NO <form> tag per MIRVA Rule 12) */}
       <section
-        className="relative overflow-hidden rounded-2xl border p-5 sm:p-7 blueprint-grid"
+        className="rounded-2xl border p-4 sm:p-5 space-y-4"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--border)',
         }}
       >
-        <BlueprintCircles className="hidden sm:block absolute -top-6 end-0 w-[380px] h-[200px] text-[#9D174D] dark:text-[#F472B6]" />
+        {/* Mode segmented selector */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {modes.map((m) => {
+            const active = modeHint === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onModeChange(m.id)}
+                aria-pressed={active}
+                className="min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-opacity whitespace-nowrap shrink-0"
+                style={{
+                  backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
+                  color: active ? '#FFFFFF' : 'var(--ink-secondary)',
+                }}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
 
-        <div className="relative z-10 max-w-3xl space-y-5">
-          <div className="flex items-center gap-3">
-            <img
-              src={BRAND_ASSETS.arrabIcon}
-              alt={`${s.appName} icon`}
-              width={44}
-              height={44}
-              className="h-11 w-11 rounded-xl object-cover shrink-0 border"
-              style={{ borderColor: 'var(--border)' }}
+        {/* Smart Input (NO <form>, autoComplete="off", onPaste enabled) */}
+        <div className="space-y-3">
+          <label htmlFor="arrab-smart-input" className="sr-only">
+            {s.home.inputLabel}
+          </label>
+          <div
+            className="rounded-xl border p-3 transition-colors"
+            style={{
+              borderColor: 'var(--border-strong)',
+              backgroundColor: 'var(--bg)',
+            }}
+          >
+            <textarea
+              id="arrab-smart-input"
+              ref={inputRef}
+              rows={2}
+              autoComplete="off"
+              value={query}
+              onChange={(e) => onQueryChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  onAnalyze();
+                }
+              }}
+              placeholder={s.home.inputPlaceholder}
+              className="w-full resize-none bg-transparent text-base sm:text-lg leading-relaxed focus:outline-none selectable-text"
+              style={{ color: 'var(--ink)' }}
             />
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold leading-snug text-balance">
-                {s.home.heroTitle}
-              </h1>
-              <p className="mt-0.5 text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                {s.home.heroDesc}
-              </p>
-            </div>
-          </div>
-
-          {/* Mode segmented selector */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {modes.map((m) => {
-              const active = modeHint === m.id;
-              return (
+            <div
+              className="mt-2 flex items-center justify-between gap-2 pt-2 border-t"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <div className="flex items-center gap-1.5">
                 <button
-                  key={m.id}
                   type="button"
-                  onClick={() => onModeChange(m.id)}
-                  aria-pressed={active}
-                  className="min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-opacity whitespace-nowrap"
+                  onClick={handlePaste}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:opacity-80 whitespace-nowrap"
                   style={{
-                    backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
-                    color: active ? '#FFFFFF' : 'var(--ink-secondary)',
+                    borderColor: 'var(--border)',
+                    backgroundColor: 'var(--surface)',
+                    color: 'var(--ink-secondary)',
                   }}
                 >
-                  {m.label}
+                  <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{s.home.pasteBtn}</span>
                 </button>
-              );
-            })}
-          </div>
-
-          {/* Smart Input (NO <form>, autoComplete="off", onPaste enabled) */}
-          <div className="space-y-2.5">
-            <label htmlFor="arrab-smart-input" className="sr-only">
-              {s.home.inputLabel}
-            </label>
-            <div
-              className="rounded-xl border p-3 transition-colors"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg)',
-              }}
-            >
-              <textarea
-                id="arrab-smart-input"
-                ref={inputRef}
-                rows={2}
-                autoComplete="off"
-                value={query}
-                onChange={(e) => onQueryChange(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    onAnalyze();
-                  }
-                }}
-                placeholder={s.home.inputPlaceholder}
-                className="w-full resize-none bg-transparent text-base sm:text-lg leading-relaxed focus:outline-none selectable-text"
-                style={{ color: 'var(--ink)' }}
-              />
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
-                <div className="flex items-center gap-1.5">
+                {query && (
                   <button
                     type="button"
-                    onClick={handlePaste}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium hover:opacity-80"
+                    onClick={() => onQueryChange('')}
+                    aria-label={s.home.clearBtn}
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:opacity-80 whitespace-nowrap"
                     style={{
                       borderColor: 'var(--border)',
                       backgroundColor: 'var(--surface)',
                       color: 'var(--ink-secondary)',
                     }}
                   >
-                    <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{s.home.pasteBtn}</span>
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{s.home.clearBtn}</span>
                   </button>
-                  {query && (
-                    <button
-                      type="button"
-                      onClick={() => onQueryChange('')}
-                      aria-label={s.home.clearBtn}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium hover:opacity-80"
-                      style={{
-                        borderColor: 'var(--border)',
-                        backgroundColor: 'var(--surface)',
-                        color: 'var(--ink-secondary)',
-                      }}
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{s.home.clearBtn}</span>
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onAnalyze()}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 whitespace-nowrap"
-                  style={{ backgroundColor: 'var(--brand)' }}
-                >
-                  <Search className="h-4 w-4" aria-hidden="true" />
-                  <span>{s.home.analyzeBtn}</span>
-                </button>
+                )}
               </div>
-            </div>
 
-            {/* Quick try samples */}
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span style={{ color: 'var(--ink-secondary)' }}>{s.home.tryExamples}</span>
+              <button
+                type="button"
+                onClick={() => onAnalyze()}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 whitespace-nowrap shrink-0"
+                style={{ backgroundColor: 'var(--brand)' }}
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+                <span>{s.home.analyzeBtn}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Quick try rounded pill chips */}
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
+              {s.home.tryExamples}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               {quickExamples.map((ex) => (
                 <button
                   key={ex}
@@ -237,8 +219,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     onQueryChange(ex);
                     onAnalyze(ex, 'auto');
                   }}
-                  className="underline decoration-dotted underline-offset-4 hover:opacity-80 font-medium"
-                  style={{ color: 'var(--accent-text)' }}
+                  className="inline-flex min-h-[34px] items-center rounded-full border px-3.5 py-1 text-xs font-medium transition-opacity hover:opacity-85 whitespace-nowrap"
+                  style={{
+                    borderColor: 'var(--brand-soft-border)',
+                    backgroundColor: 'var(--brand-soft)',
+                    color: 'var(--accent-text)',
+                  }}
                 >
                   {ex}
                 </button>
