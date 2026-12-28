@@ -9,6 +9,9 @@ declare global {
   interface Window {
     __MIRVA_BACK__?: () => boolean;
     __MIRVA_OPEN_TEXT__?: (text: string) => void;
+    MirvaNative?: {
+      consumePendingText?: () => string;
+    };
   }
 }
 
@@ -128,14 +131,34 @@ export async function hideNativeSplash(): Promise<void> {
 
 /**
  * Register listener for Android ACTION_SEND (text/plain) forwarded via native shell.
+ * Also consumes any cold-start pending text queued by MirvaNative.consumePendingText().
  */
-export function registerIncomingTextHook(handler: (text: string) => void): () => void {
-  window.__MIRVA_OPEN_TEXT__ = (text: string) => {
-    if (typeof text === 'string' && text.trim()) {
-      handler(text.trim());
+export function registerIncomingTextHandler(handler: (text: string) => void): () => void {
+  const dispatch = (raw: string | undefined | null) => {
+    if (typeof raw === 'string' && raw.trim()) {
+      handler(raw.trim());
     }
   };
+
+  window.__MIRVA_OPEN_TEXT__ = (text: string) => {
+    dispatch(text);
+  };
+
+  try {
+    const pending = window.MirvaNative?.consumePendingText?.();
+    if (pending) {
+      dispatch(pending);
+    }
+  } catch {
+    // Non-fatal
+  }
+
   return () => {
     delete window.__MIRVA_OPEN_TEXT__;
   };
 }
+
+/**
+ * Alias kept for backwards compatibility with existing callers.
+ */
+export const registerIncomingTextHook = registerIncomingTextHandler;

@@ -36,7 +36,7 @@ import {
   copyToClipboard,
   hideNativeSplash,
   isNativePlatform,
-  registerIncomingTextHook,
+  registerIncomingTextHandler,
   syncNativeChrome,
   triggerLightHaptic,
 } from './lib/nativeBridge';
@@ -374,7 +374,7 @@ export default function App() {
 
   // Android ACTION_SEND text listener (window.__MIRVA_OPEN_TEXT__)
   useEffect(() => {
-    return registerIncomingTextHook((incoming) => {
+    return registerIncomingTextHandler((incoming) => {
       setTab('home');
       setQuery(incoming);
       handleAnalyze(incoming, 'auto');

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- ARRAB white mark scaled inside the 108dp adaptive icon safe zone (24..84dp) -->
+    <group
+        android:translateX="21"
+        android:translateY="23"
+        android:scaleX="0.61"
+        android:scaleY="0.61">
+
+        <!-- Three grammatical bars (RTL reading feel) -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M67,56 L92,56 L90,65 L67,65 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M39,56 L64,56 L64,65 L39,65 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M11,56 L36,56 L36,65 L23,65 L23,69 L18,69 L18,65 L13,65 Z" />
+
+        <!-- Hollow pixel cutout inside left bar -->
+        <path
+            android:fillColor="#9D174D"
+            android:pathData="M21,59 L25,59 L25,63 L21,63 Z" />
+
+        <!-- Pixel dissolve beneath left bar -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M9,70 L14,70 L14,75 L9,75 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M28,70 L32,70 L32,74 L28,74 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M19,74 L24,74 L24,79 L19,79 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M13,81 L17,81 L17,85 L13,85 Z" />
+
+        <!-- Fatha (above right bar) -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M71,48 L84,41 L83,46 L70,53 Z" />
+
+        <!-- Kasra (below right bar) -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M71,76 L84,69 L83,74 L70,81 Z" />
+
+        <!-- Shadda (above center bar) -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M43,26 C40,26 37,29 37,35 C37,43 41,49 47,49 C50,49 52,47 53,44 C54,47 56,49 59,49 C65,49 69,43 69,35 C69,29 67,25 63,24 L61,32 C62,33 62,35 62,37 C62,40 60,42 58,42 C56,42 55,40 55,36 L55,27 L49,27 L49,36 C49,40 48,42 46,42 C44,42 43,40 43,36 C43,33 44,31 45,30 Z" />
+
+        <!-- Damma (above left bar) -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M24,33 C20,33 17,36 17,39 C17,42 19,44 22,44 C24,44 26,43 27,42 C25,45 21,49 16,51 L19,53 C27,50 32,44 32,38 C32,35 28,33 24,33 Z M24,36.5 C26,36.5 27,37.5 27,39 C27,40.5 25.5,41 24,41 C22.5,41 21.5,40 21.5,39 C21.5,37.5 22.5,36.5 24,36.5 Z" />
+
+    </group>
+</vector>

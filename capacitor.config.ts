@@ -1,23 +1,38 @@
-const config = {
+import type { CapacitorConfig } from '@capacitor/cli';
+import { KeyboardResize } from '@capacitor/keyboard';
+
+const config: CapacitorConfig = {
   appId: 'com.mirva.arrab',
-  appName: 'ARRAB',
+  appName: 'عَرّاب',
   webDir: 'dist',
+  backgroundColor: '#9D174D',
   server: {
     androidScheme: 'https',
   },
+  android: {
+    allowMixedContent: false,
+    backgroundColor: '#9D174D',
+    buildOptions: {
+      releaseType: 'APK',
+    },
+  },
   plugins: {
     SplashScreen: {
+      launchShowDuration: 1200,
       launchAutoHide: true,
-      launchShowDuration: 900,
       backgroundColor: '#9D174D',
       showSpinner: false,
+      androidSplashResourceName: 'splash',
+      splashFullScreen: false,
+      splashImmersive: false,
     },
     StatusBar: {
+      style: 'DARK',
       backgroundColor: '#9D174D',
-      style: 'LIGHT',
+      overlaysWebView: true,
     },
     Keyboard: {
-      resize: 'native',
+      resize: KeyboardResize.Native,
       resizeOnFullScreen: true,
     },
   },

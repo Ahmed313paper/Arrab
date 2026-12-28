@@ -1,0 +1,169 @@
+name: Build Signed Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'arrab-v*'
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-signed-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify signing secrets are configured
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            val="${!name}"
+            if [ -z "$val" ]; then
+              echo "::error::Missing required secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Add all 4 signing secrets in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Export short commit SHA
+        run: |
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          echo "SHORT_SHA=$SHORT_SHA" >> "$GITHUB_ENV"
+          echo "VITE_BUILD_SHA=$SHORT_SHA" >> "$GITHUB_ENV"
+          echo "APK_NAME=arrab-${SHORT_SHA}-signed.apk" >> "$GITHUB_ENV"
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Typecheck, test, and build web assets
+        run: |
+          npm run lint
+          npm run test
+          VITE_BUILD_SHA="$SHORT_SHA" npm run build
+
+      - name: Sync Capacitor Android project
+        run: |
+          npx cap sync android
+          if [ -f "android/app/src/main/java/com/mirva/arrab/MainActivity.kt" ] && [ -f "android/app/src/main/java/com/mirva/arrab/MainActivity.java" ]; then
+            rm -f "android/app/src/main/java/com/mirva/arrab/MainActivity.java"
+            echo "Removed duplicate MainActivity.java"
+          fi
+
+      - name: Security & dependency guard check
+        run: |
+          if grep -Eiq "media3|exoplayer|MANAGE_EXTERNAL_STORAGE" package.json android/app/build.gradle android/app/src/main/AndroidManifest.xml; then
+            echo "::error::Forbidden reference (media3, exoplayer, or MANAGE_EXTERNAL_STORAGE) detected."
+            exit 1
+          fi
+
+      - name: Build unsigned release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Audit merged release AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml"
+          if [ ! -f "$MANIFEST" ]; then
+            MANIFEST="$(find android/app/build/intermediates -name 'AndroidManifest.xml' -path '*release*' | head -n 1)"
+          fi
+          if [ -z "$MANIFEST" ] || [ ! -f "$MANIFEST" ]; then
+            echo "::error::Merged release AndroidManifest.xml not found."
+            exit 1
+          fi
+          echo "Auditing $MANIFEST"
+          if grep -Eiq "MANAGE_EXTERNAL_STORAGE|media3|exoplayer" "$MANIFEST"; then
+            echo "::error::Forbidden permission or component found in merged release manifest."
+            exit 1
+          fi
+          if ! grep -q "android.intent.action.SEND" "$MANIFEST"; then
+            echo "::error::Missing android.intent.action.SEND in merged release manifest."
+            exit 1
+          fi
+
+      - name: Align, sign, and verify release APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/arrab-release.jks"
+          ALIGNED_APK="$RUNNER_TEMP/arrab-release-aligned.apk"
+          SIGNED_APK="$RUNNER_TEMP/${APK_NAME}"
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+
+          if [ ! -f "$UNSIGNED_APK" ]; then
+            UNSIGNED_APK="android/app/build/outputs/apk/release/app-release.apk"
+          fi
+          if [ ! -f "$UNSIGNED_APK" ]; then
+            echo "::error::Release APK output not found."
+            exit 1
+          fi
+
+          BUILD_TOOLS_DIR="$(ls -d "$ANDROID_SDK_ROOT/build-tools/"* | sort -V | tail -n 1)"
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KEYSTORE_PATH"
+
+          "$ZIPALIGN" -p -f 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+
+          "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+
+          mkdir -p "$GITHUB_WORKSPACE/release-artifacts"
+          cp "$SIGNED_APK" "$GITHUB_WORKSPACE/release-artifacts/${APK_NAME}"
+
+          rm -f "$KEYSTORE_PATH" "$ALIGNED_APK" "$SIGNED_APK"
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: release-artifacts/${{ env.APK_NAME }}
+          if-no-files-found: error
+
+      - name: Attach APK to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/${{ env.APK_NAME }}
+          generate_release_notes: true
