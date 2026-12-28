@@ -15,10 +15,21 @@ function buildMorphemes(tok: AnalyzedToken): Morpheme[] {
     });
   }
 
+  let baseNote: string | undefined;
+  if (m.isDiptote && !m.hasDefiniteAl) baseNote = 'ممنوع من الصرف';
+  else if (m.nounSubtype === 'maqsur') baseNote = 'اسم مقصور';
+  else if (m.nounSubtype === 'manqus') baseNote = 'اسم منقوص';
+  else if (m.nounSubtype === 'five_nouns') baseNote = 'من الأسماء الخمسة';
+  else if (m.isFiveVerbs) baseNote = 'من الأفعال الخمسة';
+  else if (m.weakVerbType !== 'none') baseNote = 'معتل الآخر';
+  else if (m.inferredPatternLabel) baseNote = `استنتاج صرفي (${m.inferredPatternLabel})`;
+
   parts.push({
-    segment: m.isInferredPresentVerb ? `${m.rawSurface}` : m.lexicon?.surface || m.stem || m.rawSurface,
+    segment: m.isInferredPresentVerb
+      ? m.rawSurface
+      : m.lexicon?.surface || m.stem || m.rawSurface,
     role: tok.shortTag,
-    note: m.isDiptote && !m.hasDefiniteAl ? 'ممنوع من الصرف' : undefined,
+    note: baseNote,
   });
 
   for (const enc of m.enclitics) {
@@ -43,14 +54,29 @@ function inferNumberOrPluralLabel(tok: AnalyzedToken): string | undefined {
 function mapTokenToWord(tok: AnalyzedToken, index: number, entryId: string): WordAnalysis {
   const m = tok.morph;
   const wordClass =
-    tok.wordClassOverride || m.lexicon?.wordClass || (tok.isVerb ? 'verb' : 'noun');
+    tok.wordClassOverride ||
+    m.lexicon?.wordClass ||
+    m.inferredWordClass ||
+    (tok.isVerb ? 'verb' : 'noun');
+
   const contextualMeaning =
-    tok.contextMeaning || m.lexicon?.meaning || NOT_IN_LEXICON_AR;
+    tok.contextMeaning ||
+    m.lexicon?.meaning ||
+    (m.inferredPatternLabel
+      ? `${NOT_IN_LEXICON_AR} — استُنتج صرفياً: ${m.inferredPatternLabel}`
+      : NOT_IN_LEXICON_AR);
 
   const extraNotes: string[] = [];
   if (tok.extraNote) extraNotes.push(tok.extraNote);
   if (m.isDiptote && !m.hasDefiniteAl && m.diptoteReason && !extraNotes.includes(m.diptoteReason)) {
     extraNotes.push(`ممنوع من الصرف: ${m.diptoteReason}`);
+  }
+  if (m.nounSubtype === 'maqsur') {
+    extraNotes.push('اسم مقصور: تُقدّر عليه جميع الحركات للتعذّر.');
+  } else if (m.nounSubtype === 'manqus') {
+    extraNotes.push('اسم منقوص: تُقدّر الضمة والكسرة للثقل وتظهر الفتحة.');
+  } else if (m.nounSubtype === 'five_nouns') {
+    extraNotes.push('من الأسماء الخمسة: يُرفع بالواو ويُنصب بالألف ويُجرّ بالياء.');
   }
 
   return {
@@ -67,7 +93,9 @@ function mapTokenToWord(tok: AnalyzedToken, index: number, entryId: string): Wor
     lexicon: {
       contextualMeaning,
       root: m.lexicon?.root,
-      pattern: tok.isVerb && m.lexicon?.verbEntry ? m.lexicon.verbEntry.pattern : m.lexicon?.pattern,
+      pattern:
+        (tok.isVerb && m.lexicon?.verbEntry ? m.lexicon.verbEntry.pattern : m.lexicon?.pattern) ||
+        m.inferredPatternLabel,
       wordClass,
       numberOrPlural: inferNumberOrPluralLabel(tok),
       extraNote: extraNotes.length > 0 ? extraNotes.join(' — ') : undefined,
@@ -76,7 +104,7 @@ function mapTokenToWord(tok: AnalyzedToken, index: number, entryId: string): Wor
 }
 
 /**
- * Render a SyntaxAnalysisResult into the existing 3-layer GrammarEntry model.
+ * Render a Phase 2 SyntaxAnalysisResult into the existing 3-layer GrammarEntry model.
  */
 export function renderLocalEngineEntry(
   rawText: string,
@@ -92,10 +120,16 @@ export function renderLocalEngineEntry(
 
   const words = syntax.tokens.map((tok, idx) => mapTokenToWord(tok, idx, id));
 
-  const sourceNote =
-    syntax.confidence === 'high'
-      ? 'طُبّقت قواعد النحو الأساسية محلياً — يُرجى التحقّق عند الحاجة.'
-      : 'تحليل محلي مبدئي بقواعد أساسية — يُنصح بالتحقّق من الإعراب.';
+  let sourceNote: string;
+  if (syntax.inferredWords.length > 0) {
+    sourceNote = `استُنتج تصنيف الكلمات التالية صرفياً بالوزن أو العلامة: ${syntax.inferredWords.join('، ')} — يُنصح بالتحقّق.`;
+  } else if (syntax.ambiguities.length > 0) {
+    sourceNote = `${syntax.ambiguities[0]} — يُنصح بالتحقّق من الإعراب.`;
+  } else if (syntax.confidence === 'high') {
+    sourceNote = 'طُبّقت قواعد النحو الأساسية محلياً — يُرجى التحقّق عند الحاجة.';
+  } else {
+    sourceNote = 'تحليل محلي مبدئي بقواعد أساسية — يُنصح بالتحقّق من الإعراب.';
+  }
 
   return {
     id,

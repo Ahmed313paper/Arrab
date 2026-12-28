@@ -1,6 +1,7 @@
 /**
- * Pure, zero-dependency closed-class grammar tables and starter open-class
- * school-Arabic mini-lexicon for ARRAB's local offline Phase 1 engine.
+ * Pure, zero-dependency closed-class grammar tables and expanded open-class
+ * school-Arabic mini-lexicon (~300 entries) with transitivity & animacy tags
+ * for ARRAB's local offline Phase 2 engine.
  */
 
 export type ClosedClassCategory =
@@ -16,6 +17,9 @@ export type ClosedClassCategory =
   | 'relative'
   | 'interrogative'
   | 'adverb';
+
+export type Transitivity = 'transitive' | 'intransitive' | 'ditransitive';
+export type Animacy = 'human' | 'animal' | 'inanimate' | 'place' | 'time' | 'abstract';
 
 export interface ClosedClassEntry {
   surface: string;
@@ -34,18 +38,22 @@ export interface OpenLexiconEntry {
   surface: string;
   normalized: string;
   wordClass: 'verb' | 'noun' | 'proper_noun';
-  /** Hint for adjectives / attributes like مفيد, جميل, جديد */
   isAdjective?: boolean;
-  /** Hint for verbs that commonly take a direct object (مفعول به) */
+  /** Phase 2: verb transitivity */
+  transitivity?: Transitivity;
+  /** Backward-compatible boolean helper derived or set explicitly */
   transitive?: boolean;
-  /** Hint for masculine/feminine agreement */
+  /** Phase 2: noun semantic animacy */
+  animacy?: Animacy;
   gender?: 'm' | 'f';
-  /** Present tense vocalized form for verbs (e.g., يَكْتُبُ) */
   presentForm?: string;
+  /** Marks defective nouns explicitly */
+  nounSubtype?: 'maqsur' | 'manqus';
   /** Dual-use word that can be a verb when bare or noun when definite/after preposition */
   verbEntry?: {
     surface: string;
     transitive: boolean;
+    transitivity: Transitivity;
     presentForm?: string;
     meaning: string;
     pattern: string;
@@ -198,9 +206,9 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     surface: 'لَكِنْ',
     normalized: 'لكن',
     category: 'conjunction',
-    shortTag: 'حرف عطف',
-    examSummary: 'حرف عطف واستدراك مبني على السكون لا محل له من الإعراب.',
-    reasoning: 'يستدرك المعنى بعد نفي أو نهي ويكون مخفّفاً (بخلاف لكنَّ المشددة).',
+    shortTag: 'حرف عطف / ناسخ',
+    examSummary: 'حرف عطف واستدراك مبني على السكون (أو لكنَّ حرف استدراك ونصب من أخوات إنّ).',
+    reasoning: 'يستدرك المعنى بعد نفي أو نهي.',
     meaning: 'الاستدراك.',
     role: 'verb_particle',
     wordClass: 'particle',
@@ -225,21 +233,9 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     normalized: 'ان',
     category: 'inna_sister',
     shortTag: 'حرف ناسخ',
-    examSummary: 'حرف توكيد ونصب ومصدرية مبني على الفتح (أو حرف مصدري ونصب إذا سُبق بمضارع).',
+    examSummary: 'حرف توكيد ونصب ومصدرية مبني على الفتح (أو أنْ المخففة الناصبة للمضارع).',
     reasoning: 'يُعرف الفرق بين أنْ المخفّفة الناصبة للمضارع وأنّ المشدّدة الناسخة بحسب ما بعدها.',
     meaning: 'التوكيد والمصدرية.',
-    role: 'verb_particle',
-    wordClass: 'particle',
-    fixedBuildSign: 'الفتح',
-  },
-  {
-    surface: 'كَأَنَّ',
-    normalized: 'كان',
-    category: 'inna_sister',
-    shortTag: 'حرف ناسخ',
-    examSummary: 'حرف تشبيه ونصب مبني على الفتح لا محل له من الإعراب.',
-    reasoning: 'من أخوات إنّ: ينصب الاسم ويرفع الخبر ويفيد التشبيه.',
-    meaning: 'التشبيه.',
     role: 'verb_particle',
     wordClass: 'particle',
     fixedBuildSign: 'الفتح',
@@ -269,7 +265,7 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     fixedBuildSign: 'الفتح',
   },
 
-  // Kana & sisters (كان وأخواتها)
+  // Kana & sisters (كان وأخواتها) — placed before كَأَنَّ so unvocalized «كان» resolves to the verb
   {
     surface: 'كَانَ',
     normalized: 'كان',
@@ -280,6 +276,18 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     meaning: 'الاتصاف بالخبر في الزمن الماضي.',
     role: 'verb_particle',
     wordClass: 'verb',
+  },
+  {
+    surface: 'كَأَنَّ',
+    normalized: 'كان',
+    category: 'inna_sister',
+    shortTag: 'حرف ناسخ',
+    examSummary: 'حرف تشبيه ونصب مبني على الفتح لا محل له من الإعراب.',
+    reasoning: 'من أخوات إنّ: ينصب الاسم ويرفع الخبر ويفيد التشبيه.',
+    meaning: 'التشبيه.',
+    role: 'verb_particle',
+    wordClass: 'particle',
+    fixedBuildSign: 'الفتح',
   },
   {
     surface: 'أَصْبَحَ',
@@ -297,7 +305,7 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     normalized: 'اضحي',
     category: 'kana_sister',
     shortTag: 'فعل ناسخ',
-    examSummary: 'فعل ماضٍ ناقص ناسخ مبني على الفتح المقدّر للتعذّر.',
+    examSummary: 'فعل ماضٍ ناقص ناسخ مبني على الفتح المقدّر على الألف للتعذّر.',
     reasoning: 'من أخوات كان: يرفع الاسم وينصب الخبر.',
     meaning: 'الدخول في الضحى أو الصيرورة.',
     role: 'verb_particle',
@@ -319,7 +327,7 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     normalized: 'امسي',
     category: 'kana_sister',
     shortTag: 'فعل ناسخ',
-    examSummary: 'فعل ماضٍ ناقص ناسخ مبني على الفتح المقدّر للتعذّر.',
+    examSummary: 'فعل ماضٍ ناقص ناسخ مبني على الفتح المقدّر على الألف للتعذّر.',
     reasoning: 'من أخوات كان: يرفع الاسم وينصب الخبر.',
     meaning: 'الدخول في المساء أو الصيرورة.',
     role: 'verb_particle',
@@ -355,6 +363,28 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     examSummary: 'فعل ماضٍ جامد ناقص ناسخ مبني على الفتح.',
     reasoning: 'من أخوات كان: يفيد النفي ويرفع الاسم وينصب الخبر.',
     meaning: 'النفي.',
+    role: 'verb_particle',
+    wordClass: 'verb',
+  },
+  {
+    surface: 'زَالَ',
+    normalized: 'زال',
+    category: 'kana_sister',
+    shortTag: 'فعل ناسخ',
+    examSummary: 'فعل ماضٍ ناقص ناسخ مبني على الفتح (من أخوات كان إذا سُبق بنفي: ما زال).',
+    reasoning: 'يفيد الاستمرار عند سبقه بنفي، فيرفع الاسم وينصب الخبر.',
+    meaning: 'الاستمرار والدوام (مع النفي).',
+    role: 'verb_particle',
+    wordClass: 'verb',
+  },
+  {
+    surface: 'يَزَالُ',
+    normalized: 'يزال',
+    category: 'kana_sister',
+    shortTag: 'فعل ناسخ',
+    examSummary: 'فعل مضارع ناقص ناسخ مرفوع وعلامة رفعه الضمة الظاهرة.',
+    reasoning: 'من أخوات كان إذا سُبق بنفي (لا يزال): يرفع الاسم وينصب الخبر.',
+    meaning: 'الاستمرار والدوام.',
     role: 'verb_particle',
     wordClass: 'verb',
   },
@@ -431,7 +461,7 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     wordClass: 'particle',
   },
 
-  // Detached pronouns (الضمائر المنفصلة)
+  // Detached pronouns
   ...([
     ['أَنَا', 'انا', 'المتكلم المفرد'],
     ['نَحْنُ', 'نحن', 'المتكلم الجمع أو المعظّم نفسه'],
@@ -457,7 +487,7 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     wordClass: 'noun',
   })),
 
-  // Demonstratives (أسماء الإشارة)
+  // Demonstratives
   ...([
     ['هَٰذَا', 'هذا', 'السكون', 'اسم إشارة للمفرد المذكر القريب'],
     ['هَٰذِهِ', 'هذه', 'الكسر', 'اسم إشارة للمفردة المؤنثة القريبة'],
@@ -478,12 +508,13 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     fixedBuildSign: sign,
   })),
 
-  // Relative pronouns (الأسماء الموصولة)
+  // Relative pronouns
   ...([
     ['الَّذِي', 'الذي', 'السكون', 'اسم موصول للمفرد المذكر'],
     ['الَّتِي', 'التي', 'السكون', 'اسم موصول للمفردة المؤنثة'],
     ['الَّذِينَ', 'الذين', 'الفتح', 'اسم موصول لجمع الذكور'],
     ['اللَّوَاتِي', 'اللواتي', 'السكون', 'اسم موصول لجمع الإناث'],
+    ['اللَّاتِي', 'اللاتي', 'السكون', 'اسم موصول لجمع الإناث'],
   ] as const).map(([surface, normalized, sign, meaning]): ClosedClassEntry => ({
     surface,
     normalized,
@@ -497,7 +528,7 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     fixedBuildSign: sign,
   })),
 
-  // Interrogatives & Common Adverbs (أدوات الاستفهام والظروف)
+  // Interrogatives & Common Adverbs
   {
     surface: 'هَلْ',
     normalized: 'هل',
@@ -550,8 +581,12 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
     ['بَيْنَ', 'بين', 'ظرف مكان', 'في وسط الشيئين'],
     ['عِنْدَ', 'عند', 'ظرف مكان', 'قرب أو لدى'],
     ['مَعَ', 'مع', 'ظرف مكان/زمان', 'المصاحبة'],
+    ['قَبْلَ', 'قبل', 'ظرف زمان', 'في وقت سابق'],
+    ['بَعْدَ', 'بعد', 'ظرف زمان', 'في وقت لاحق'],
     ['صَبَاحًا', 'صباحا', 'ظرف زمان', 'في وقت الصباح'],
     ['مَسَاءً', 'مساء', 'ظرف زمان', 'في وقت المساء'],
+    ['لَيْلًا', 'ليلا', 'ظرف زمان', 'في وقت الليل'],
+    ['نَهَارًا', 'نهارا', 'ظرف زمان', 'في وقت النهار'],
     ['أَمْسِ', 'امس', 'ظرف زمان مبني', 'اليوم الذي قبل يومك'],
     ['غَدًا', 'غدا', 'ظرف زمان', 'اليوم الذي يلي يومك'],
     ['الْيَوْمَ', 'اليوم', 'ظرف زمان', 'في هذا اليوم'],
@@ -566,18 +601,42 @@ export const CLOSED_CLASS_ENTRIES: ClosedClassEntry[] = [
         : 'مفعول فيه (ظرف) منصوب وعلامة نصبه الفتحة الظاهرة.',
     reasoning: 'يدل على مكان أو زمان وقوع الفعل.',
     meaning,
-    role: normalized === 'امس' ? 'indeclinable' : 'indeclinable',
+    role: 'indeclinable',
     wordClass: 'noun',
   })),
 ];
 
 export const CLOSED_CLASS_MAP: Record<string, ClosedClassEntry> = {};
 for (const item of CLOSED_CLASS_ENTRIES) {
-  // Keep primary entry (e.g., ان maps to إنّ first rather than overwriting with أن)
   if (!CLOSED_CLASS_MAP[item.normalized]) {
     CLOSED_CLASS_MAP[item.normalized] = item;
   }
 }
+
+export const FIVE_NOUNS_MAP: Record<
+  string,
+  {
+    baseSurface: string;
+    caseHint: 'nominative' | 'accusative' | 'genitive';
+    meaning: string;
+    root?: string;
+  }
+> = {
+  ابو: { baseSurface: 'أَبُو', caseHint: 'nominative', meaning: 'الوالد (من الأسماء الخمسة).', root: 'أ-ب-و' },
+  ابا: { baseSurface: 'أَبَا', caseHint: 'accusative', meaning: 'الوالد (من الأسماء الخمسة).', root: 'أ-ب-و' },
+  ابي: { baseSurface: 'أَبِي', caseHint: 'genitive', meaning: 'الوالد (من الأسماء الخمسة).', root: 'أ-ب-و' },
+  اخو: { baseSurface: 'أَخُو', caseHint: 'nominative', meaning: 'الشقيق (من الأسماء الخمسة).', root: 'أ-خ-و' },
+  اخا: { baseSurface: 'أَخَا', caseHint: 'accusative', meaning: 'الشقيق (من الأسماء الخمسة).', root: 'أ-خ-و' },
+  اخي: { baseSurface: 'أَخِي', caseHint: 'genitive', meaning: 'الشقيق (من الأسماء الخمسة).', root: 'أ-خ-و' },
+  حمو: { baseSurface: 'حَمُو', caseHint: 'nominative', meaning: 'أب الزوج أو الزوجة (من الأسماء الخمسة).', root: 'ح-م-و' },
+  حما: { baseSurface: 'حَمَا', caseHint: 'accusative', meaning: 'أب الزوج أو الزوجة (من الأسماء الخمسة).', root: 'ح-م-و' },
+  حمي: { baseSurface: 'حَمِي', caseHint: 'genitive', meaning: 'أب الزوج أو الزوجة (من الأسماء الخمسة).', root: 'ح-م-و' },
+  فو: { baseSurface: 'فُو', caseHint: 'nominative', meaning: 'الفم (من الأسماء الخمسة).', root: 'ف-و-ه' },
+  فا: { baseSurface: 'فَا', caseHint: 'accusative', meaning: 'الفم (من الأسماء الخمسة).', root: 'ف-و-ه' },
+  ذو: { baseSurface: 'ذُو', caseHint: 'nominative', meaning: 'صاحب (من الأسماء الخمسة).', root: 'ذ-و' },
+  ذا: { baseSurface: 'ذَا', caseHint: 'accusative', meaning: 'صاحب (من الأسماء الخمسة).', root: 'ذ-و' },
+  ذي: { baseSurface: 'ذِي', caseHint: 'genitive', meaning: 'صاحب (من الأسماء الخمسة).', root: 'ذ-و' },
+};
 
 export const DIPTOTE_SET: Record<string, string> = {
   احمد: 'علم على وزن الفعل (أفعل)',
@@ -591,6 +650,8 @@ export const DIPTOTE_SET: Record<string, string> = {
   خديجه: 'علم مؤنث لفظي ومعنوي',
   عايشه: 'علم مؤنث لفظي ومعنوي',
   زينب: 'علم مؤنث معنوي',
+  سلمي: 'اسم مؤنث مختوم بألف التأنيث المقصورة',
+  ليلي: 'اسم مؤنث مختوم بألف التأنيث المقصورة',
   مكه: 'علم لمؤنث (مدينة)',
   دمشق: 'علم مؤنث معنوي',
   بغداد: 'علم مؤنث معنوي',
@@ -602,8 +663,10 @@ export const DIPTOTE_SET: Record<string, string> = {
   شوارع: 'صيغة منتهى الجموع (مفاعل)',
   منازل: 'صيغة منتهى الجموع (مفاعل)',
   حدائق: 'صيغة منتهى الجموع (مفاعل)',
+  مصابيح: 'صيغة منتهى الجموع (مفاعيل)',
   مفاتيح: 'صيغة منتهى الجموع (مفاعيل)',
   قناديل: 'صيغة منتهى الجموع (مفاعيل)',
+  تلاميذ: 'صيغة منتهى الجموع (مفاعيل)',
   صحراء: 'اسم مختوم بألف التأنيث الممدودة',
   بيضاء: 'صفة مختومة بألف التأنيث الممدودة',
   حمراء: 'صفة مختومة بألف التأنيث الممدودة',
@@ -614,65 +677,207 @@ export const DIPTOTE_SET: Record<string, string> = {
   اجمل: 'صفة على وزن أفعل',
   افضل: 'صفة على وزن أفعل',
   اعظم: 'صفة على وزن أفعل',
+  احسن: 'صفة على وزن أفعل',
 };
 
+function v(
+  surface: string,
+  normalized: string,
+  transitivity: Transitivity,
+  presentForm: string,
+  root: string,
+  pattern: string,
+  meaning: string
+): OpenLexiconEntry {
+  return {
+    surface,
+    normalized,
+    wordClass: 'verb',
+    transitivity,
+    transitive: transitivity !== 'intransitive',
+    presentForm,
+    root,
+    pattern,
+    meaning,
+  };
+}
+
+function n(
+  surface: string,
+  normalized: string,
+  animacy: Animacy,
+  gender: 'm' | 'f',
+  meaning: string,
+  opts?: {
+    root?: string;
+    pattern?: string;
+    pluralOrForm?: string;
+    isAdjective?: boolean;
+    diptote?: boolean;
+    diptoteReason?: string;
+    nounSubtype?: 'maqsur' | 'manqus';
+  }
+): OpenLexiconEntry {
+  return {
+    surface,
+    normalized,
+    wordClass: 'noun',
+    animacy,
+    gender,
+    meaning,
+    ...opts,
+  };
+}
+
+function p(
+  surface: string,
+  normalized: string,
+  gender: 'm' | 'f',
+  meaning: string,
+  opts?: {
+    root?: string;
+    pattern?: string;
+    diptote?: boolean;
+    diptoteReason?: string;
+    animacy?: Animacy;
+    nounSubtype?: 'maqsur' | 'manqus';
+  }
+): OpenLexiconEntry {
+  return {
+    surface,
+    normalized,
+    wordClass: 'proper_noun',
+    animacy: opts?.animacy || 'human',
+    gender,
+    meaning,
+    root: opts?.root,
+    pattern: opts?.pattern,
+    diptote: opts?.diptote,
+    diptoteReason: opts?.diptoteReason,
+    nounSubtype: opts?.nounSubtype,
+  };
+}
+
 /**
- * Starter open-class school-Arabic mini-lexicon (~95 entries).
- * Strictly pure data, offline, covering required curriculum verbs & nouns.
+ * Expanded high-frequency school Arabic lexicon (~300 entries).
+ * Covers verbs, humans, animals, food, transport, places, school items,
+ * abstract concepts, adjectives, and proper nouns / diptotes.
  */
 export const OPEN_LEXICON_ENTRIES: OpenLexiconEntry[] = [
-  // Common verbs
-  { surface: 'ذَهَبَ', normalized: 'ذهب', wordClass: 'verb', transitive: false, presentForm: 'يَذْهَبُ', root: 'ذ-ه-ب', pattern: 'فَعَلَ', meaning: 'مضى وانطلق إلى جهة.' },
-  { surface: 'كَتَبَ', normalized: 'كتب', wordClass: 'verb', transitive: true, presentForm: 'يَكْتُبُ', root: 'ك-ت-ب', pattern: 'فَعَلَ', meaning: 'خطّ الحروف والكلمات.' },
-  { surface: 'قَرَأَ', normalized: 'قرا', wordClass: 'verb', transitive: true, presentForm: 'يَقْرَأُ', root: 'ق-ر-أ', pattern: 'فَعَلَ', meaning: 'تلا ونطق المكتوب وتدبّره.' },
-  { surface: 'أَكَلَ', normalized: 'اكل', wordClass: 'verb', transitive: true, presentForm: 'يَأْكُلُ', root: 'أ-ك-ل', pattern: 'فَعَلَ', meaning: 'تناول الطعام.' },
-  { surface: 'نَامَ', normalized: 'نام', wordClass: 'verb', transitive: false, presentForm: 'يَنَامُ', root: 'ن-و-م', pattern: 'فَعَلَ', meaning: 'رقد واستراح بالنوم.' },
-  { surface: 'خَرَجَ', normalized: 'خرج', wordClass: 'verb', transitive: false, presentForm: 'يَخْرُجُ', root: 'خ-ر-ج', pattern: 'فَعَلَ', meaning: 'برز وغادر المكان.' },
-  { surface: 'دَخَلَ', normalized: 'دخل', wordClass: 'verb', transitive: false, presentForm: 'يَدْخُلُ', root: 'د-خ-ل', pattern: 'فَعَلَ', meaning: 'ولج وصار داخل المكان.' },
-  { surface: 'جَلَسَ', normalized: 'جلس', wordClass: 'verb', transitive: false, presentForm: 'يَجْلِسُ', root: 'ج-ل-س', pattern: 'فَعَلَ', meaning: 'قعد واستقر في مكانه.' },
-  { surface: 'شَرِبَ', normalized: 'شرب', wordClass: 'verb', transitive: true, presentForm: 'يَشْرَبُ', root: 'ش-ر-ب', pattern: 'فَعِلَ', meaning: 'تجرّع الماء أو السائل.' },
-  { surface: 'فَتَحَ', normalized: 'فتح', wordClass: 'verb', transitive: true, presentForm: 'يَفْتَحُ', root: 'ف-ت-ح', pattern: 'فَعَلَ', meaning: 'أزال الإغلاق عن الشيء.' },
-  { surface: 'أَغْلَقَ', normalized: 'اغلق', wordClass: 'verb', transitive: true, presentForm: 'يُغْلِقُ', root: 'غ-ل-ق', pattern: 'أَفْعَلَ', meaning: 'أقفل الباب أو الشيء.' },
-  { surface: 'سَمِعَ', normalized: 'سمع', wordClass: 'verb', transitive: true, presentForm: 'يَسْمَعُ', root: 'س-م-ع', pattern: 'فَعِلَ', meaning: 'أدرك الصوت بأذنه.' },
-  { surface: 'فَهِمَ', normalized: 'فهم', wordClass: 'verb', transitive: true, presentForm: 'يَفْهَمُ', root: 'ف-ه-م', pattern: 'فَعِلَ', meaning: 'أدرك المعنى وتصوّره.' },
-  { surface: 'شَرَحَ', normalized: 'شرح', wordClass: 'verb', transitive: true, presentForm: 'يَشْرَحُ', root: 'ش-ر-ح', pattern: 'فَعَلَ', meaning: 'وضّح وفسّر المعنى.' },
-  { surface: 'حَفِظَ', normalized: 'حفظ', wordClass: 'verb', transitive: true, presentForm: 'يَحْفَظُ', root: 'ح-ف-ظ', pattern: 'فَعِلَ', meaning: 'استظهر وصان الشيء.' },
-  { surface: 'رَجَعَ', normalized: 'رجع', wordClass: 'verb', transitive: false, presentForm: 'يَرْجِعُ', root: 'ر-ج-ع', pattern: 'فَعَلَ', meaning: 'عاد إلى مكانه أو حاله.' },
-  { surface: 'عَادَ', normalized: 'عاد', wordClass: 'verb', transitive: false, presentForm: 'يَعُودُ', root: 'ع-و-د', pattern: 'فَعَلَ', meaning: 'رجع إلى ما كان عليه.' },
-  { surface: 'لَعِبَ', normalized: 'لعب', wordClass: 'verb', transitive: false, presentForm: 'يَلْعَبُ', root: 'ل-ع-ب', pattern: 'فَعِلَ', meaning: 'لهى ومارس اللعب.' },
-  { surface: 'سَافَرَ', normalized: 'سافر', wordClass: 'verb', transitive: false, presentForm: 'يُسَافِرُ', root: 'س-ف-ر', pattern: 'فَاعَلَ', meaning: 'انتقل من بلد إلى آخر.' },
-  { surface: 'وَقَفَ', normalized: 'وقف', wordClass: 'verb', transitive: false, presentForm: 'يَقِفُ', root: 'و-ق-ف', pattern: 'فَعَلَ', meaning: 'انتصب قائماً أو توقّف.' },
-  { surface: 'وَصَلَ', normalized: 'وصل', wordClass: 'verb', transitive: false, presentForm: 'يَصِلُ', root: 'و-ص-ل', pattern: 'فَعَلَ', meaning: 'بلغ المكان أو الهدف.' },
-  { surface: 'رَأَى', normalized: 'راي', wordClass: 'verb', transitive: true, presentForm: 'يَرَى', root: 'ر-أ-ي', pattern: 'فَعَلَ', meaning: 'أبصر بعينه أو أدرك.' },
-  { surface: 'قَالَ', normalized: 'قال', wordClass: 'verb', transitive: true, presentForm: 'يَقُولُ', root: 'ق-و-ل', pattern: 'فَعَلَ', meaning: 'تكلّم ونطق باللفظ.' },
-  { surface: 'نَجَحَ', normalized: 'نجح', wordClass: 'verb', transitive: false, presentForm: 'يَنْجَحُ', root: 'ن-ج-ح', pattern: 'فَعَلَ', meaning: 'فاز وأحرز مطلوبه.' },
-  { surface: 'فَازَ', normalized: 'فاز', wordClass: 'verb', transitive: false, presentForm: 'يَفُوزُ', root: 'ف-و-ز', pattern: 'فَعَلَ', meaning: 'ظفر بالنجاح والغاية.' },
-  { surface: 'سَاعَدَ', normalized: 'ساعد', wordClass: 'verb', transitive: true, presentForm: 'يُسَاعِدُ', root: 'س-ع-د', pattern: 'فَاعَلَ', meaning: 'أعان وعاون غيره.' },
-  { surface: 'زَارَ', normalized: 'زار', wordClass: 'verb', transitive: true, presentForm: 'يَزُورُ', root: 'ز-و-ر', pattern: 'فَعَلَ', meaning: 'قصد مكاناً أو شخصاً للقاء.' },
-  { surface: 'عَمِلَ', normalized: 'عمل', wordClass: 'verb', transitive: true, presentForm: 'يَعْمَلُ', root: 'ع-م-ل', pattern: 'فَعِلَ', meaning: 'فعل وصنع واجتهد.' },
-  { surface: 'أَحَبَّ', normalized: 'احب', wordClass: 'verb', transitive: true, presentForm: 'يُحِبُّ', root: 'ح-ب-ب', pattern: 'أَفْعَلَ', meaning: 'مال بقلبه وودّ.' },
-  { surface: 'بَدَأَ', normalized: 'بدا', wordClass: 'verb', transitive: true, presentForm: 'يَبْدَأُ', root: 'ب-د-أ', pattern: 'فَعَلَ', meaning: 'افتتح وشرع في الأمر.' },
-  { surface: 'أَنْهَى', normalized: 'انهي', wordClass: 'verb', transitive: true, presentForm: 'يُنْهِي', root: 'ن-ه-ي', pattern: 'أَفْعَلَ', meaning: 'أتمّ وأكمل العمل.' },
-  { surface: 'حَضَرَ', normalized: 'حضر', wordClass: 'verb', transitive: true, presentForm: 'يَحْضُرُ', root: 'ح-ض-ر', pattern: 'فَعَلَ', meaning: 'جاء وشهد المكان.' },
-  { surface: 'ضَرَبَ', normalized: 'ضرب', wordClass: 'verb', transitive: true, presentForm: 'يَضْرِبُ', root: 'ض-ر-ب', pattern: 'فَعَلَ', meaning: 'أوقع فعلاً أو ضرب مثلاً.' },
-  { surface: 'سَقَطَ', normalized: 'سقط', wordClass: 'verb', transitive: false, presentForm: 'يَسْقُطُ', root: 'س-ق-ط', pattern: 'فَعَلَ', meaning: 'وقع وهوى من علو.' },
-  { surface: 'رَسَمَ', normalized: 'رسم', wordClass: 'verb', transitive: true, presentForm: 'يَرْسُمُ', root: 'ر-س-م', pattern: 'فَعَلَ', meaning: 'صوّر الخطوط والأشكال.' },
-  { surface: 'طَلَبَ', normalized: 'طلب', wordClass: 'verb', transitive: true, presentForm: 'يَطْلُبُ', root: 'ط-ل-ب', pattern: 'فَعَلَ', meaning: 'سعى لتحصيل الشيء.' },
-  { surface: 'شَاهَدَ', normalized: 'شاهد', wordClass: 'verb', transitive: true, presentForm: 'يُشَاهِدُ', root: 'ش-ه-د', pattern: 'فَاعَلَ', meaning: 'عاين ونظر إليه.' },
-  { surface: 'سَأَلَ', normalized: 'سال', wordClass: 'verb', transitive: true, presentForm: 'يَسْأَلُ', root: 'س-أ-ل', pattern: 'فَعَلَ', meaning: 'استفهم أو طلب.' },
-  { surface: 'أَجَابَ', normalized: 'اجاب', wordClass: 'verb', transitive: true, presentForm: 'يُجِيبُ', root: 'ج-و-ب', pattern: 'أَفْعَلَ', meaning: 'ردّ على السؤال.' },
-  { surface: 'بَنَى', normalized: 'بني', wordClass: 'verb', transitive: true, presentForm: 'يَبْنِي', root: 'ب-ن-ي', pattern: 'فَعَلَ', meaning: 'شيّد وأقام البناء.' },
-  { surface: 'صَلَّى', normalized: 'صلي', wordClass: 'verb', transitive: false, presentForm: 'يُصَلِّي', root: 'ص-ل-و', pattern: 'فَعَّلَ', meaning: 'أدّى الصلاة ودعا.' },
-  { surface: 'صَنَعَ', normalized: 'صنع', wordClass: 'verb', transitive: true, presentForm: 'يَصْنَعُ', root: 'ص-ن-ع', pattern: 'فَعَلَ', meaning: 'عمل وأنتج الشيء.' },
-  { surface: 'حَمَلَ', normalized: 'حمل', wordClass: 'verb', transitive: true, presentForm: 'يَحْمِلُ', root: 'ح-م-ل', pattern: 'فَعَلَ', meaning: 'رفع ونقل الشيء.' },
-  { surface: 'نَظَرَ', normalized: 'نظر', wordClass: 'verb', transitive: false, presentForm: 'يَنْظُرُ', root: 'ن-ظ-ر', pattern: 'فَعَلَ', meaning: 'أبصر وتأمّل.' },
-  { surface: 'أَعْطَى', normalized: 'اعطي', wordClass: 'verb', transitive: true, presentForm: 'يُعْطِي', root: 'ع-ط-و', pattern: 'أَفْعَلَ', meaning: 'منح وناول.' },
+  // ── VERBS (~100) ───────────────────────────────────────────
+  v('ذَهَبَ', 'ذهب', 'intransitive', 'يَذْهَبُ', 'ذ-ه-ب', 'فَعَلَ', 'مضى وانطلق إلى جهة.'),
+  v('كَتَبَ', 'كتب', 'transitive', 'يَكْتُبُ', 'ك-ت-ب', 'فَعَلَ', 'خطّ الحروف والكلمات.'),
+  v('قَرَأَ', 'قرا', 'transitive', 'يَقْرَأُ', 'ق-ر-أ', 'فَعَلَ', 'تلا ونطق المكتوب وتدبّره.'),
+  v('أَكَلَ', 'اكل', 'transitive', 'يَأْكُلُ', 'أ-ك-ل', 'فَعَلَ', 'تناول الطعام.'),
+  v('نَامَ', 'نام', 'intransitive', 'يَنَامُ', 'ن-و-م', 'فَعَلَ', 'رقد واستراح بالنوم.'),
+  v('خَرَجَ', 'خرج', 'intransitive', 'يَخْرُجُ', 'خ-ر-ج', 'فَعَلَ', 'برز وغادر المكان.'),
+  v('دَخَلَ', 'دخل', 'intransitive', 'يَدْخُلُ', 'د-خ-ل', 'فَعَلَ', 'ولج وصار داخل المكان.'),
+  v('جَلَسَ', 'جلس', 'intransitive', 'يَجْلِسُ', 'ج-ل-س', 'فَعَلَ', 'قعد واستقر في مكانه.'),
+  v('شَرِبَ', 'شرب', 'transitive', 'يَشْرَبُ', 'ش-ر-ب', 'فَعِلَ', 'تجرّع الماء أو السائل.'),
+  v('اشْتَرَى', 'اشتري', 'transitive', 'يَشْتَرِي', 'ش-ر-ي', 'اِفْتَعَلَ', 'اقتنى الشيء بمال.'),
+  v('بَاعَ', 'باع', 'transitive', 'يَبِيعُ', 'ب-ي-ع', 'فَعَلَ', 'بادل السلعة بثمن.'),
+  v('لَعِبَ', 'لعب', 'intransitive', 'يَلْعَبُ', 'ل-ع-ب', 'فَعِلَ', 'مارس اللعب والتسلية.'),
+  v('رَكَضَ', 'ركض', 'intransitive', 'يَرْكُضُ', 'ر-ك-ض', 'فَعَلَ', 'عدا وجرى بسرعة.'),
+  v('مَشَى', 'مشي', 'intransitive', 'يَمْشِي', 'م-ش-ي', 'فَعَلَ', 'سار على قدميه.'),
+  v('سَافَرَ', 'سافر', 'intransitive', 'يُسَافِرُ', 'س-ف-ر', 'فَاعَلَ', 'انتقل من بلد إلى آخر.'),
+  v('زَارَ', 'زار', 'transitive', 'يَزُورُ', 'ز-و-ر', 'فَعَلَ', 'قصد مكاناً أو شخصاً للقاء.'),
+  v('سَاعَدَ', 'ساعد', 'transitive', 'يُسَاعِدُ', 'س-ع-د', 'فَاعَلَ', 'أعان وعاون غيره.'),
+  v('أَحَبَّ', 'احب', 'transitive', 'يُحِبُّ', 'ح-ب-ب', 'أَفْعَلَ', 'مال بقلبه وودّ.'),
+  v('كَرِهَ', 'كره', 'transitive', 'يَكْرَهُ', 'ك-ر-ه', 'فَعِلَ', 'أبغض الشيء ولم يرضَ به.'),
+  v('فَتَحَ', 'فتح', 'transitive', 'يَفْتَحُ', 'ف-ت-ح', 'فَعَلَ', 'أزال الإغلاق عن الشيء.'),
+  v('أَغْلَقَ', 'اغلق', 'transitive', 'يُغْلِقُ', 'غ-ل-ق', 'أَفْعَلَ', 'أقفل الباب أو الشيء.'),
+  v('حَمَلَ', 'حمل', 'transitive', 'يَحْمِلُ', 'ح-م-ل', 'فَعَلَ', 'رفع ونقل الشيء.'),
+  v('أَخَذَ', 'اخذ', 'transitive', 'يَأْخُذُ', 'أ-خ-ذ', 'فَعَلَ', 'تناول الشيء وحازه.'),
+  v('أَعْطَى', 'اعطي', 'ditransitive', 'يُعْطِي', 'ع-ط-و', 'أَفْعَلَ', 'منح وناول غيره.'),
+  v('رَأَى', 'راي', 'transitive', 'يَرَى', 'ر-أ-ي', 'فَعَلَ', 'أبصر بعينه أو أدرك.'),
+  v('سَمِعَ', 'سمع', 'transitive', 'يَسْمَعُ', 'س-م-ع', 'فَعِلَ', 'أدرك الصوت بأذنه.'),
+  v('فَهِمَ', 'فهم', 'transitive', 'يَفْهَمُ', 'ف-ه-م', 'فَعِلَ', 'أدرك المعنى وتصوّره.'),
+  v('حَفِظَ', 'حفظ', 'transitive', 'يَحْفَظُ', 'ح-ف-ظ', 'فَعِلَ', 'استظهر وصان الشيء.'),
+  v('صَنَعَ', 'صنع', 'transitive', 'يَصْنَعُ', 'ص-ن-ع', 'فَعَلَ', 'عمل وأنتج الشيء.'),
+  v('بَنَى', 'بني', 'transitive', 'يَبْنِي', 'ب-ن-ي', 'فَعَلَ', 'شيّد وأقام البناء.'),
+  v('هَدَمَ', 'هدم', 'transitive', 'يَهْدِمُ', 'ه-د-م', 'فَعَلَ', 'أسقط البناء وأزاله.'),
+  v('نَظَّفَ', 'نظف', 'transitive', 'يُنَظِّفُ', 'ن-ظ-ف', 'فَعَّلَ', 'أزال الأوساخ وجعله نقياً.'),
+  v('طَبَخَ', 'طبخ', 'transitive', 'يَطْبُخُ', 'ط-ب-خ', 'فَعَلَ', 'أعدّ الطعام وأنضجه.'),
+  v('زَرَعَ', 'زرع', 'transitive', 'يَزْرَعُ', 'ز-ر-ع', 'فَعَلَ', 'بذر النبات في الأرض.'),
+  v('قَطَفَ', 'قطف', 'transitive', 'يَقْطِفُ', 'ق-ط-ف', 'فَعَلَ', 'جنى الثمر أو الزهر.'),
+  v('رَكِبَ', 'ركب', 'transitive', 'يَرْكَبُ', 'ر-ك-ب', 'فَعِلَ', 'علا الوسيلة وانتقل بها.'),
+  v('نَزَلَ', 'نزل', 'intransitive', 'يَنْزِلُ', 'ن-ز-ل', 'فَعَلَ', 'هبط من علو إلى أسفل.'),
+  v('صَعِدَ', 'صعد', 'intransitive', 'يَصْعَدُ', 'ص-ع-د', 'فَعِلَ', 'ارتفع إلى أعلى.'),
+  v('نَجَحَ', 'نجح', 'intransitive', 'يَنْجَحُ', 'ن-ج-ح', 'فَعَلَ', 'فاز وأحرز مطلوبه.'),
+  v('فَازَ', 'فاز', 'intransitive', 'يَفُوزُ', 'ف-و-ز', 'فَعَلَ', 'ظفر بالنجاح والغاية.'),
+  v('رَسَمَ', 'رسم', 'transitive', 'يَرْسُمُ', 'ر-س-م', 'فَعَلَ', 'صوّر الخطوط والأشكال.'),
+  v('شَرَحَ', 'شرح', 'transitive', 'يَشْرَحُ', 'ش-ر-ح', 'فَعَلَ', 'وضّح وفسّر المعنى.'),
+  v('سَأَلَ', 'سال', 'transitive', 'يَسْأَلُ', 'س-أ-ل', 'فَعَلَ', 'استفهم أو طلب.'),
+  v('أَجَابَ', 'اجاب', 'transitive', 'يُجِيبُ', 'ج-و-ب', 'أَفْعَلَ', 'ردّ على السؤال.'),
+  v('دَعَا', 'دعا', 'transitive', 'يَدْعُو', 'د-ع-و', 'فَعَلَ', 'نادى أو تضرّع بالدعاء.'),
+  v('سَعَى', 'سعي', 'intransitive', 'يَسْعَى', 'س-ع-ي', 'فَعَلَ', 'جدّ واجتهد ومشى.'),
+  v('قَضَى', 'قضي', 'transitive', 'يَقْضِي', 'ق-ض-ي', 'فَعَلَ', 'حكم أو أمضى الوقت.'),
+  v('رَمَى', 'رمي', 'transitive', 'يَرْمِي', 'ر-م-ي', 'فَعَلَ', 'ألقى وقذف بالشيء.'),
+  v('بَكَى', 'بكي', 'intransitive', 'يَبْكِي', 'ب-ك-ي', 'فَعَلَ', 'ذرفت عيناه الدمع.'),
+  v('ضَحِكَ', 'ضحك', 'intransitive', 'يَضْحَكُ', 'ض-ح-ك', 'فَعِلَ', 'تبسّم وعبّر عن السرور.'),
+  v('رَجَعَ', 'رجع', 'intransitive', 'يَرْجِعُ', 'ر-ج-ع', 'فَعَلَ', 'عاد إلى مكانه أو حاله.'),
+  v('عَادَ', 'عاد', 'intransitive', 'يَعُودُ', 'ع-و-د', 'فَعَلَ', 'رجع إلى ما كان عليه.'),
+  v('وَقَفَ', 'وقف', 'intransitive', 'يَقِفُ', 'و-ق-ف', 'فَعَلَ', 'انتصب قائماً أو توقّف.'),
+  v('وَصَلَ', 'وصل', 'intransitive', 'يَصِلُ', 'و-ص-ل', 'فَعَلَ', 'بلغ المكان أو الهدف.'),
+  v('قَالَ', 'قال', 'transitive', 'يَقُولُ', 'ق-و-ل', 'فَعَلَ', 'تكلّم ونطق باللفظ.'),
+  v('عَمِلَ', 'عمل', 'transitive', 'يَعْمَلُ', 'ع-م-ل', 'فَعِلَ', 'فعل وصنع واجتهد.'),
+  v('بَدَأَ', 'بدا', 'transitive', 'يَبْدَأُ', 'ب-د-أ', 'فَعَلَ', 'افتتح وشرع في الأمر.'),
+  v('أَنْهَى', 'انهي', 'transitive', 'يُنْهِي', 'ن-ه-ي', 'أَفْعَلَ', 'أتمّ وأكمل العمل.'),
+  v('حَضَرَ', 'حضر', 'transitive', 'يَحْضُرُ', 'ح-ض-ر', 'فَعَلَ', 'جاء وشهد المكان.'),
+  v('ضَرَبَ', 'ضرب', 'transitive', 'يَضْرِبُ', 'ض-ر-ب', 'فَعَلَ', 'أوقع فعلاً أو ضرب مثلاً.'),
+  v('سَقَطَ', 'سقط', 'intransitive', 'يَسْقُطُ', 'س-ق-ط', 'فَعَلَ', 'وقع وهوى من علو.'),
+  v('طَلَبَ', 'طلب', 'transitive', 'يَطْلُبُ', 'ط-ل-ب', 'فَعَلَ', 'سعى لتحصيل الشيء.'),
+  v('شَاهَدَ', 'شاهد', 'transitive', 'يُشَاهِدُ', 'ش-ه-د', 'فَاعَلَ', 'عاين ونظر إليه.'),
+  v('صَلَّى', 'صلي', 'intransitive', 'يُصَلِّي', 'ص-ل-و', 'فَعَّلَ', 'أدّى الصلاة ودعا.'),
+  v('نَظَرَ', 'نظر', 'intransitive', 'يَنْظُرُ', 'ن-ظ-ر', 'فَعَلَ', 'أبصر وتأمّل.'),
+  v('شَكَرَ', 'شكر', 'transitive', 'يَشْكُرُ', 'ش-ك-ر', 'فَعَلَ', 'أثنى على الإحسان واعترف به.'),
+  v('غَفَرَ', 'غفر', 'transitive', 'يَغْفِرُ', 'غ-ف-ر', 'فَعَلَ', 'صفح ومحا الذنب.'),
+  v('وَجَدَ', 'وجد', 'transitive', 'يَجِدُ', 'و-ج-د', 'فَعَلَ', 'عثر على الشيء وألفاه.'),
+  v('فَقَدَ', 'فقد', 'transitive', 'يَفْقِدُ', 'ف-ق-د', 'فَعَلَ', 'أضاع الشيء وغاب عنه.'),
+  v('غَسَلَ', 'غسل', 'transitive', 'يَغْسِلُ', 'غ-س-ل', 'فَعَلَ', 'نظّف الشيء بالماء.'),
+  v('كَسَرَ', 'كسر', 'transitive', 'يَكْسِرُ', 'ك-س-ر', 'فَعَلَ', 'فصل أجزاء الشيء بقوة.'),
+  v('أَصْلَحَ', 'اصلح', 'transitive', 'يُصْلِحُ', 'ص-ل-ح', 'أَفْعَلَ', 'أزال الفساد وأعاد الصلاح.'),
+  v('تَرَكَ', 'ترك', 'transitive', 'يَتْرُكُ', 'ت-ر-ك', 'فَعَلَ', 'خلّى عنه ومضى.'),
+  v('أَرْسَلَ', 'ارسل', 'transitive', 'يُرْسِلُ', 'ر-س-ل', 'أَفْعَلَ', 'بعث بالشيء أو الرسالة.'),
+  v('اسْتَقْبَلَ', 'استقبل', 'transitive', 'يَسْتَقْبِلُ', 'ق-ب-ل', 'اِسْتَفْعَلَ', 'رحّب بالقادم وتلقّاه.'),
+  v('خَافَ', 'خاف', 'intransitive', 'يَخَافُ', 'خ-و-ف', 'فَعِلَ', 'شعر بالفزع والوجل.'),
+  v('فَرِحَ', 'فرح', 'intransitive', 'يَفْرَحُ', 'ف-ر-ح', 'فَعِلَ', 'سُرّ وابتهج.'),
+  v('حَزِنَ', 'حزن', 'intransitive', 'يَحْزَنُ', 'ح-ز-ن', 'فَعِلَ', 'أصابه الغمّ والأسى.'),
+  v('تَعَلَّمَ', 'تعلم', 'transitive', 'يَتَعَلَّمُ', 'ع-ل-م', 'تَفَعَّلَ', 'اكتسب المعرفة وتحصّلها.'),
+  v('تَكَلَّمَ', 'تكلم', 'intransitive', 'يَتَكَلَّمُ', 'ك-ل-م', 'تَفَعَّلَ', 'نطق وحدّث غيره.'),
+  v('تَحَدَّثَ', 'تحدث', 'intransitive', 'يَتَحَدَّثُ', 'ح-د-ث', 'تَفَعَّلَ', 'أخبر وتبادل الكلام.'),
+  v('تَعَاوَنَ', 'تعاون', 'intransitive', 'يَتَعَاوَنُ', 'ع-و-ن', 'تَفَاعَلَ', 'تساعد مع غيره.'),
+  v('اجْتَمَعَ', 'اجتمع', 'intransitive', 'يَجْتَمِعُ', 'ج-م-ع', 'اِفْتَعَلَ', 'تجمّع والتقى.'),
+  v('اسْتَمَعَ', 'استمع', 'intransitive', 'يَسْتَمِعُ', 'س-م-ع', 'اِفْتَعَلَ', 'أصغى وانتبه للحديث.'),
+  v('ابْتَسَمَ', 'ابتسم', 'intransitive', 'يَبْتَسِمُ', 'ب-س-م', 'اِفْتَعَلَ', 'تهلّل وجهه بضحكة خفيفة.'),
+  v('اقْتَرَبَ', 'اقترب', 'intransitive', 'يَقْتَرِبُ', 'ق-ر-ب', 'اِفْتَعَلَ', 'دنا وصار قريباً.'),
+  v('اعْتَذَرَ', 'اعتذر', 'intransitive', 'يَعْتَذِرُ', 'ع-ذ-ر', 'اِفْتَعَلَ', 'قدّم عذراً وطلب الصفح.'),
+  v('اخْتَرَعَ', 'اخترع', 'transitive', 'يَخْتَرِعُ', 'خ-ر-ع', 'اِفْتَعَلَ', 'ابتكر شيئاً جديداً.'),
+  v('اسْتَخْدَمَ', 'استخدم', 'transitive', 'يَسْتَخْدِمُ', 'خ-د-م', 'اِسْتَفْعَلَ', 'استعمل الشيء وأفاد منه.'),
+  v('اسْتَعْمَلَ', 'استعمل', 'transitive', 'يَسْتَعْمِلُ', 'ع-م-ل', 'اِسْتَفْعَلَ', 'اتخذ الشيء أداةً للعمل.'),
+  v('اسْتَخْرَجَ', 'استخرج', 'transitive', 'يَسْتَخْرِجُ', 'خ-ر-ج', 'اِسْتَفْعَلَ', 'أظهر الشيء من باطنه.'),
+  v('اسْتَيْقَظَ', 'استيقظ', 'intransitive', 'يَسْتَيْقِظُ', 'ي-ق-ظ', 'اِسْتَفْعَلَ', 'أفاق من نومه.'),
+  v('اسْتَفَادَ', 'استفاد', 'intransitive', 'يَسْتَفِيدُ', 'ف-ي-د', 'اِسْتَفْعَلَ', 'نال نفعاً وفائدة.'),
+  v('اسْتَطَاعَ', 'استطاع', 'transitive', 'يَسْتَطِيعُ', 'ط-و-ع', 'اِسْتَفْعَلَ', 'قدر على الفعل.'),
+  v('انْطَلَقَ', 'انطلق', 'intransitive', 'يَنْطَلِقُ', 'ط-ل-ق', 'اِنْفَعَلَ', 'مضى مسرعاً وبدأ.'),
+  v('انْكَسَرَ', 'انكسر', 'intransitive', 'يَنْكَسِرُ', 'ك-س-ر', 'اِنْفَعَلَ', 'تقطّع وتصدّع.'),
+  v('جَرَى', 'جري', 'intransitive', 'يَجْرِي', 'ج-ر-ي', 'فَعَلَ', 'أسرع في السير أو سال الماء.'),
+  v('خَشِيَ', 'خشي', 'transitive', 'يَخْشَى', 'خ-ش-ي', 'فَعِلَ', 'خاف وأشفق.'),
+  v('نَمَا', 'نما', 'intransitive', 'يَنْمُو', 'ن-م-و', 'فَعَلَ', 'كبر وازداد.'),
+  v('بَحَثَ', 'بحث', 'intransitive', 'يَبْحَثُ', 'ب-ح-ث', 'فَعَلَ', 'فتّش ونقّب عن الشيء.'),
+  v('انْتَظَرَ', 'انتظر', 'transitive', 'يَنْتَظِرُ', 'ن-ظ-ر', 'اِفْتَعَلَ', 'ترقّب قدوم الشيء أو الشخص.'),
+  v('وَعَدَ', 'وعد', 'transitive', 'يَعِدُ', 'و-ع-د', 'فَعَلَ', 'التزم بأمر في المستقبل.'),
+  v('حَكَمَ', 'حكم', 'intransitive', 'يَحْكُمُ', 'ح-ك-م', 'فَعَلَ', 'فصل بين الناس بالعدل.'),
+  v('قَبِلَ', 'قبل', 'transitive', 'يَقْبَلُ', 'ق-ب-ل', 'فَعِلَ', 'رضي بالشيء وأخذه.'),
+  v('عَرَفَ', 'عرف', 'transitive', 'يَعْرِفُ', 'ع-ر-ف', 'فَعَلَ', 'أدرك الشيء وميّزه.'),
+  v('رَضِيَ', 'رضي', 'intransitive', 'يَرْضَى', 'ر-ض-ي', 'فَعِلَ', 'قبل واطمأن نفسه.'),
 
-  // Dual-use verb / noun (درس & علم)
+  // ── DUAL-USE VERB / NOUN (درس, علم) ────────────────────────
   {
     surface: 'دَرْسٌ',
     normalized: 'درس',
     wordClass: 'noun',
+    animacy: 'abstract',
     gender: 'm',
     root: 'د-ر-س',
     pattern: 'فَعْل',
@@ -681,6 +886,7 @@ export const OPEN_LEXICON_ENTRIES: OpenLexiconEntry[] = [
     verbEntry: {
       surface: 'دَرَسَ',
       transitive: true,
+      transitivity: 'transitive',
       presentForm: 'يَدْرُسُ',
       meaning: 'قرأ وتعلّم وحصّل العلم.',
       pattern: 'فَعَلَ',
@@ -690,6 +896,7 @@ export const OPEN_LEXICON_ENTRIES: OpenLexiconEntry[] = [
     surface: 'عِلْمٌ',
     normalized: 'علم',
     wordClass: 'noun',
+    animacy: 'abstract',
     gender: 'm',
     root: 'ع-ل-م',
     pattern: 'فِعْل',
@@ -698,85 +905,258 @@ export const OPEN_LEXICON_ENTRIES: OpenLexiconEntry[] = [
     verbEntry: {
       surface: 'عَلِمَ',
       transitive: true,
+      transitivity: 'transitive',
       presentForm: 'يَعْلَمُ',
       meaning: 'عرف وتيقّن.',
       pattern: 'فَعِلَ',
     },
   },
 
-  // Proper nouns (including diptotes)
-  { surface: 'أَحْمَدُ', normalized: 'احمد', wordClass: 'proper_noun', gender: 'm', root: 'ح-م-د', pattern: 'أَفْعَل', meaning: 'اسم علم لمذكر.', diptote: true, diptoteReason: 'علم على وزن الفعل (أفعل)' },
-  { surface: 'مُحَمَّدٌ', normalized: 'محمد', wordClass: 'proper_noun', gender: 'm', root: 'ح-م-د', pattern: 'مُفَعَّل', meaning: 'اسم علم لمذكر.' },
-  { surface: 'عَلِيٌّ', normalized: 'علي', wordClass: 'proper_noun', gender: 'm', root: 'ع-ل-و', pattern: 'فَعِيل', meaning: 'اسم علم لمذكر.' },
-  { surface: 'خَالِدٌ', normalized: 'خالد', wordClass: 'proper_noun', gender: 'm', root: 'خ-ل-د', pattern: 'فَاعِل', meaning: 'اسم علم لمذكر.' },
-  { surface: 'عُمَرُ', normalized: 'عمر', wordClass: 'proper_noun', gender: 'm', root: 'ع-م-ر', pattern: 'فُعَل', meaning: 'اسم علم لمذكر.', diptote: true, diptoteReason: 'علم على وزن فُعَل' },
-  { surface: 'إِبْرَاهِيمُ', normalized: 'ابراهيم', wordClass: 'proper_noun', gender: 'm', meaning: 'اسم علم أعجمي لمذكر.', diptote: true, diptoteReason: 'علم أعجمي' },
-  { surface: 'فَاطِمَةُ', normalized: 'فاطمه', wordClass: 'proper_noun', gender: 'f', root: 'ف-ط-م', pattern: 'فَاعِلَة', meaning: 'اسم علم لمؤنث.', diptote: true, diptoteReason: 'علم مؤنث لفظي ومعنوي' },
-  { surface: 'مَرْيَمُ', normalized: 'مريم', wordClass: 'proper_noun', gender: 'f', meaning: 'اسم علم لمؤنث.', diptote: true, diptoteReason: 'علم مؤنث معنوي' },
-  { surface: 'زَيْنَبُ', normalized: 'زينب', wordClass: 'proper_noun', gender: 'f', meaning: 'اسم علم لمؤنث.', diptote: true, diptoteReason: 'علم مؤنث معنوي' },
-  { surface: 'مَكَّةُ', normalized: 'مكه', wordClass: 'proper_noun', gender: 'f', meaning: 'البلد الحرام.', diptote: true, diptoteReason: 'علم لمؤنث (مدينة)' },
+  // ── PROPER NOUNS & DIPTOTES ────────────────────────────────
+  p('أَحْمَدُ', 'احمد', 'm', 'اسم علم لمذكر.', { root: 'ح-م-د', pattern: 'أَفْعَل', diptote: true, diptoteReason: 'علم على وزن الفعل (أفعل)' }),
+  p('مُحَمَّدٌ', 'محمد', 'm', 'اسم علم لمذكر.', { root: 'ح-م-د', pattern: 'مُفَعَّل' }),
+  p('عَلِيٌّ', 'علي', 'm', 'اسم علم لمذكر.', { root: 'ع-ل-و', pattern: 'فَعِيل' }),
+  p('خَالِدٌ', 'خالد', 'm', 'اسم علم لمذكر.', { root: 'خ-ل-د', pattern: 'فَاعِل' }),
+  p('عُمَرُ', 'عمر', 'm', 'اسم علم لمذكر.', { root: 'ع-م-ر', pattern: 'فُعَل', diptote: true, diptoteReason: 'علم على وزن فُعَل' }),
+  p('عُثْمَانُ', 'عثمان', 'm', 'اسم علم لمذكر.', { diptote: true, diptoteReason: 'علم مختوم بألف ونون زائدتين' }),
+  p('إِبْرَاهِيمُ', 'ابراهيم', 'm', 'اسم علم أعجمي لمذكر.', { diptote: true, diptoteReason: 'علم أعجمي' }),
+  p('يُوسُفُ', 'يوسف', 'm', 'اسم علم أعجمي لمذكر.', { diptote: true, diptoteReason: 'علم أعجمي' }),
+  p('فَاطِمَةُ', 'فاطمه', 'f', 'اسم علم لمؤنث.', { root: 'ف-ط-م', pattern: 'فَاعِلَة', diptote: true, diptoteReason: 'علم مؤنث لفظي ومعنوي' }),
+  p('مَرْيَمُ', 'مريم', 'f', 'اسم علم لمؤنث.', { diptote: true, diptoteReason: 'علم مؤنث معنوي' }),
+  p('زَيْنَبُ', 'زينب', 'f', 'اسم علم لمؤنث.', { diptote: true, diptoteReason: 'علم مؤنث معنوي' }),
+  p('خَدِيجَةُ', 'خديجه', 'f', 'اسم علم لمؤنث.', { diptote: true, diptoteReason: 'علم مؤنث لفظي ومعنوي' }),
+  p('عَائِشَةُ', 'عايشه', 'f', 'اسم علم لمؤنث.', { diptote: true, diptoteReason: 'علم مؤنث لفظي ومعنوي' }),
+  p('سَلْمَى', 'سلمي', 'f', 'اسم علم لمؤنث.', { diptote: true, diptoteReason: 'علم مختوم بألف التأنيث المقصورة', nounSubtype: 'maqsur' }),
+  p('لَيْلَى', 'ليلي', 'f', 'اسم علم لمؤنث.', { diptote: true, diptoteReason: 'علم مختوم بألف التأنيث المقصورة', nounSubtype: 'maqsur' }),
+  p('مَكَّةُ', 'مكه', 'f', 'البلد الحرام.', { animacy: 'place', diptote: true, diptoteReason: 'علم لمؤنث (مدينة)' }),
+  p('بَغْدَادُ', 'بغداد', 'f', 'عاصمة العراق.', { animacy: 'place', diptote: true, diptoteReason: 'علم مؤنث معنوي' }),
+  p('دِمَشْقُ', 'دمشق', 'f', 'عاصمة سوريا.', { animacy: 'place', diptote: true, diptoteReason: 'علم مؤنث معنوي' }),
+  p('اللَّه', 'الله', 'm', 'لفظ الجلالة، علم على الذات الإلهية.', { root: 'أ-ل-ه', animacy: 'human' }),
 
-  // Common school nouns
-  { surface: 'مَدْرَسَة', normalized: 'مدرسه', wordClass: 'noun', gender: 'f', root: 'د-ر-س', pattern: 'مَفْعَلَة', meaning: 'مكان التعلّم والدراسة.', pluralOrForm: 'الجمع: مَدَارِس' },
-  { surface: 'طَالِب', normalized: 'طالب', wordClass: 'noun', gender: 'm', root: 'ط-ل-ب', pattern: 'فَاعِل', meaning: 'متعلّم يطلب العلم.', pluralOrForm: 'الجمع: طُلّاب' },
-  { surface: 'طَالِبَة', normalized: 'طالبه', wordClass: 'noun', gender: 'f', root: 'ط-ل-ب', pattern: 'فَاعِلَة', meaning: 'متعلّمة تطلب العلم.', pluralOrForm: 'الجمع: طَالِبات' },
-  { surface: 'مُعَلِّم', normalized: 'معلم', wordClass: 'noun', gender: 'm', root: 'ع-ل-م', pattern: 'مُفَعِّل', meaning: 'مَن يُعلّم الناس العلم والتربية.', pluralOrForm: 'الجمع: مُعَلِّمون' },
-  { surface: 'مُعَلِّمَة', normalized: 'معلمه', wordClass: 'noun', gender: 'f', root: 'ع-ل-م', pattern: 'مُفَعِّلَة', meaning: 'مَن تُعلّم العلم والتربية.', pluralOrForm: 'الجمع: مُعَلِّمات' },
-  { surface: 'أُسْتَاذ', normalized: 'استاذ', wordClass: 'noun', gender: 'm', meaning: 'معلّم ومربٍّ متمرّس.', pluralOrForm: 'الجمع: أَساتِذة' },
-  { surface: 'كِتَاب', normalized: 'كتاب', wordClass: 'noun', gender: 'm', root: 'ك-ت-ب', pattern: 'فِعَال', meaning: 'صحائف مجموعة بين دفتين.', pluralOrForm: 'الجمع: كُتُب' },
-  { surface: 'قَلَم', normalized: 'قلم', wordClass: 'noun', gender: 'm', root: 'ق-ل-م', pattern: 'فَعَل', meaning: 'أداة الكتابة.', pluralOrForm: 'الجمع: أَقْلام' },
-  { surface: 'بَيْت', normalized: 'بيت', wordClass: 'noun', gender: 'm', root: 'ب-ي-ت', pattern: 'فَعْل', meaning: 'مسكن الإنسان وداره.', pluralOrForm: 'الجمع: بُيُوت' },
-  { surface: 'مَنْزِل', normalized: 'منزل', wordClass: 'noun', gender: 'm', root: 'ن-ز-ل', pattern: 'مَفْعِل', meaning: 'المسكن والدار.', pluralOrForm: 'الجمع: مَنازِل' },
-  { surface: 'حَدِيقَة', normalized: 'حديقه', wordClass: 'noun', gender: 'f', root: 'ح-د-ق', pattern: 'فَعِيلَة', meaning: 'بستان ذو أشجار وأزهار.', pluralOrForm: 'الجمع: حَدائق' },
-  { surface: 'مَسْجِد', normalized: 'مسجد', wordClass: 'noun', gender: 'm', root: 'س-ج-د', pattern: 'مَفْعِل', meaning: 'مكان العبادة والصلاة.', pluralOrForm: 'الجمع: مَساجِد' },
-  { surface: 'نُور', normalized: 'نور', wordClass: 'noun', gender: 'm', root: 'ن-و-ر', pattern: 'فُعْل', meaning: 'الضياء والهداية.' },
-  { surface: 'شَمْس', normalized: 'شمس', wordClass: 'noun', gender: 'f', root: 'ش-م-س', pattern: 'فَعْل', meaning: 'الكوكب المضيء نهاراً.', pluralOrForm: 'الجمع: شُموس' },
-  { surface: 'قَمَر', normalized: 'قمر', wordClass: 'noun', gender: 'm', root: 'ق-م-ر', pattern: 'فَعَل', meaning: 'الجرم المضيء ليلاً.', pluralOrForm: 'الجمع: أَقْمار' },
-  { surface: 'سَمَاء', normalized: 'سماء', wordClass: 'noun', gender: 'f', root: 'س-م-و', pattern: 'فَعَال', meaning: 'كل ما علا فوق الأرض.', pluralOrForm: 'الجمع: سَماوات' },
-  { surface: 'أَرْض', normalized: 'ارض', wordClass: 'noun', gender: 'f', root: 'أ-ر-ض', pattern: 'فَعْل', meaning: 'الكوكب الذي نسكنه.', pluralOrForm: 'الجمع: أَراضٍ' },
-  { surface: 'مَاء', normalized: 'ماء', wordClass: 'noun', gender: 'm', root: 'م-و-ه', pattern: 'فَعَل', meaning: 'السائل الشفاف أساس الحياة.', pluralOrForm: 'الجمع: مِياه' },
-  { surface: 'مَدِينَة', normalized: 'مدينه', wordClass: 'noun', gender: 'f', root: 'م-د-ن', pattern: 'فَعِيلَة', meaning: 'تجمع عمراني كبير.', pluralOrForm: 'الجمع: مُدُن' },
-  { surface: 'بَاب', normalized: 'باب', wordClass: 'noun', gender: 'm', root: 'ب-و-ب', pattern: 'فَعَل', meaning: 'مدخل البيت أو الغرفة.', pluralOrForm: 'الجمع: أَبْواب' },
-  { surface: 'نَافِذَة', normalized: 'نافذه', wordClass: 'noun', gender: 'f', root: 'ن-ف-ذ', pattern: 'فَاعِلَة', meaning: 'فتحة في الجدار للنور والهواء.', pluralOrForm: 'الجمع: نَوافِذ' },
-  { surface: 'مَكْتَبَة', normalized: 'مكتبه', wordClass: 'noun', gender: 'f', root: 'ك-ت-ب', pattern: 'مَفْعَلَة', meaning: 'مكان حفظ الكتب والمطالعة.', pluralOrForm: 'الجمع: مَكْتَبات' },
-  { surface: 'غُرْفَة', normalized: 'غرفه', wordClass: 'noun', gender: 'f', root: 'غ-ر-ف', pattern: 'فُعْلَة', meaning: 'حُجرة في المنزل أو البناء.', pluralOrForm: 'الجمع: غُرَف' },
-  { surface: 'فَصْل', normalized: 'فصل', wordClass: 'noun', gender: 'm', root: 'ف-ص-ل', pattern: 'فَعْل', meaning: 'قاعة الدراسة أو أحد فصول السنة.', pluralOrForm: 'الجمع: فُصُول' },
-  { surface: 'صَدِيق', normalized: 'صديق', wordClass: 'noun', gender: 'm', root: 'ص-د-ق', pattern: 'فَعِيل', meaning: 'الصاحب الوفي الصادق.', pluralOrForm: 'الجمع: أَصْدِقاء' },
-  { surface: 'وَلَد', normalized: 'ولد', wordClass: 'noun', gender: 'm', root: 'و-ل-د', pattern: 'فَعَل', meaning: 'الطفل أو الابن.', pluralOrForm: 'الجمع: أَوْلاد' },
-  { surface: 'بِنْت', normalized: 'بنت', wordClass: 'noun', gender: 'f', root: 'ب-ن-ي', pattern: 'فِعْل', meaning: 'الابنة أو الفتاة.', pluralOrForm: 'الجمع: بَنات' },
-  { surface: 'رَجُل', normalized: 'رجل', wordClass: 'noun', gender: 'm', root: 'ر-ج-ل', pattern: 'فَعُل', meaning: 'الذكر البالغ.', pluralOrForm: 'الجمع: رِجال' },
-  { surface: 'امْرَأَة', normalized: 'امراه', wordClass: 'noun', gender: 'f', root: 'م-ر-أ', pattern: 'اِفْعَلَة', meaning: 'الأنثى البالغة.', pluralOrForm: 'الجمع: نِساء' },
-  { surface: 'طَعَام', normalized: 'طعام', wordClass: 'noun', gender: 'm', root: 'ط-ع-م', pattern: 'فَعَال', meaning: 'ما يُؤكل ويتغذّى به.', pluralOrForm: 'الجمع: أَطْعِمة' },
-  { surface: 'خُبْز', normalized: 'خبز', wordClass: 'noun', gender: 'm', root: 'خ-ب-ز', pattern: 'فُعْل', meaning: 'الطعام المخبوز من الدقيق.' },
-  { surface: 'تُفَّاحَة', normalized: 'تفاحه', wordClass: 'noun', gender: 'f', root: 'ت-ف-ح', pattern: 'فُعَّالَة', meaning: 'ثمرة التفاح المعروفة.', pluralOrForm: 'الجمع: تُفَّاح' },
-  { surface: 'مُفِيد', normalized: 'مفيد', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ف-ي-د', pattern: 'مُفْعِل', meaning: 'نافع يحقق فائدة.' },
-  { surface: 'مُفِيدَة', normalized: 'مفيده', wordClass: 'noun', isAdjective: true, gender: 'f', root: 'ف-ي-د', pattern: 'مُفْعِلَة', meaning: 'نافعة تحقق فائدة.' },
-  { surface: 'جَمِيل', normalized: 'جميل', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ج-م-ل', pattern: 'فَعِيل', meaning: 'حسن المنظر أو الخلق.' },
-  { surface: 'جَمِيلَة', normalized: 'جميله', wordClass: 'noun', isAdjective: true, gender: 'f', root: 'ج-م-ل', pattern: 'فَعِيلَة', meaning: 'حسنة المنظر أو الخلق.' },
-  { surface: 'كَبِير', normalized: 'كبير', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ك-ب-ر', pattern: 'فَعِيل', meaning: 'عظيم القدر أو الحجم.' },
-  { surface: 'صَغِير', normalized: 'صغير', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ص-غ-ر', pattern: 'فَعِيل', meaning: 'قليل الحجم أو السن.' },
-  { surface: 'جَدِيد', normalized: 'جديد', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ج-د-د', pattern: 'فَعِيل', meaning: 'حديث لم يبْلَ.' },
-  { surface: 'قَدِيم', normalized: 'قديم', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ق-د-م', pattern: 'فَعِيل', meaning: 'متقدّم في الزمن.' },
-  { surface: 'نَافِع', normalized: 'نافع', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ن-ف-ع', pattern: 'فَاعِل', meaning: 'يعود بالخير والفائدة.' },
-  { surface: 'مُجْتَهِد', normalized: 'مجتهد', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ج-ه-د', pattern: 'مُفْتَعِل', meaning: 'بَاذِلٌ وُسْعَهُ فِي الطَّلَبِ.' },
-  { surface: 'سَرِيع', normalized: 'سريع', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'س-ر-ع', pattern: 'فَعِيل', meaning: 'ذو سرعة وخفّة.' },
-  { surface: 'بَطِيء', normalized: 'بطيء', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ب-ط-أ', pattern: 'فَعِيل', meaning: 'متأنٍّ غير مسرع.' },
-  { surface: 'سَاطِع', normalized: 'ساطع', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'س-ط-ع', pattern: 'فَاعِل', meaning: 'مشرق قوي الضياء.' },
-  { surface: 'مُشْرِق', normalized: 'مشرق', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ش-ر-ق', pattern: 'مُفْعِل', meaning: 'مضيء منير.' },
-  { surface: 'وَاسِع', normalized: 'واسع', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'و-س-ع', pattern: 'فَاعِل', meaning: 'رحب فسيح الأرجاء.' },
-  { surface: 'نَظِيف', normalized: 'نظيف', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ن-ظ-ف', pattern: 'فَعِيل', meaning: 'خالٍ من الأوساخ.' },
-  { surface: 'عَذْب', normalized: 'عذب', wordClass: 'noun', isAdjective: true, gender: 'm', root: 'ع-ذ-ب', pattern: 'فَعْل', meaning: 'طيب المذاق صافٍ.' },
-  { surface: 'مَسَاجِد', normalized: 'مساجد', wordClass: 'noun', gender: 'f', root: 'س-ج-د', pattern: 'مَفَاعِل', meaning: 'جمع مسجد.', diptote: true, diptoteReason: 'صيغة منتهى الجموع (مفاعل)' },
-  { surface: 'مَدَارِس', normalized: 'مدارس', wordClass: 'noun', gender: 'f', root: 'د-ر-س', pattern: 'مَفَاعِل', meaning: 'جمع مدرسة.', diptote: true, diptoteReason: 'صيغة منتهى الجموع (مفاعل)' },
-  { surface: 'رِسَالَة', normalized: 'رساله', wordClass: 'noun', gender: 'f', root: 'ر-س-ل', pattern: 'فِعَالَة', meaning: 'خطاب مكتوب يُرسل لآخر.', pluralOrForm: 'الجمع: رَسائِل' },
-  { surface: 'قِصَّة', normalized: 'قصه', wordClass: 'noun', gender: 'f', root: 'ق-ص-ص', pattern: 'فِعْلَة', meaning: 'حكاية أدبية تُروى.', pluralOrForm: 'الجمع: قِصَص' },
-  { surface: 'وَرْدَة', normalized: 'ورده', wordClass: 'noun', gender: 'f', root: 'و-ر-د', pattern: 'فَعْلَة', meaning: 'زهرة طيبة الرائحة.', pluralOrForm: 'الجمع: وُرُود' },
-  { surface: 'شَجَرَة', normalized: 'شجره', wordClass: 'noun', gender: 'f', root: 'ش-ج-ر', pattern: 'فَعَلَة', meaning: 'نبات قائم على ساق.', pluralOrForm: 'الجمع: أَشْجار' },
-  { surface: 'سَيَّارَة', normalized: 'سياره', wordClass: 'noun', gender: 'f', root: 'س-ي-ر', pattern: 'فَعَّالَة', meaning: 'مركبة آلية للنقل.', pluralOrForm: 'الجمع: سَيّارات' },
-  { surface: 'طَرِيق', normalized: 'طريق', wordClass: 'noun', gender: 'm', root: 'ط-ر-ق', pattern: 'فَعِيل', meaning: 'سبيل يُسلك للمرور.', pluralOrForm: 'الجمع: طُرُق' },
-  { surface: 'صَبَاح', normalized: 'صباح', wordClass: 'noun', gender: 'm', root: 'ص-ب-ح', pattern: 'فَعَال', meaning: 'أول النهار.' },
-  { surface: 'مَسَاء', normalized: 'مساء', wordClass: 'noun', gender: 'm', root: 'م-س-و', pattern: 'فَعَال', meaning: 'آخر النهار وبداية الليل.' },
-  { surface: 'اللَّه', normalized: 'الله', wordClass: 'proper_noun', gender: 'm', root: 'أ-ل-ه', meaning: 'لفظ الجلالة، علم على الذات الإلهية.' },
+  // ── HUMANS & PROFESSIONS ───────────────────────────────────
+  n('وَلَد', 'ولد', 'human', 'm', 'الطفل أو الابن الذكر.', { root: 'و-ل-د', pattern: 'فَعَل', pluralOrForm: 'الجمع: أَوْلاد' }),
+  n('بِنْت', 'بنت', 'human', 'f', 'الابنة أو الفتاة.', { root: 'ب-ن-ي', pattern: 'فِعْل', pluralOrForm: 'الجمع: بَنات' }),
+  n('رَجُل', 'رجل', 'human', 'm', 'الذكر البالغ.', { root: 'ر-ج-ل', pattern: 'فَعُل', pluralOrForm: 'الجمع: رِجال' }),
+  n('امْرَأَة', 'امراه', 'human', 'f', 'الأنثى البالغة.', { root: 'م-ر-أ', pattern: 'اِفْعَلَة', pluralOrForm: 'الجمع: نِساء' }),
+  n('طِفْل', 'طفل', 'human', 'm', 'الصغير من الأولاد.', { root: 'ط-ف-ل', pattern: 'فِعْل', pluralOrForm: 'الجمع: أَطْفال' }),
+  n('طِفْلَة', 'طفله', 'human', 'f', 'الصغيرة من البنات.', { root: 'ط-ف-ل', pattern: 'فِعْلَة' }),
+  n('فَتًى', 'فتي', 'human', 'm', 'الشاب اليافع.', { root: 'ف-ت-و', pattern: 'فَعَل', pluralOrForm: 'الجمع: فِتْيان', nounSubtype: 'maqsur' }),
+  n('أَب', 'اب', 'human', 'm', 'الوالد.', { root: 'أ-ب-و', pluralOrForm: 'الجمع: آباء' }),
+  n('أُمّ', 'ام', 'human', 'f', 'الوالدة.', { root: 'أ-م-م', pluralOrForm: 'الجمع: أُمَّهات' }),
+  n('أَخ', 'اخ', 'human', 'm', 'الشقيق الذكر.', { root: 'أ-خ-و', pluralOrForm: 'الجمع: إِخْوة' }),
+  n('أُخْت', 'اخت', 'human', 'f', 'الشقيقة الأنثى.', { root: 'أ-خ-و', pluralOrForm: 'الجمع: أَخَوات' }),
+  n('طَالِب', 'طالب', 'human', 'm', 'متعلّم يطلب العلم.', { root: 'ط-ل-ب', pattern: 'فَاعِل', pluralOrForm: 'الجمع: طُلّاب' }),
+  n('طَالِبَة', 'طالبه', 'human', 'f', 'متعلّمة تطلب العلم.', { root: 'ط-ل-ب', pattern: 'فَاعِلَة', pluralOrForm: 'الجمع: طَالِبات' }),
+  n('تِلْمِيذ', 'تلميذ', 'human', 'm', 'المتعلّم في المدرسة.', { pluralOrForm: 'الجمع: تَلامِيذ' }),
+  n('تِلْمِيذَة', 'تلميذه', 'human', 'f', 'المتعلّمة في المدرسة.', { pluralOrForm: 'الجمع: تِلْمِيذات' }),
+  n('مُعَلِّم', 'معلم', 'human', 'm', 'مَن يُعلّم الناس العلم والتربية.', { root: 'ع-ل-م', pattern: 'مُفَعِّل', pluralOrForm: 'الجمع: مُعَلِّمون' }),
+  n('مُعَلِّمَة', 'معلمه', 'human', 'f', 'مَن تُعلّم العلم والتربية.', { root: 'ع-ل-م', pattern: 'مُفَعِّلَة', pluralOrForm: 'الجمع: مُعَلِّمات' }),
+  n('أُسْتَاذ', 'استاذ', 'human', 'm', 'معلّم ومربٍّ متمرّس.', { pluralOrForm: 'الجمع: أَساتِذة' }),
+  n('صَدِيق', 'صديق', 'human', 'm', 'الصاحب الوفي الصادق.', { root: 'ص-د-ق', pattern: 'فَعِيل', pluralOrForm: 'الجمع: أَصْدِقاء' }),
+  n('طَبِيب', 'طبيب', 'human', 'm', 'مَن يعالج المرضى.', { root: 'ط-ب-ب', pattern: 'فَعِيل', pluralOrForm: 'الجمع: أَطِبّاء' }),
+  n('طَبِيبَة', 'طبيبه', 'human', 'f', 'مَن تعالج المرضى.', { root: 'ط-ب-ب', pattern: 'فَعِيلَة' }),
+  n('مُهَنْدِس', 'مهندس', 'human', 'm', 'مختصّ في التصميم والبناء.', { pluralOrForm: 'الجمع: مُهَنْدِسون' }),
+  n('مُهَنْدِسَة', 'مهندسه', 'human', 'f', 'مختصّة في التصميم والبناء.', { pluralOrForm: 'الجمع: مُهَنْدِسات' }),
+  n('مُزَارِع', 'مزارع', 'human', 'm', 'مَن يفلح الأرض ويزرعها.', { root: 'ز-ر-ع', pattern: 'مُفَاعِل', pluralOrForm: 'الجمع: مُزَارِعون' }),
+  n('فَلَّاح', 'فلاح', 'human', 'm', 'الزارع الذي يعتني بالحقْل.', { root: 'ف-ل-ح', pattern: 'فَعَّال' }),
+  n('لَاعِب', 'لاعب', 'human', 'm', 'مَن يمارس الرياضة واللعب.', { root: 'ل-ع-ب', pattern: 'فَاعِل', pluralOrForm: 'الجمع: لَاعِبون' }),
+  n('مُدِير', 'مدير', 'human', 'm', 'المسؤول عن إدارة مؤسسة أو مدرسة.', { root: 'د-و-ر', pattern: 'مُفْعِل', pluralOrForm: 'الجمع: مُدِيرون / مُدَرَاء' }),
+  n('مُدِيرَة', 'مديره', 'human', 'f', 'المسؤولة عن إدارة مؤسسة.', { root: 'د-و-ر', pattern: 'مُفْعِلَة' }),
+  n('عَامِل', 'عامل', 'human', 'm', 'مَن يؤدّي عملاً وحرفةً.', { root: 'ع-م-ل', pattern: 'فَاعِل', pluralOrForm: 'الجمع: عُمّال' }),
+  n('قَاضٍ', 'قاضي', 'human', 'm', 'مَن يحكم بين الناس بالعدل.', { root: 'ق-ض-ي', pattern: 'فَاعِل', nounSubtype: 'manqus' }),
+  n('سَاعٍ', 'ساعي', 'human', 'm', 'مَن يسعى في أمر أو رسالة.', { root: 'س-ع-ي', pattern: 'فَاعِل', nounSubtype: 'manqus' }),
+  n('دَاعٍ', 'داعي', 'human', 'm', 'مَن يدعو إلى الخير.', { root: 'د-ع-و', pattern: 'فَاعِل', nounSubtype: 'manqus' }),
+  n('شَاعِر', 'شاعر', 'human', 'm', 'ناظم الشعر.', { root: 'ش-ع-ر', pattern: 'فَاعِل' }),
+  n('كَاتِب', 'كاتب', 'human', 'm', 'مؤلف الكتب والمقالات.', { root: 'ك-ت-ب', pattern: 'فَاعِل' }),
+  n('تَاجِر', 'تاجر', 'human', 'm', 'مَن يشتغل بالبيع والشراء.', { root: 'ت-ج-ر', pattern: 'فَاعِل' }),
+  n('سَائِق', 'سائق', 'human', 'm', 'قائد المركبة.', { root: 'س-و-ق', pattern: 'فَاعِل' }),
+  n('طَبَّاخ', 'طباخ', 'human', 'm', 'مَن يُعدّ الطعام.', { root: 'ط-ب-خ', pattern: 'فَعَّال' }),
+  n('جُنْدِي', 'جندي', 'human', 'm', 'أحد أفراد الجيش.', { root: 'ج-ن-د' }),
+  n('شُرْطِي', 'شرطي', 'human', 'm', 'حافظ الأمن والنظام.', { root: 'ش-ر-ط' }),
+  n('إِنْسَان', 'انسان', 'human', 'm', 'الكائن البشري.', { root: 'أ-ن-س' }),
+  n('نَاس', 'ناس', 'human', 'm', 'جماعة البشر.', { root: 'أ-ن-س' }),
+
+  // ── ANIMALS ────────────────────────────────────────────────
+  n('قِطّ', 'قط', 'animal', 'm', 'حيوان أليف.', { pluralOrForm: 'الجمع: قِطَط' }),
+  n('كَلْب', 'كلب', 'animal', 'm', 'حيوان أليف وفيّ.', { pluralOrForm: 'الجمع: كِلاب' }),
+  n('حِصَان', 'حصان', 'animal', 'm', 'الفرس السريع.', { pluralOrForm: 'الجمع: أَحْصِنة' }),
+  n('أَسَد', 'اسد', 'animal', 'm', 'ملك الغابة.', { pluralOrForm: 'الجمع: أُسُود' }),
+  n('جَمَل', 'جمل', 'animal', 'm', 'سفينة الصحراء.', { pluralOrForm: 'الجمع: جِمال' }),
+  n('بَقَرَة', 'بقره', 'animal', 'f', 'حيوان داجن حلوب.'),
+  n('طَائِر', 'طائر', 'animal', 'm', 'كل ذي جناحين يطير.', { root: 'ط-ي-ر', pattern: 'فَاعِل', pluralOrForm: 'الجمع: طُيُور' }),
+  n('عُصْفُور', 'عصفور', 'animal', 'm', 'طائر صغير مغرّد.', { pluralOrForm: 'الجمع: عَصافِير' }),
+  n('سَمَك', 'سمك', 'animal', 'm', 'كائن يعيش في الماء.'),
+  n('نَحْلَة', 'نحله', 'animal', 'f', 'حشرة منتجة للعسل.'),
+  n('غَزَال', 'غزال', 'animal', 'm', 'حيوان بري رشيق.'),
+
+  // ── FOOD & DRINKS ──────────────────────────────────────────
+  n('تُفَّاح', 'تفاح', 'inanimate', 'm', 'فاكهة التفاح المعروفة.', { root: 'ت-ف-ح', pattern: 'فُعَّال' }),
+  n('تُفَّاحَة', 'تفاحه', 'inanimate', 'f', 'ثمرة واحدة من التفاح.', { root: 'ت-ف-ح', pattern: 'فُعَّالَة' }),
+  n('بُرْتُقَال', 'برتقال', 'inanimate', 'm', 'فاكهة حمضية غنية بالفيتامين.'),
+  n('مَوْز', 'موز', 'inanimate', 'm', 'فاكهة صفراء حلوة المذاق.'),
+  n('خُبْز', 'خبز', 'inanimate', 'm', 'الطعام المخبوز من الدقيق.', { root: 'خ-ب-ز', pattern: 'فُعْل' }),
+  n('حَلِيب', 'حليب', 'inanimate', 'm', 'اللبن الطازج المغذّي.', { root: 'ح-ل-ب', pattern: 'فَعِيل' }),
+  n('طَعَام', 'طعام', 'inanimate', 'm', 'ما يُؤكل ويتغذّى به.', { root: 'ط-ع-م', pattern: 'فَعَال' }),
+  n('فُطُور', 'فطور', 'inanimate', 'm', 'وجبة الصباح.', { root: 'ف-ط-ر', pattern: 'فُعُول' }),
+  n('غَدَاء', 'غداء', 'inanimate', 'm', 'وجبة وسط النهار.'),
+  n('عَشَاء', 'عشاء', 'inanimate', 'm', 'وجبة المساء.'),
+  n('قَهْوَة', 'قهوه', 'inanimate', 'f', 'مشروب داكن يُعدّ من البن.'),
+  n('شَاي', 'شاي', 'inanimate', 'm', 'مشروب ساخن من أوراق الشاي.'),
+  n('مَاء', 'ماء', 'inanimate', 'm', 'السائل الشفاف أساس الحياة.', { root: 'م-و-ه', pattern: 'فَعَل' }),
+  n('عَصِير', 'عصير', 'inanimate', 'm', 'ما يُعصر من الفواكه.', { root: 'ع-ص-ر', pattern: 'فَعِيل' }),
+  n('عَسَل', 'عسل', 'inanimate', 'm', 'سائل حلو تنتجه النحل.'),
+  n('أَرُزّ', 'ارز', 'inanimate', 'm', 'حبوب غذائية معروفة.'),
+  n('لَحْم', 'لحم', 'inanimate', 'm', 'مادة الغذاء البروتينية.'),
+  n('جُبْن', 'جبن', 'inanimate', 'm', 'طعام يُصنع من الحليب.'),
+  n('تَمْر', 'تمر', 'inanimate', 'm', 'ثمر النخيل.'),
+  n('عِنَب', 'عنب', 'inanimate', 'm', 'ثمر الكرم.'),
+  n('زَيْتُون', 'زيتون', 'inanimate', 'm', 'ثمر شجرة الزيتون المباركة.'),
+
+  // ── OBJECTS, SCHOOL & TRANSPORT ────────────────────────────
+  n('كِتَاب', 'كتاب', 'inanimate', 'm', 'صحائف مجموعة بين دفتين.', { root: 'ك-ت-ب', pattern: 'فِعَال', pluralOrForm: 'الجمع: كُتُب' }),
+  n('قَلَم', 'قلم', 'inanimate', 'm', 'أداة الكتابة.', { root: 'ق-ل-م', pattern: 'فَعَل', pluralOrForm: 'الجمع: أَقْلام' }),
+  n('دَفْتَر', 'دفتر', 'inanimate', 'm', 'كراسة أوراق للكتابة.', { pluralOrForm: 'الجمع: دَفاتِر' }),
+  n('وَرَقَة', 'ورقه', 'inanimate', 'f', 'صحيفة رقيقة للكتابة أو من الشجر.', { root: 'و-ر-ق' }),
+  n('قِصَّة', 'قصه', 'inanimate', 'f', 'حكاية أدبية تُروى.', { root: 'ق-ص-ص', pattern: 'فِعْلَة', pluralOrForm: 'الجمع: قِصَص' }),
+  n('رِسَالَة', 'رساله', 'inanimate', 'f', 'خطاب مكتوب يُرسل لآخر.', { root: 'ر-س-ل', pattern: 'فِعَالَة', pluralOrForm: 'الجمع: رَسائِل' }),
+  n('وَاجِب', 'واجب', 'abstract', 'm', 'فرض أو مهمة مطلوبة.', { root: 'و-ج-ب', pattern: 'فَاعِل' }),
+  n('امْتِحَان', 'امتحان', 'abstract', 'm', 'اختبار لقياس مستوى الطالب.', { root: 'م-ح-ن', pattern: 'اِفْتِعَال' }),
+  n('لَوْحَة', 'لوحه', 'inanimate', 'f', 'سطح للرسم أو العرض.', { root: 'ل-و-ح' }),
+  n('صُورَة', 'صوره', 'inanimate', 'f', 'شكل مرئي أو فوتوغرافي.', { root: 'ص-و-ر', pluralOrForm: 'الجمع: صُوَر' }),
+  n('هَاتِف', 'هاتف', 'inanimate', 'm', 'جهاز الاتصال.', { root: 'ه-ت-ف', pattern: 'فَاعِل' }),
+  n('حَاسُوب', 'حاسوب', 'inanimate', 'm', 'جهاز الحاسب الآلي.', { root: 'ح-س-ب', pattern: 'فَاعُول' }),
+  n('كُرَة', 'كره', 'inanimate', 'f', 'أداة مستديرة للعب الرياضي.'),
+  n('سَيَّارَة', 'سياره', 'inanimate', 'f', 'مركبة آلية للنقل.', { root: 'س-ي-ر', pattern: 'فَعَّالَة', pluralOrForm: 'الجمع: سَيّارات' }),
+  n('قِطَار', 'قطار', 'inanimate', 'm', 'وسيلة نقل تسير على السكك.', { root: 'ق-ط-ر', pattern: 'فِعَال' }),
+  n('طَائِرَة', 'طائره', 'inanimate', 'f', 'مركبة تطير في الجو.', { root: 'ط-ي-ر', pattern: 'فَاعِلَة' }),
+  n('بَاب', 'باب', 'inanimate', 'm', 'مدخل البيت أو الغرفة.', { root: 'ب-و-ب', pattern: 'فَعَل', pluralOrForm: 'الجمع: أَبْواب' }),
+  n('نَافِذَة', 'نافذه', 'inanimate', 'f', 'فتحة في الجدار للنور والهواء.', { root: 'ن-ف-ذ', pattern: 'فَاعِلَة', pluralOrForm: 'الجمع: نَوافِذ' }),
+  n('شَجَرَة', 'شجره', 'inanimate', 'f', 'نبات قائم على ساق.', { root: 'ش-ج-ر', pattern: 'فَعَلَة', pluralOrForm: 'الجمع: أَشْجار' }),
+  n('وَرْدَة', 'ورده', 'inanimate', 'f', 'زهرة طيبة الرائحة.', { root: 'و-ر-د', pattern: 'فَعْلَة', pluralOrForm: 'الجمع: وُرُود' }),
+  n('حَقِيبَة', 'حقيبه', 'inanimate', 'f', 'أداة لحمل الكتب أو الأمتعة.', { pluralOrForm: 'الجمع: حَقائِب' }),
+  n('مِفْتَاح', 'مفتاح', 'inanimate', 'm', 'أداة فتح الأقفال.', { root: 'ف-ت-ح', pattern: 'مِفْعَال', pluralOrForm: 'الجمع: مَفاتِيح' }),
+  n('مِصْبَاح', 'مصباح', 'inanimate', 'm', 'أداة الإضاءة.', { root: 'ص-ب-ح', pattern: 'مِفْعَال', pluralOrForm: 'الجمع: مَصابِيح' }),
+  n('مَصَابِيح', 'مصابيح', 'inanimate', 'f', 'جمع مصباح.', { root: 'ص-ب-ح', pattern: 'مَفَاعِيل', diptote: true, diptoteReason: 'صيغة منتهى الجموع (مفاعيل)' }),
+  n('سَاعَة', 'ساعه', 'inanimate', 'f', 'أداة قياس الوقت أو ستون دقيقة.'),
+  n('طَاوِلَة', 'طاوله', 'inanimate', 'f', 'مائدة مسطّحة للعمل أو الطعام.'),
+  n('كُرْسِي', 'كرسي', 'inanimate', 'm', 'مقعد للجلوس.'),
+  n('ثَوْب', 'ثوب', 'inanimate', 'm', 'اللباس والرداء.'),
+  n('قَمِيص', 'قميص', 'inanimate', 'm', 'ثوب يغطي أعلى البدن.'),
+  n('مَعْجَم', 'معجم', 'inanimate', 'm', 'كتاب يجمع مفردات اللغة.', { root: 'ع-ج-م' }),
+
+  // ── PLACES & NATURE ────────────────────────────────────────
+  n('مَدْرَسَة', 'مدرسه', 'place', 'f', 'مكان التعلّم والدراسة.', { root: 'د-ر-س', pattern: 'مَفْعَلَة', pluralOrForm: 'الجمع: مَدَارِس' }),
+  n('مَدَارِس', 'مدارس', 'place', 'f', 'جمع مدرسة.', { root: 'د-ر-س', pattern: 'مَفَاعِل', diptote: true, diptoteReason: 'صيغة منتهى الجموع (مفاعل)' }),
+  n('مَكْتَبَة', 'مكتبه', 'place', 'f', 'مكان حفظ الكتب والمطالعة.', { root: 'ك-ت-ب', pattern: 'مَفْعَلَة', pluralOrForm: 'الجمع: مَكْتَبات' }),
+  n('بَيْت', 'بيت', 'place', 'm', 'مسكن الإنسان وداره.', { root: 'ب-ي-ت', pattern: 'فَعْل', pluralOrForm: 'الجمع: بُيُوت' }),
+  n('مَنْزِل', 'منزل', 'place', 'm', 'المسكن والدار.', { root: 'ن-ز-ل', pattern: 'مَفْعِل', pluralOrForm: 'الجمع: مَنازِل' }),
+  n('حَدِيقَة', 'حديقه', 'place', 'f', 'بستان ذو أشجار وأزهار.', { root: 'ح-د-ق', pattern: 'فَعِيلَة', pluralOrForm: 'الجمع: حَدائق' }),
+  n('مَسْجِد', 'مسجد', 'place', 'm', 'مكان العبادة والصلاة.', { root: 'س-ج-د', pattern: 'مَفْعِل', pluralOrForm: 'الجمع: مَساجِد' }),
+  n('مَسَاجِد', 'مساجد', 'place', 'f', 'جمع مسجد.', { root: 'س-ج-د', pattern: 'مَفَاعِل', diptote: true, diptoteReason: 'صيغة منتهى الجموع (مفاعل)' }),
+  n('مَدِينَة', 'مدينه', 'place', 'f', 'تجمع عمراني كبير.', { root: 'م-د-ن', pattern: 'فَعِيلَة', pluralOrForm: 'الجمع: مُدُن' }),
+  n('غُرْفَة', 'غرفه', 'place', 'f', 'حُجرة في المنزل أو البناء.', { root: 'غ-ر-ف', pattern: 'فُعْلَة', pluralOrForm: 'الجمع: غُرَف' }),
+  n('فَصْل', 'فصل', 'place', 'm', 'قاعة الدراسة أو أحد فصول السنة.', { root: 'ف-ص-ل', pattern: 'فَعْل', pluralOrForm: 'الجمع: فُصُول' }),
+  n('قَاعَة', 'قاعه', 'place', 'f', 'حجرة واسعة للاجتماعات أو المحاضرات.'),
+  n('سُوق', 'سوق', 'place', 'm', 'مكان البيع والشراء.', { root: 'س-و-ق', pattern: 'فُعْل', pluralOrForm: 'الجمع: أَسْواق' }),
+  n('مَلْعَب', 'ملعب', 'place', 'm', 'مكان اللعب وممارسة الرياضة.', { root: 'ل-ع-ب', pattern: 'مَفْعَل' }),
+  n('مَطَار', 'مطار', 'place', 'm', 'محطة إقلاع وهبوط الطائرات.', { root: 'ط-ي-ر', pattern: 'مَفْعَل' }),
+  n('مُسْتَشْفَى', 'مستشفي', 'place', 'm', 'مكان علاج المرضى.', { root: 'ش-ف-ي', pattern: 'مُسْتَفْعَل', nounSubtype: 'maqsur' }),
+  n('نَهْر', 'نهر', 'place', 'm', 'مجرى مائي عذب كبير.', { root: 'ن-ه-ر', pattern: 'فَعْل', pluralOrForm: 'الجمع: أَنْهار' }),
+  n('بَحْر', 'بحر', 'place', 'm', 'مسطح مائي مالح واسع.', { root: 'ب-ح-ر', pattern: 'فَعْل', pluralOrForm: 'الجمع: بِحار' }),
+  n('جَبَل', 'جبل', 'place', 'm', 'مرتفع صخري عظيم من الأرض.', { root: 'ج-ب-ل', pattern: 'فَعَل', pluralOrForm: 'الجمع: جِبال' }),
+  n('أَرْض', 'ارض', 'place', 'f', 'الكوكب الذي نسكنه.', { root: 'أ-ر-ض', pattern: 'فَعْل', pluralOrForm: 'الجمع: أَراضٍ' }),
+  n('سَمَاء', 'سماء', 'inanimate', 'f', 'كل ما علا فوق الأرض.', { root: 'س-م-و', pattern: 'فَعَال', pluralOrForm: 'الجمع: سَماوات' }),
+  n('شَمْس', 'شمس', 'inanimate', 'f', 'الكوكب المضيء نهاراً.', { root: 'ش-م-س', pattern: 'فَعْل' }),
+  n('قَمَر', 'قمر', 'inanimate', 'm', 'الجرم المضيء ليلاً.', { root: 'ق-م-ر', pattern: 'فَعَل' }),
+  n('نَجْم', 'نجم', 'inanimate', 'm', 'جرم مضيء في السماء.', { root: 'ن-ج-م', pattern: 'فَعْل' }),
+  n('طَرِيق', 'طريق', 'place', 'm', 'سبيل يُسلك للمرور.', { root: 'ط-ر-ق', pattern: 'فَعِيل' }),
+  n('شَارِع', 'شارع', 'place', 'm', 'طريق واسع في المدينة.', { root: 'ش-ر-ع', pattern: 'فَاعِل' }),
+  n('قَرْيَة', 'قريه', 'place', 'f', 'تجمع سكاني صغير.', { pluralOrForm: 'الجمع: قُرًى' }),
+  n('جَامِعَة', 'جامعه', 'place', 'f', 'مؤسسة التعليم العالي.', { root: 'ج-م-ع', pattern: 'فَاعِلَة' }),
+  n('بُسْتَان', 'بستان', 'place', 'm', 'أرض مغروسة بالشجر والثمر.'),
+  n('صَحْرَاء', 'صحراء', 'place', 'f', 'أرض واسعة قليلة الماء.', { diptote: true, diptoteReason: 'اسم مختوم بألف التأنيث الممدودة' }),
+  n('وَطَن', 'وطن', 'place', 'm', 'البلد الذي ينتمي إليه الإنسان.'),
+
+  // ── TIME & ABSTRACT ────────────────────────────────────────
+  n('وَقْت', 'وقت', 'time', 'm', 'مقدار من الزمان.', { pluralOrForm: 'الجمع: أَوْقات' }),
+  n('صَبَاح', 'صباح', 'time', 'm', 'أول النهار.', { root: 'ص-ب-ح', pattern: 'فَعَال' }),
+  n('مَسَاء', 'مساء', 'time', 'm', 'آخر النهار وبداية الليل.', { root: 'م-س-و', pattern: 'فَعَال' }),
+  n('يَوْم', 'يوم', 'time', 'm', 'مدة أربع وعشرين ساعة.', { pluralOrForm: 'الجمع: أَيّام' }),
+  n('لَيْل', 'ليل', 'time', 'm', 'الزمن من الغروب حتى الفجر.', { pluralOrForm: 'الجمع: لَيالٍ' }),
+  n('أُسْبُوع', 'اسبوع', 'time', 'm', 'سبعة أيام متتابعة.'),
+  n('شَهْر', 'شهر', 'time', 'm', 'نحو ثلاثين يوماً.'),
+  n('سَنَة', 'سنه', 'time', 'f', 'اثنا عشر شهراً.'),
+  n('نُور', 'نور', 'abstract', 'm', 'الضياء والهداية.', { root: 'ن-و-ر', pattern: 'فُعْل' }),
+  n('جَوّ', 'جو', 'abstract', 'm', 'حالة الطقس والهواء.', { pluralOrForm: 'الجمع: أَجْواء' }),
+  n('طَقْس', 'طقس', 'abstract', 'm', 'حالة الجو في مكان ووقت.'),
+  n('هَوَاء', 'هواء', 'inanimate', 'm', 'الغاز المحيط بالأرض.'),
+  n('مَطَر', 'مطر', 'inanimate', 'm', 'الماء النازل من السحاب.', { root: 'م-ط-ر', pattern: 'فَعَل' }),
+  n('حِكْمَة', 'حكمه', 'abstract', 'f', 'الإصابة في القول والفعل.'),
+  n('صِدْق', 'صدق', 'abstract', 'm', 'مطابقة القول للحقيقة.'),
+  n('أَمَانَة', 'امانه', 'abstract', 'f', 'حفظ الحقوق والوفاء بها.'),
+  n('عَدْل', 'عدل', 'abstract', 'm', 'إعطاء كل ذي حق حقه.'),
+  n('صَبْر', 'صبر', 'abstract', 'm', 'حبس النفس والتحمّل.'),
+  n('سَلَام', 'سلام', 'abstract', 'm', 'الأمان والطمأنينة.'),
+  n('نَجَاح', 'نجاح', 'abstract', 'm', 'بلوغ الغاية وإحراز المطلوب.'),
+  n('تَارِيخ', 'تاريخ', 'abstract', 'm', 'علم أحداث الماضي.'),
+  n('تِجَارَة', 'تجاره', 'abstract', 'f', 'البيع والشراء لكسب الرزق.'),
+  n('صِحَّة', 'صحه', 'abstract', 'f', 'السلامة من المرض.'),
+  n('سَعَادَة', 'سعاده', 'abstract', 'f', 'الفرح وراحة النفس.'),
+  n('لُغَة', 'لغه', 'abstract', 'f', 'أداة التواصل والتعبير.'),
+
+  // ── ADJECTIVES ─────────────────────────────────────────────
+  n('مُفِيد', 'مفيد', 'abstract', 'm', 'نافع يحقق فائدة.', { root: 'ف-ي-د', pattern: 'مُفْعِل', isAdjective: true }),
+  n('مُفِيدَة', 'مفيده', 'abstract', 'f', 'نافعة تحقق فائدة.', { root: 'ف-ي-د', pattern: 'مُفْعِلَة', isAdjective: true }),
+  n('جَمِيل', 'جميل', 'abstract', 'm', 'حسن المنظر أو الخلق.', { root: 'ج-م-ل', pattern: 'فَعِيل', isAdjective: true }),
+  n('جَمِيلَة', 'جميله', 'abstract', 'f', 'حسنة المنظر أو الخلق.', { root: 'ج-م-ل', pattern: 'فَعِيلَة', isAdjective: true }),
+  n('كَبِير', 'كبير', 'abstract', 'm', 'عظيم القدر أو الحجم.', { root: 'ك-ب-ر', pattern: 'فَعِيل', isAdjective: true }),
+  n('كَبِيرَة', 'كبيره', 'abstract', 'f', 'عظيمة القدر أو الحجم.', { root: 'ك-ب-ر', pattern: 'فَعِيلَة', isAdjective: true }),
+  n('صَغِير', 'صغير', 'abstract', 'm', 'قليل الحجم أو السن.', { root: 'ص-غ-ر', pattern: 'فَعِيل', isAdjective: true }),
+  n('صَغِيرَة', 'صغيره', 'abstract', 'f', 'قليلة الحجم أو السن.', { root: 'ص-غ-ر', pattern: 'فَعِيلَة', isAdjective: true }),
+  n('جَدِيد', 'جديد', 'abstract', 'm', 'حديث لم يبْلَ.', { root: 'ج-د-د', pattern: 'فَعِيل', isAdjective: true }),
+  n('جَدِيدَة', 'جديده', 'abstract', 'f', 'حديثة لم تبْلَ.', { root: 'ج-د-د', pattern: 'فَعِيلَة', isAdjective: true }),
+  n('قَدِيم', 'قديم', 'abstract', 'm', 'متقدّم في الزمن.', { root: 'ق-د-م', pattern: 'فَعِيل', isAdjective: true }),
+  n('نَافِع', 'نافع', 'abstract', 'm', 'يعود بالخير والفائدة.', { root: 'ن-ف-ع', pattern: 'فَاعِل', isAdjective: true }),
+  n('مُجْتَهِد', 'مجتهد', 'abstract', 'm', 'باذل وسعه في الطلب.', { root: 'ج-ه-د', pattern: 'مُفْتَعِل', isAdjective: true }),
+  n('مُجْتَهِدَة', 'مجتهده', 'abstract', 'f', 'باذلة وسعها في الطلب.', { root: 'ج-ه-د', pattern: 'مُفْتَعِلَة', isAdjective: true }),
+  n('سَرِيع', 'سريع', 'abstract', 'm', 'ذو سرعة وخفّة.', { root: 'س-ر-ع', pattern: 'فَعِيل', isAdjective: true }),
+  n('بَطِيء', 'بطيء', 'abstract', 'm', 'متأنٍّ غير مسرع.', { root: 'ب-ط-أ', pattern: 'فَعِيل', isAdjective: true }),
+  n('سَاطِع', 'ساطع', 'abstract', 'm', 'مشرق قوي الضياء.', { root: 'س-ط-ع', pattern: 'فَاعِل', isAdjective: true }),
+  n('مُشْرِق', 'مشرق', 'abstract', 'm', 'مضيء منير.', { root: 'ش-ر-ق', pattern: 'مُفْعِل', isAdjective: true }),
+  n('وَاسِع', 'واسع', 'abstract', 'm', 'رحب فسيح الأرجاء.', { root: 'و-س-ع', pattern: 'فَاعِل', isAdjective: true }),
+  n('نَظِيف', 'نظيف', 'abstract', 'm', 'خالٍ من الأوساخ.', { root: 'ن-ظ-ف', pattern: 'فَعِيل', isAdjective: true }),
+  n('عَذْب', 'عذب', 'abstract', 'm', 'طيب المذاق صافٍ.', { root: 'ع-ذ-ب', pattern: 'فَعْل', isAdjective: true }),
+  n('بَارِد', 'بارد', 'abstract', 'm', 'منخفض الحرارة.', { root: 'ب-ر-د', pattern: 'فَاعِل', isAdjective: true }),
+  n('حَارّ', 'حار', 'abstract', 'm', 'مرتفع الحرارة.', { root: 'ح-ر-ر', pattern: 'فَاعِل', isAdjective: true }),
+  n('لَذِيذ', 'لذيذ', 'abstract', 'm', 'طيب الطعم شهيّ.', { root: 'ل-ذ-ذ', pattern: 'فَعِيل', isAdjective: true }),
+  n('صَادِق', 'صادق', 'abstract', 'm', 'قائل للحق.', { root: 'ص-د-ق', pattern: 'فَاعِل', isAdjective: true }),
+  n('كَرِيم', 'كريم', 'abstract', 'm', 'سخيّ جواد.', { root: 'ك-ر-م', pattern: 'فَعِيل', isAdjective: true }),
+  n('أَمِين', 'امين', 'abstract', 'm', 'حافظ للعهد والأمانة.', { root: 'أ-م-ن', pattern: 'فَعِيل', isAdjective: true }),
+  n('شُجَاع', 'شجاع', 'abstract', 'm', 'مقدام قوي القلب.', { root: 'ش-ج-ع', isAdjective: true }),
+  n('ذَكِي', 'ذكي', 'abstract', 'm', 'سريع الفهم والفطنة.', { root: 'ذ-ك-و', isAdjective: true }),
+  n('سَهْل', 'سهل', 'abstract', 'm', 'يسير غير عسير.', { root: 'س-ه-ل', isAdjective: true }),
+  n('صَعْب', 'صعب', 'abstract', 'm', 'عسير يحتاج جهداً.', { root: 'ص-ع-ب', isAdjective: true }),
+  n('مُهِمّ', 'مهم', 'abstract', 'm', 'ذو قيمة وأهمية.', { root: 'ه-م-م', isAdjective: true }),
+  n('مُمْتِع', 'ممتع', 'abstract', 'm', 'يبعث السرور والمتعة.', { root: 'م-ت-ع', isAdjective: true }),
+  n('طَوِيل', 'طويل', 'abstract', 'm', 'ممتدّ الطول.', { root: 'ط-و-ل', isAdjective: true }),
+  n('قَصِير', 'قصير', 'abstract', 'm', 'قليل الطول.', { root: 'ق-ص-ر', isAdjective: true }),
+  n('قَوِي', 'قوي', 'abstract', 'm', 'شديد البأس والقدرة.', { root: 'ق-و-ي', isAdjective: true }),
+  n('مُسْتَقِيم', 'مستقيم', 'abstract', 'm', 'معتدل لا اعوجاج فيه.', { root: 'ق-و-م', isAdjective: true }),
+  n('رَائِع', 'رائع', 'abstract', 'm', 'معجب في حسنه.', { root: 'ر-و-ع', isAdjective: true }),
+  n('عَظِيم', 'عظيم', 'abstract', 'm', 'كبير القدر والشأن.', { root: 'ع-ظ-م', isAdjective: true }),
+  n('قَرِيب', 'قريب', 'abstract', 'm', 'غير بعيد.', { root: 'ق-ر-ب', isAdjective: true }),
+  n('بَعِيد', 'بعيد', 'abstract', 'm', 'غير قريب.', { root: 'ب-ع-د', isAdjective: true }),
+  n('هَادِئ', 'هادئ', 'abstract', 'm', 'ساكن لا ضجيج فيه.', { root: 'ه-د-أ', isAdjective: true }),
+  n('صَافٍ', 'صافي', 'abstract', 'm', 'نقي لا كدر فيه.', { root: 'ص-ف-و', isAdjective: true, nounSubtype: 'manqus' }),
+  n('مَرِيض', 'مريض', 'abstract', 'm', 'مصاب بعلّة أو داء.', { root: 'م-ر-ض', isAdjective: true }),
+  n('مَسْرُور', 'مسرور', 'abstract', 'm', 'فرح مطمئن القلب.', { root: 'س-ر-ر', pattern: 'مَفْعُول', isAdjective: true }),
+  n('حَزِين', 'حزين', 'abstract', 'm', 'مصاب بالغم والأسى.', { root: 'ح-ز-ن', pattern: 'فَعِيل', isAdjective: true }),
+  n('سَعِيد', 'سعيد', 'abstract', 'm', 'ذو فرح وهناء.', { root: 'س-ع-د', pattern: 'فَعِيل', isAdjective: true }),
+  n('مَاهِر', 'ماهر', 'abstract', 'm', 'حاذق متقن لعمله.', { root: 'م-ه-ر', pattern: 'فَاعِل', isAdjective: true }),
+  n('مُخْلِص', 'مخلص', 'abstract', 'm', 'وفيّ صادق النية.', { root: 'خ-ل-ص', pattern: 'مُفْعِل', isAdjective: true }),
+  n('غَالٍ', 'غالي', 'abstract', 'm', 'ثمين مرتفع القيمة.', { root: 'غ-ل-و', pattern: 'فَاعِل', isAdjective: true, nounSubtype: 'manqus' }),
+  n('عَالٍ', 'عالي', 'abstract', 'm', 'مرتفع الشأن أو المكان.', { root: 'ع-ل-و', pattern: 'فَاعِل', isAdjective: true, nounSubtype: 'manqus' }),
+  n('مَاضٍ', 'ماضي', 'abstract', 'm', 'منقضٍ في الزمن السابق.', { root: 'م-ض-ي', pattern: 'فَاعِل', isAdjective: true, nounSubtype: 'manqus' }),
 ];
 
 export const OPEN_LEXICON_MAP: Record<string, OpenLexiconEntry> = {};

@@ -131,9 +131,14 @@ test('6. morphology splits proclitics and attached pronouns safely (بالمدر
 });
 
 test('7. returns low confidence for unknown/ambiguous prose and builds plain Arabic AI question without JSON', () => {
-  const unknown = analyzeWithLocalEngine('استنفر الجهابذة العباقرة السمندل');
+  const unknown = analyzeWithLocalEngine('غشمر برطيل خنزوان');
   assert.equal(unknown.confidence, 'low');
   assert.ok(unknown.ambiguities.length > 0);
+
+  // Phase 2: unseen استفعل verb + unseen ال-nouns are morphologically inferred (medium confidence with ambiguity note)
+  const inferred = analyzeWithLocalEngine('استنفر الجهابذة العباقرة السمندل');
+  assert.equal(inferred.confidence, 'medium');
+  assert.ok(inferred.ambiguities.length > 0);
 
   const ambiguous = analyzeWithLocalEngine('ضرب سقراط بطليموس');
   assert.equal(ambiguous.confidence, 'low');
@@ -176,3 +181,123 @@ test('9. distinguishes bare verb درس from definite noun الدرس', () => {
   assert.equal(verbal.entry.words[2].role, 'accusative');
   assert.match(verbal.entry.words[2].examSummary, /مفعول به/);
 });
+
+// ── PHASE 2 TESTS ───────────────────────────────────────────
+
+test('P2-1. parses اشترى الولد التفاح with weak past build rule and high confidence', () => {
+  const res = analyzeWithLocalEngine('اشترى الولد التفاح');
+  assert.equal(res.confidence, 'high');
+  assert.equal(res.entry.words.length, 3);
+
+  const [ishtara, walad, tuffah] = res.entry.words;
+  assert.match(ishtara.examSummary, /فعل ماضٍ مبني على الفتح المقدّر على الألف/);
+  assert.match(ishtara.examSummary, /التعذّر/);
+  assert.equal(walad.role, 'nominative');
+  assert.match(walad.examSummary, /فاعل مرفوع/);
+  assert.match(walad.examSummary, /الضمة الظاهرة/);
+  assert.equal(tuffah.role, 'accusative');
+  assert.match(tuffah.examSummary, /مفعول به منصوب/);
+  assert.match(tuffah.examSummary, /الفتحة الظاهرة/);
+});
+
+test('P2-2. resolves animacy word-order flip in أكل التفاح الولد', () => {
+  const res = analyzeWithLocalEngine('أكل التفاح الولد');
+  assert.equal(res.confidence, 'high');
+  const [akala, tuffah, walad] = res.entry.words;
+  assert.match(akala.examSummary, /فعل ماضٍ/);
+  assert.equal(tuffah.role, 'accusative');
+  assert.match(tuffah.examSummary, /مفعول به مقدّم منصوب/);
+  assert.match(tuffah.reasoning, /تقدّم المفعول به/);
+  assert.equal(walad.role, 'nominative');
+  assert.match(walad.examSummary, /فاعل مؤخّر مرفوع/);
+});
+
+test('P2-3. infers unseen verb patterns and unseen ال-nouns without returning low confidence', () => {
+  const r1 = analyzeWithLocalEngine('اجتمع المديرون في القاعة');
+  assert.ok(r1.confidence === 'high' || r1.confidence === 'medium');
+  assert.match(r1.entry.words[0].examSummary, /فعل ماضٍ/);
+  assert.match(r1.entry.words[1].examSummary, /الواو لأنه جمع مذكر سالم/);
+  assert.match(r1.entry.words[3].examSummary, /اسم مجرور/);
+
+  const r2 = analyzeWithLocalEngine('استخدم المهندس الحاسوب');
+  assert.ok(r2.confidence === 'high' || r2.confidence === 'medium');
+  assert.match(r2.entry.words[0].examSummary, /فعل ماضٍ/);
+  assert.equal(r2.entry.words[1].role, 'nominative');
+  assert.equal(r2.entry.words[2].role, 'accusative');
+
+  // Truly unseen افتعل verb + unseen ال noun
+  const r3 = analyzeWithLocalEngine('احتشد المتفرجون في الساحة');
+  assert.equal(r3.confidence, 'medium');
+  assert.match(r3.entry.words[0].examSummary, /فعل ماضٍ/);
+  assert.match(r3.entry.words[1].examSummary, /الواو لأنه جمع مذكر سالم/);
+  assert.match(r3.entry.words[3].examSummary, /اسم مجرور/);
+});
+
+test('P2-4. parses كان وأخواتها and إنّ وأخواتها including ما زال', () => {
+  const kana = analyzeWithLocalEngine('كان الجو جميلا');
+  assert.equal(kana.confidence, 'high');
+  assert.match(kana.entry.words[0].examSummary, /فعل ماضٍ ناقص ناسخ/);
+  assert.equal(kana.entry.words[1].role, 'nominative');
+  assert.match(kana.entry.words[1].examSummary, /اسم الفعل الناسخ مرفوع/);
+  assert.equal(kana.entry.words[2].role, 'accusative');
+  assert.match(kana.entry.words[2].examSummary, /خبر الفعل الناسخ منصوب/);
+
+  const inna = analyzeWithLocalEngine('إن العلم نور');
+  assert.equal(inna.confidence, 'high');
+  assert.match(inna.entry.words[0].examSummary, /حرف توكيد ونصب/);
+  assert.equal(inna.entry.words[1].role, 'accusative');
+  assert.match(inna.entry.words[1].examSummary, /اسم الحرف الناسخ منصوب/);
+  assert.equal(inna.entry.words[2].role, 'nominative');
+  assert.match(inna.entry.words[2].examSummary, /خبر الحرف الناسخ مرفوع/);
+
+  const mazala = analyzeWithLocalEngine('ما زال الطالب مجتهدا');
+  assert.equal(mazala.entry.words[2].role, 'nominative');
+  assert.match(mazala.entry.words[2].examSummary, /اسم الفعل الناسخ مرفوع/);
+  assert.equal(mazala.entry.words[3].role, 'accusative');
+  assert.match(mazala.entry.words[3].examSummary, /خبر الفعل الناسخ منصوب/);
+});
+
+test('P2-5. parses subjunctive and jussive present verbs including weak apocopated jussive', () => {
+  const subj = analyzeWithLocalEngine('لن يسافر الطالب غدا');
+  assert.match(subj.entry.words[1].examSummary, /فعل مضارع منصوب/);
+  assert.match(subj.entry.words[1].examSummary, /الفتحة الظاهرة/);
+  assert.equal(subj.entry.words[2].role, 'nominative');
+
+  const juss = analyzeWithLocalEngine('لم يذهب أحمد إلى السوق');
+  assert.match(juss.entry.words[1].examSummary, /فعل مضارع مجزوم/);
+  assert.match(juss.entry.words[1].examSummary, /السكون/);
+  assert.match(juss.entry.words[2].examSummary, /ممنوع من الصرف/);
+
+  const weakJuss = analyzeWithLocalEngine('لم يمشِ الطالب');
+  assert.match(weakJuss.entry.words[1].examSummary, /فعل مضارع مجزوم/);
+  assert.match(weakJuss.entry.words[1].examSummary, /حذف حرف العلة/);
+});
+
+test('P2-6. parses dual (الألف/الياء) and sound feminine plural (الكسرة نيابةً عن الفتحة)', () => {
+  const dual = analyzeWithLocalEngine('قرأ الطالبان كتابين');
+  assert.equal(dual.entry.words[1].role, 'nominative');
+  assert.match(dual.entry.words[1].examSummary, /الألف لأنه مثنى/);
+  assert.equal(dual.entry.words[2].role, 'accusative');
+  assert.match(dual.entry.words[2].examSummary, /الياء لأنه مثنى/);
+
+  const fem = analyzeWithLocalEngine('رأت المعلمات الطالبات');
+  assert.match(fem.entry.words[0].examSummary, /الفتح المقدّر على الألف المحذوفة/);
+  assert.match(fem.entry.words[0].examSummary, /تاء/);
+  assert.equal(fem.entry.words[1].role, 'nominative');
+  assert.match(fem.entry.words[1].examSummary, /الضمة الظاهرة/);
+  assert.equal(fem.entry.words[2].role, 'accusative');
+  assert.match(fem.entry.words[2].examSummary, /الكسرة نيابةً عن الفتحة لأنه جمع مؤنث سالم/);
+});
+
+test('P2-7. handles defective nouns (مقصور/منقوص), Five Nouns, and attached pronouns on verbs', () => {
+  const manqus = analyzeWithLocalEngine('حكم القاضي بالعدل');
+  assert.match(manqus.entry.words[1].examSummary, /الضمة المقدّرة على الياء للثقل/);
+
+  const maqsur = analyzeWithLocalEngine('دخل الفتى المستشفى');
+  assert.match(maqsur.entry.words[1].examSummary, /الضمة المقدّرة على الألف/);
+  assert.match(maqsur.entry.words[2].examSummary, /الفتحة المقدّرة على الألف/);
+
+  const objPro = analyzeWithLocalEngine('أكلها الولد');
+  assert.match(objPro.entry.words[0].examSummary, /في محل نصب مفعول به/);
+});
+

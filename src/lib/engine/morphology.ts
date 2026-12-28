@@ -2,9 +2,12 @@ import { normalizeArabic } from '../arabicNormalize';
 import {
   CLOSED_CLASS_MAP,
   DIPTOTE_SET,
+  FIVE_NOUNS_MAP,
   OPEN_LEXICON_MAP,
+  type Animacy,
   type ClosedClassEntry,
   type OpenLexiconEntry,
+  type Transitivity,
 } from './lexiconTables';
 
 export type NumberCategory =
@@ -13,6 +16,16 @@ export type NumberCategory =
   | 'sound_masc_plural'
   | 'sound_fem_plural'
   | 'unknown';
+
+export type NounSubtype = 'regular' | 'maqsur' | 'manqus' | 'five_nouns';
+
+export type WeakVerbType =
+  | 'none'
+  | 'past_alif'        // اشترى, مشى, دعا
+  | 'past_alif_ta'     // رأت, اشترت, مشت (تاء التأنيث بعد ألف محذوفة)
+  | 'present_alif'     // يسعى, يرى, يخشى
+  | 'present_waw_ya'   // يدعو, يمشي, يشتري
+  | 'jussive_apocopated'; // يمشِ, يدعُ, يسعَ, يرَ
 
 export interface ProcliticSegment {
   text: string;
@@ -24,7 +37,7 @@ export interface ProcliticSegment {
 export interface EncliticSegment {
   text: string;
   normalized: string;
-  role: 'pronoun_possessive_or_obj' | 'subject_pronoun' | 'verb_ending';
+  role: 'pronoun_possessive_or_obj' | 'subject_pronoun' | 'feminine_ta' | 'verb_ending';
   label: string;
 }
 
@@ -38,180 +51,121 @@ export interface MorphAnalysis {
   hasPrepositionPrefix: boolean;
   hasConjunctionPrefix: boolean;
   numberCategory: NumberCategory;
+  nounSubtype: NounSubtype;
+  fiveNounCase?: 'nominative' | 'accusative' | 'genitive';
   isDiptote: boolean;
   diptoteReason?: string;
-  /** True when form is a present-tense verb prefix match against mini-lexicon */
+  hasTanweenFath: boolean;
+  hasTanweenDamm: boolean;
+  hasTanweenKasr: boolean;
+  /** True when word ends with unvocalized accusative tanween alif heuristic (e.g. جميلا) */
+  looksAccusativeTanweenAlif: boolean;
+  /** True when form is a present-tense verb */
   isInferredPresentVerb: boolean;
   inferredPresentPrefix?: string;
-  /** True if stem matched a closed-class table entry */
+  isFiveVerbs: boolean;
+  weakVerbType: WeakVerbType;
+  /** True when word is a past verb with feminine تاء التأنيث الساكنة (e.g. رأت, قرأت) */
+  hasFeminineTa: boolean;
+  /** True when verb or noun was recognized by morphological pattern rather than lexicon */
+  inferredByPattern: boolean;
+  inferredPatternLabel?: string;
+  inferredWordClass?: 'noun' | 'verb';
+  inferredTransitivity?: Transitivity;
+  inferredAnimacy?: Animacy;
+  genderHint?: 'm' | 'f';
   closedClass?: ClosedClassEntry;
-  /** True if stem matched an open-class mini-lexicon entry */
   lexicon?: OpenLexiconEntry;
 }
 
-// Words whose leading و/ف/ب/ل/ك are root letters and must NOT be stripped
 const NO_STRIP_INITIAL = new Set([
-  'و',
-  'في',
-  'فوق',
-  'فهم',
-  'فاز',
-  'فتح',
-  'فصل',
-  'فاطمه',
-  'فعل',
-  'فرح',
-  'فكر',
-  'فقر',
-  'فقد',
-  'فقط',
-  'فرق',
-  'فرص',
-  'فم',
-  'فجر',
-  'فندق',
-  'بنت',
-  'بيت',
-  'باب',
-  'بدا',
-  'بني',
-  'بين',
-  'بل',
-  'بات',
-  'بحر',
-  'بلد',
-  'بعد',
-  'بعض',
-  'بقي',
-  'بطيء',
-  'برج',
-  'بستان',
-  'كبير',
-  'كثير',
-  'كريم',
-  'كتاب',
-  'كتب',
-  'كان',
-  'كيف',
-  'كي',
-  'كل',
-  'كلا',
-  'كلام',
-  'كلمه',
-  'كرسي',
-  'كره',
-  'كسر',
-  'كشف',
-  'كوكب',
-  'لعب',
-  'لكن',
-  'ليس',
-  'ليت',
-  'لعل',
-  'لم',
-  'لما',
-  'لن',
-  'لا',
-  'ليل',
-  'لون',
-  'لسان',
-  'لذيذ',
-  'لوحه',
-  'ولد',
-  'وقف',
-  'وصل',
-  'واسع',
-  'ورده',
-  'وقت',
-  'وجه',
-  'وطن',
-  'ورق',
-  'وجد',
-  'وعد',
-  'وزن',
-  'وضع',
-  'وادي',
+  'و', 'في', 'فوق', 'فهم', 'فاز', 'فتح', 'فصل', 'فاطمه', 'فعل', 'فرح', 'فكر', 'فقر', 'فقد', 'فقط',
+  'فرق', 'فرص', 'فم', 'فجر', 'فندق', 'فطور', 'فلاح', 'فتي', 'فراشه', 'فيل',
+  'بنت', 'بيت', 'باب', 'بدا', 'بني', 'بين', 'بل', 'بات', 'بحر', 'بلد', 'بعد', 'بعض', 'بقي', 'بطيء',
+  'برج', 'بستان', 'برتقال', 'بقره', 'باع', 'بكي', 'بحث', 'بغداد', 'بارد', 'بعيد', 'بلد', 'بنك',
+  'كبير', 'كثير', 'كريم', 'كتاب', 'كتب', 'كان', 'كيف', 'كي', 'كل', 'كلا', 'كلام', 'كلمه', 'كرسي',
+  'كره', 'كسر', 'كشف', 'كوكب', 'كلب', 'كاتب', 'كثيره', 'كبيره', 'كوب',
+  'لعب', 'لكن', 'ليس', 'ليت', 'لعل', 'لم', 'لما', 'لن', 'لا', 'ليل', 'لون', 'لسان', 'لذيذ', 'لوحه',
+  'لحم', 'لغه', 'لاعب', 'ليلي', 'ليلا', 'لحظه',
+  'ولد', 'وقف', 'وصل', 'واسع', 'ورده', 'وقت', 'وجه', 'وطن', 'ورق', 'ورقه', 'وجد', 'وعد', 'وزن',
+  'وضع', 'وادي', 'واجب', 'وحده', 'وزير', 'وفاء',
 ]);
 
-// Words ending in ان / ين that are NOT duals or sound masculine plurals
+// Words starting with ت/ي/ن/أ that are NOUNS (or past verbs), NOT present-tense verbs
+const NO_PRESENT_WORDS = new Set([
+  'تفاح', 'تفاحه', 'تلميذ', 'تلميذه', 'تلاميذ', 'تاريخ', 'تجاره', 'تمر', 'تين', 'تراب', 'تاجر',
+  'تقرير', 'تربيه', 'تعليم', 'تدريب', 'تعبير', 'تفكير', 'تنظيم', 'تصوير', 'تلوين', 'تركيب',
+  'تشجيع', 'تحقيق', 'تحديث', 'تحسين', 'تحميل', 'تطوير', 'تعاون', 'تلفاز', 'تذكره',
+  'يوم', 'يد', 'يمين', 'يسار', 'ياسمين', 'يقين', 'يوسف', 'يعقوب', 'ينبوع', 'اليوم',
+  'نهر', 'نور', 'نجم', 'نار', 'نفس', 'ناس', 'نوم', 'نبات', 'نحله', 'نجاح', 'نافذه', 'نمر',
+  'نصيحه', 'نظافه', 'نهايه', 'نسيم', 'نخل', 'نخله', 'نظام', 'نتيجه', 'نعمه', 'نقطه', 'نصف',
+  'احمد', 'ارض', 'اب', 'ام', 'اخ', 'اخت', 'اسد', 'امل', 'ارز', 'استاذ', 'اسبوع', 'امام', 'امس',
+  'امر', 'اصل', 'اثر', 'امانه', 'اخلاق', 'اطفال', 'اقلام', 'ابواب', 'اشجار', 'انهار', 'اوراق',
+  'امتحان', 'انسان', 'امراه', 'اخذ', 'اكل', 'اغلق', 'اعطي', 'انحي', 'انهي', 'ارسل', 'اصلح',
+  'احب', 'اجاب', 'اضحي', 'امسي', 'اصبح', 'ابراهيم', 'اسماعيل', 'اسحاق', 'اخطاء', 'احمر', 'اخضر',
+  'ازرق', 'اصفر', 'ابيض', 'اسود', 'اكبر', 'اصغر', 'اجمل', 'افضل', 'اعظم', 'احسن', 'امير', 'امين',
+]);
+
 const DUAL_PLURAL_EXCEPTIONS = new Set([
-  'انسان',
-  'مكان',
-  'زمان',
-  'لسان',
-  'عنوان',
-  'ميدان',
-  'بستان',
-  'فستان',
-  'برهان',
-  'سلطان',
-  'رمضان',
-  'شعبان',
-  'عثمان',
-  'لبنان',
-  'عمان',
-  'قران',
-  'بيان',
-  'امان',
-  'ايمان',
-  'احسان',
-  'الوان',
-  'اخوان',
-  'جدران',
-  'بنيان',
-  'عين',
-  'دين',
-  'حين',
-  'طين',
-  'بين',
-  'اين',
-  'لين',
-  'مسكين',
-  'سكين',
-  'يمين',
-  'يقين',
-  'حنين',
-  'رنين',
-  'امين',
-  'متين',
-  'حزين',
-  'سمين',
-  'ثمين',
-  'مبين',
-  'قانون',
-  'زيتون',
-  'فنون',
-  'عيون',
-  'ظنون',
-  'جنون',
-  'سكون',
-  'لون',
-  'كون',
-  'دون',
-  'عون',
-  'صون',
-  'نون',
-  'قرون',
-  'بطون',
-  'مديون',
+  'انسان', 'مكان', 'زمان', 'لسان', 'عنوان', 'ميدان', 'بستان', 'فستان', 'برهان', 'سلطان',
+  'رمضان', 'شعبان', 'عثمان', 'لبنان', 'عمان', 'قران', 'بيان', 'امان', 'ايمان', 'احسان',
+  'الوان', 'اخوان', 'جدران', 'بنيان', 'امتحان', 'حصان', 'ميزان', 'حيوان', 'فرحان', 'تعبان',
+  'عين', 'دين', 'حين', 'طين', 'بين', 'اين', 'لين', 'مسكين', 'سكين', 'يمين', 'يقين', 'حنين',
+  'رنين', 'امين', 'متين', 'حزين', 'سمين', 'ثمين', 'مبين', 'تين', 'حين', 'فلسطين', 'برلين',
+  'قانون', 'زيتون', 'فنون', 'عيون', 'ظنون', 'جنون', 'سكون', 'لون', 'كون', 'دون', 'عون', 'صون',
+  'نون', 'قرون', 'بطون', 'مديون', 'مضمون', 'صابون', 'ليمون', 'بالون', 'قارون', 'هارون',
 ]);
 
-// Words ending in ات that are NOT sound feminine plurals
 const FEM_PLURAL_EXCEPTIONS = new Set([
-  'نبات',
-  'حياه',
-  'مات',
-  'فات',
-  'بات',
-  'ذات',
-  'ميقات',
-  'فرات',
-  'ثبات',
-  'شتات',
-  'فتاه',
+  'نبات', 'حياه', 'مات', 'فات', 'بات', 'ذات', 'ميقات', 'فرات', 'ثبات', 'شتات', 'فتاه', 'صلاه', 'زكاه',
 ]);
 
-// Common verb stems whose normal form starts with a consonant we might check after ي/ت/ن/أ
+// Known nouns ending in ي (منقوص)
+const MANQUS_NOUNS = new Set([
+  'قاضي', 'ساعي', 'داعي', 'راعي', 'وادي', 'نادي', 'محامي', 'شادي', 'هادي', 'ماضي', 'تالي',
+  'عالي', 'غالي', 'خالي', 'باقي', 'صافي', 'راضي', 'حامي', 'رامي', 'باني', 'ناجي', 'سامي',
+  'مباني', 'معاني', 'اغاني', 'ثواني', 'اماني', 'مقاهي', 'مواني', 'ليالي', 'اعالي', 'نواحي',
+]);
+
+// Apocopated weak jussive stems: e.g. يمشِ -> يمشي, يدعُ -> يدعو, يسعَ -> يسعى, يرَ -> يرى
+const APOCOPATED_WEAK_MAP: Record<string, { fullPresent: string; basePastNorm: string; root: string; meaning: string; transitivity: Transitivity }> = {
+  يمش: { fullPresent: 'يَمْشِي', basePastNorm: 'مشي', root: 'م-ش-ي', meaning: 'سار على قدميه.', transitivity: 'intransitive' },
+  تمش: { fullPresent: 'تَمْشِي', basePastNorm: 'مشي', root: 'م-ش-ي', meaning: 'سارت على قدميها.', transitivity: 'intransitive' },
+  نمش: { fullPresent: 'نَمْشِي', basePastNorm: 'مشي', root: 'م-ش-ي', meaning: 'نسير على أقدامنا.', transitivity: 'intransitive' },
+  يدع: { fullPresent: 'يَدْعُو', basePastNorm: 'دعا', root: 'د-ع-و', meaning: 'نادى أو دعا.', transitivity: 'transitive' },
+  تدع: { fullPresent: 'تَدْعُو', basePastNorm: 'دعا', root: 'د-ع-و', meaning: 'تدعو.', transitivity: 'transitive' },
+  يسع: { fullPresent: 'يَسْعَى', basePastNorm: 'سعي', root: 'س-ع-ي', meaning: 'جدّ واجتهد ومشى.', transitivity: 'intransitive' },
+  تسع: { fullPresent: 'تَسْعَى', basePastNorm: 'سعي', root: 'س-ع-ي', meaning: 'تسعى.', transitivity: 'intransitive' },
+  ير: { fullPresent: 'يَرَى', basePastNorm: 'راي', root: 'ر-أ-ي', meaning: 'أبصر بعينه أو أدرك.', transitivity: 'transitive' },
+  تر: { fullPresent: 'تَرَى', basePastNorm: 'راي', root: 'ر-أ-ي', meaning: 'ترى.', transitivity: 'transitive' },
+  يرم: { fullPresent: 'يَرْمِي', basePastNorm: 'رمي', root: 'ر-م-ي', meaning: 'ألقى وقذف.', transitivity: 'transitive' },
+  يبن: { fullPresent: 'يَبْنِي', basePastNorm: 'بني', root: 'ب-ن-ي', meaning: 'شيّد وأقام.', transitivity: 'transitive' },
+  يقض: { fullPresent: 'يَقْضِي', basePastNorm: 'قضي', root: 'ق-ض-ي', meaning: 'حكم أو أمضى.', transitivity: 'transitive' },
+  يجر: { fullPresent: 'يَجْرِي', basePastNorm: 'جري', root: 'ج-ر-ي', meaning: 'أسرع في السير أو سال.', transitivity: 'intransitive' },
+  يبك: { fullPresent: 'يَبْكِي', basePastNorm: 'بكي', root: 'ب-ك-ي', meaning: 'ذرفت عيناه الدمع.', transitivity: 'intransitive' },
+  يخش: { fullPresent: 'يَخْشَى', basePastNorm: 'خشي', root: 'خ-ش-ي', meaning: 'خاف وأشفق.', transitivity: 'transitive' },
+  يرض: { fullPresent: 'يَرْضَى', basePastNorm: 'رضي', root: 'ر-ض-ي', meaning: 'قبل واطمأن.', transitivity: 'intransitive' },
+  ينم: { fullPresent: 'يَنْمُو', basePastNorm: 'نما', root: 'ن-م-و', meaning: 'كبر وازداد.', transitivity: 'intransitive' },
+  يشتر: { fullPresent: 'يَشْتَرِي', basePastNorm: 'اشتري', root: 'ش-ر-ي', meaning: 'اقتنى الشيء بمال.', transitivity: 'transitive' },
+};
+
+// Weak past verbs conjugated with feminine تاء التأنيث الساكنة (الف محذوفة)
+const PAST_WEAK_FEM_TA_MAP: Record<string, string> = {
+  رات: 'راي',
+  مشت: 'مشي',
+  رمت: 'رمي',
+  دعت: 'دعا',
+  سعت: 'سعي',
+  قضت: 'قضي',
+  بكت: 'بكي',
+  جرت: 'جري',
+  اشترت: 'اشتري',
+  انهت: 'انهي',
+  اعطت: 'اعطي',
+  نمت: 'نما',
+};
+
+// Cache normalized present-tense forms from the lexicon
 const PRESENT_TO_PAST_CACHE = new Map<string, OpenLexiconEntry>();
 for (const entry of Object.values(OPEN_LEXICON_MAP)) {
   if (entry.wordClass === 'verb' && entry.presentForm) {
@@ -222,6 +176,7 @@ for (const entry of Object.values(OPEN_LEXICON_MAP)) {
       ...entry,
       surface: entry.verbEntry.surface,
       wordClass: 'verb',
+      transitivity: entry.verbEntry.transitivity,
       transitive: entry.verbEntry.transitive,
       presentForm: entry.verbEntry.presentForm,
       pattern: entry.verbEntry.pattern,
@@ -231,72 +186,235 @@ for (const entry of Object.values(OPEN_LEXICON_MAP)) {
 }
 
 function lookupStem(stem: string): OpenLexiconEntry | undefined {
-  if (OPEN_LEXICON_MAP[stem]) return OPEN_LEXICON_MAP[stem];
-  // Restore ه -> ة equivalence already folded by normalizeArabic
-  return undefined;
+  return OPEN_LEXICON_MAP[stem];
 }
 
-/**
- * Resolve bare stem or present-tense verb stem against the mini-lexicon.
- */
 function resolveLexiconStem(stem: string): {
   lexicon?: OpenLexiconEntry;
   isPresentVerb: boolean;
   presentPrefix?: string;
+  weakVerbType: WeakVerbType;
 } {
-  if (!stem) return { isPresentVerb: false };
+  if (!stem) return { isPresentVerb: false, weakVerbType: 'none' };
 
-  // Special case: الله
   if (stem === 'الله' || stem === 'لله') {
-    return { lexicon: OPEN_LEXICON_MAP['الله'], isPresentVerb: false };
+    return { lexicon: OPEN_LEXICON_MAP['الله'], isPresentVerb: false, weakVerbType: 'none' };
   }
 
   // Exact match
   const direct = lookupStem(stem);
-  if (direct) return { lexicon: direct, isPresentVerb: false };
-
-  // Present tense verb match (e.g. يكتب, تكتب, نكتب, اكتب)
-  const exactPresent = PRESENT_TO_PAST_CACHE.get(stem);
-  if (exactPresent) {
-    return { lexicon: exactPresent, isPresentVerb: true, presentPrefix: stem[0] };
+  if (direct) {
+    let weakVerbType: WeakVerbType = 'none';
+    if (direct.wordClass === 'verb' && (direct.normalized.endsWith('ي') || direct.normalized.endsWith('ا'))) {
+      weakVerbType = 'past_alif';
+    }
+    return { lexicon: direct, isPresentVerb: false, weakVerbType };
   }
 
-  // Heuristic for triliteral present tense: [يتنا] + 3-letter root stem (e.g., يكتب -> كتب)
-  if (stem.length === 4 && /^[يتنا]/.test(stem)) {
+  // Exact present tense form in lexicon
+  const exactPresent = PRESENT_TO_PAST_CACHE.get(stem);
+  if (exactPresent) {
+    const rawPres = exactPresent.presentForm || '';
+    const weakVerbType: WeakVerbType =
+      rawPres.endsWith('ى') || (stem.endsWith('ي') && normalizeArabic(rawPres).endsWith('ي') && /[\u064E]ى$/.test(rawPres))
+        ? 'present_alif'
+        : rawPres.endsWith('و') || rawPres.endsWith('ي')
+        ? 'present_waw_ya'
+        : 'none';
+    // Better check directly on vocalized presentForm
+    const finalWeak: WeakVerbType = rawPres.includes('ى')
+      ? 'present_alif'
+      : rawPres.endsWith('و') || rawPres.endsWith('ي')
+      ? 'present_waw_ya'
+      : weakVerbType;
+    return { lexicon: exactPresent, isPresentVerb: true, presentPrefix: stem[0], weakVerbType: finalWeak };
+  }
+
+  // Weak apocopated jussive form (e.g., يمشِ, يدعُ, يسعَ, يرَ)
+  const apoc = APOCOPATED_WEAK_MAP[stem];
+  if (apoc) {
+    const baseLex = OPEN_LEXICON_MAP[apoc.basePastNorm];
+    return {
+      lexicon: baseLex || {
+        surface: apoc.fullPresent,
+        normalized: stem,
+        wordClass: 'verb',
+        transitivity: apoc.transitivity,
+        transitive: apoc.transitivity !== 'intransitive',
+        presentForm: apoc.fullPresent,
+        root: apoc.root,
+        meaning: apoc.meaning,
+      },
+      isPresentVerb: true,
+      presentPrefix: stem[0],
+      weakVerbType: 'jussive_apocopated',
+    };
+  }
+
+  // Weak past feminine (e.g., رأت -> رأى, اشترت -> اشترى)
+  const weakFemPastKey = PAST_WEAK_FEM_TA_MAP[stem];
+  if (weakFemPastKey && OPEN_LEXICON_MAP[weakFemPastKey]) {
+    return {
+      lexicon: OPEN_LEXICON_MAP[weakFemPastKey],
+      isPresentVerb: false,
+      weakVerbType: 'past_alif_ta',
+    };
+  }
+
+  // Heuristic for triliteral present tense: [يتنا] + 3-letter root stem (e.g. يكتب -> كتب)
+  if (stem.length === 4 && /^[يتنا]/.test(stem) && !NO_PRESENT_WORDS.has(stem)) {
     const rest = stem.slice(1);
     const base = lookupStem(rest);
     if (base && (base.wordClass === 'verb' || base.verbEntry)) {
+      const targetVerb = base.verbEntry
+        ? {
+            ...base,
+            surface: base.verbEntry.surface,
+            wordClass: 'verb' as const,
+            transitivity: base.verbEntry.transitivity,
+            transitive: base.verbEntry.transitive,
+            pattern: base.verbEntry.pattern,
+            meaning: base.verbEntry.meaning,
+          }
+        : base;
+      const weakVerbType: WeakVerbType = targetVerb.presentForm?.includes('ى')
+        ? 'present_alif'
+        : rest.endsWith('ي') || rest.endsWith('و')
+        ? 'present_waw_ya'
+        : 'none';
       return {
-        lexicon: base.verbEntry
-          ? {
-              ...base,
-              surface: base.verbEntry.surface,
-              wordClass: 'verb',
-              transitive: base.verbEntry.transitive,
-              pattern: base.verbEntry.pattern,
-              meaning: base.verbEntry.meaning,
-            }
-          : base,
+        lexicon: targetVerb,
         isPresentVerb: true,
         presentPrefix: stem[0],
+        weakVerbType,
       };
     }
   }
 
-  // Noun stem with تاء مربوطة converted to ت when attached to a pronoun (مدرست -> مدرسه)
+  // Noun stem with تاء مربوطة converted to ت before attached pronoun (مدرست -> مدرسه)
   if (stem.endsWith('ت')) {
     const withHa = stem.slice(0, -1) + 'ه';
     const haHit = lookupStem(withHa);
-    if (haHit) return { lexicon: haHit, isPresentVerb: false };
+    if (haHit) return { lexicon: haHit, isPresentVerb: false, weakVerbType: 'none' };
   }
 
-  return { isPresentVerb: false };
+  return { isPresentVerb: false, weakVerbType: 'none' };
 }
 
 /**
- * Segment proclitics (و، ف، ب، ل، ك، لل -> ل + ال، ال) safely without stripping
- * root letters or closed-class words.
+ * Infer verb pattern for unseen words NOT present in lexiconTables.ts.
  */
+function inferUnseenVerbPattern(rawSurface: string, normalized: string): {
+  isVerb: boolean;
+  isPresent: boolean;
+  patternLabel?: string;
+  transitivity?: Transitivity;
+  weakVerbType: WeakVerbType;
+} {
+  if (!normalized || normalized.length < 3) {
+    return { isVerb: false, isPresent: false, weakVerbType: 'none' };
+  }
+  if (NO_PRESENT_WORDS.has(normalized) || CLOSED_CLASS_MAP[normalized]) {
+    return { isVerb: false, isPresent: false, weakVerbType: 'none' };
+  }
+  if (normalized.startsWith('ال') || normalized.endsWith('ه') || rawSurface.endsWith('ة')) {
+    return { isVerb: false, isPresent: false, weakVerbType: 'none' };
+  }
+  // Tanween strictly marks a noun, never a verb
+  if (/[\u064B\u064C\u064D]/.test(rawSurface)) {
+    return { isVerb: false, isPresent: false, weakVerbType: 'none' };
+  }
+
+  // Check raw weak ending (ى vs ا)
+  const rawEndsAlifMaqsura = /ى[\u064B-\u065F]*$/.test(rawSurface);
+
+  // 1. اسْتَفْعَلَ (length 6, starts with است)
+  if (normalized.startsWith('است') && normalized.length === 6) {
+    return {
+      isVerb: true,
+      isPresent: false,
+      patternLabel: 'اسْتَفْعَلَ',
+      transitivity: 'transitive',
+      weakVerbType: rawEndsAlifMaqsura || normalized.endsWith('ي') ? 'past_alif' : 'none',
+    };
+  }
+
+  // 2. افْتَعَلَ / افْتَعَى (length 5, starts with ا, 3rd letter ت)
+  if (normalized.length === 5 && normalized[0] === 'ا' && normalized[2] === 'ت') {
+    const isWeak = rawEndsAlifMaqsura || normalized.endsWith('ا');
+    return {
+      isVerb: true,
+      isPresent: false,
+      patternLabel: isWeak ? 'افْتَعَى' : 'افْتَعَلَ',
+      transitivity: isWeak ? 'transitive' : 'intransitive',
+      weakVerbType: isWeak ? 'past_alif' : 'none',
+    };
+  }
+
+  // 3. انْفَعَلَ (length 5, starts with ان, 3rd != ت)
+  if (normalized.length === 5 && normalized.startsWith('ان') && normalized[2] !== 'ت') {
+    return {
+      isVerb: true,
+      isPresent: false,
+      patternLabel: 'انْفَعَلَ',
+      transitivity: 'intransitive',
+      weakVerbType: rawEndsAlifMaqsura ? 'past_alif' : 'none',
+    };
+  }
+
+  // 4. تَفَاعَلَ (length 5, starts with ت, 3rd letter ا)
+  if (normalized.length === 5 && normalized[0] === 'ت' && normalized[2] === 'ا') {
+    return {
+      isVerb: true,
+      isPresent: false,
+      patternLabel: 'تَفَاعَلَ',
+      transitivity: 'intransitive',
+      weakVerbType: rawEndsAlifMaqsura ? 'past_alif' : 'none',
+    };
+  }
+
+  // 5. Present tense unseen verb prefixes: يست / يفت / ينف / يتـ / تست / نست / يـ / تـ / نـ / أـ
+  if (
+    /^[يتنا]ست/.test(normalized) &&
+    normalized.length >= 6 &&
+    !NO_PRESENT_WORDS.has(normalized)
+  ) {
+    return {
+      isVerb: true,
+      isPresent: true,
+      patternLabel: 'يَسْتَفْعِلُ',
+      transitivity: 'transitive',
+      weakVerbType: rawEndsAlifMaqsura ? 'present_alif' : normalized.endsWith('ي') || normalized.endsWith('و') ? 'present_waw_ya' : 'none',
+    };
+  }
+
+  if (
+    /^[يتن](?:ت|ن)/.test(normalized) &&
+    normalized.length >= 5 &&
+    !normalized.endsWith('ات') &&
+    !normalized.endsWith('ون')
+  ) {
+    return {
+      isVerb: true,
+      isPresent: true,
+      patternLabel: 'فعل مضارع',
+      weakVerbType: rawEndsAlifMaqsura ? 'present_alif' : normalized.endsWith('ي') || normalized.endsWith('و') ? 'present_waw_ya' : 'none',
+    };
+  }
+
+  // 6. Past weak 3-letter verb ending strictly in ى (مشى, رمى, سعى, بنى, قضى, جرى)
+  if (normalized.length === 3 && rawEndsAlifMaqsura) {
+    return {
+      isVerb: true,
+      isPresent: false,
+      patternLabel: 'فَعَلَ (معتل الآخر)',
+      weakVerbType: 'past_alif',
+    };
+  }
+
+  return { isVerb: false, isPresent: false, weakVerbType: 'none' };
+}
+
 function stripProclitics(word: string): {
   proclitics: ProcliticSegment[];
   stem: string;
@@ -310,9 +428,9 @@ function stripProclitics(word: string): {
   let hasPrepositionPrefix = false;
   let hasConjunctionPrefix = false;
 
-  // Guard: if word is already exact closed-class or open-lexicon (including الله / الذي / التي), don't strip
   if (
     CLOSED_CLASS_MAP[stem] ||
+    FIVE_NOUNS_MAP[stem] ||
     OPEN_LEXICON_MAP[stem] ||
     PRESENT_TO_PAST_CACHE.has(stem)
   ) {
@@ -332,17 +450,17 @@ function stripProclitics(word: string): {
     !NO_STRIP_INITIAL.has(stem)
   ) {
     const rest = stem.slice(1);
-    // Safe to strip if rest starts with ال, is a closed-class word, is in lexicon, or starts with prepositions ب/ك/ل + ال
-    const restStartsDefOrPrep =
+    const restLooksValid =
       rest.startsWith('ال') ||
       rest.startsWith('لل') ||
       rest.startsWith('بال') ||
       rest.startsWith('كال') ||
       Boolean(CLOSED_CLASS_MAP[rest]) ||
+      Boolean(FIVE_NOUNS_MAP[rest]) ||
       Boolean(resolveLexiconStem(rest).lexicon) ||
       (rest.length >= 4 && /^[يتنا]/.test(rest) && Boolean(resolveLexiconStem(rest).lexicon));
 
-    if (restStartsDefOrPrep || stem.startsWith('وال') || stem.startsWith('فال')) {
+    if (restLooksValid || stem.startsWith('وال') || stem.startsWith('فال')) {
       const ch = stem[0];
       proclitics.push({
         text: ch,
@@ -355,20 +473,10 @@ function stripProclitics(word: string): {
     }
   }
 
-  // Special case: لل -> ل + ال (e.g., للمدرسة -> ل + ال + مدرسة)
+  // Special case: لل -> ل + ال
   if (stem.startsWith('لل') && stem.length >= 4 && !NO_STRIP_INITIAL.has(stem)) {
-    proclitics.push({
-      text: 'لِ',
-      normalized: 'ل',
-      role: 'preposition',
-      label: 'حرف جر',
-    });
-    proclitics.push({
-      text: 'ال',
-      normalized: 'ال',
-      role: 'definite',
-      label: 'أل التعريف',
-    });
+    proclitics.push({ text: 'لِ', normalized: 'ل', role: 'preposition', label: 'حرف جر' });
+    proclitics.push({ text: 'ال', normalized: 'ال', role: 'definite', label: 'أل التعريف' });
     hasPrepositionPrefix = true;
     hasDefiniteAl = true;
     stem = stem.slice(2);
@@ -386,8 +494,12 @@ function stripProclitics(word: string): {
     const rest = stem.slice(1);
     const shouldStrip =
       rest.startsWith('ال') ||
-      rest.length >= 3 && (Boolean(CLOSED_CLASS_MAP[rest]) || Boolean(resolveLexiconStem(rest).lexicon)) ||
-      (stem.length === 2 && (stem === 'به' || stem === 'له' || stem === 'بك' || stem === 'لك' || stem === 'بي' || stem === 'لي'));
+      (rest.length >= 3 &&
+        (Boolean(CLOSED_CLASS_MAP[rest]) ||
+          Boolean(FIVE_NOUNS_MAP[rest]) ||
+          Boolean(resolveLexiconStem(rest).lexicon))) ||
+      (stem.length === 2 &&
+        ['به', 'له', 'بك', 'لك', 'بي', 'لي'].includes(stem));
 
     if (shouldStrip) {
       const ch = stem[0];
@@ -402,16 +514,11 @@ function stripProclitics(word: string): {
     }
   }
 
-  // Special case: ال + word
+  // Step 3: definite article ال
   if (stem.startsWith('ال') && stem.length >= 4 && !CLOSED_CLASS_MAP[stem]) {
     const rest = stem.slice(2);
     if (rest.length >= 2) {
-      proclitics.push({
-        text: 'ال',
-        normalized: 'ال',
-        role: 'definite',
-        label: 'أل التعريف',
-      });
+      proclitics.push({ text: 'ال', normalized: 'ال', role: 'definite', label: 'أل التعريف' });
       hasDefiniteAl = true;
       stem = rest;
     }
@@ -430,6 +537,7 @@ const PRONOUN_SUFFIX_SPECS: Array<{
   { suffix: 'هن', label: 'ضمير متصل (جمع الغائبات)', role: 'pronoun_possessive_or_obj' },
   { suffix: 'هم', label: 'ضمير متصل (جمع الغائبين)', role: 'pronoun_possessive_or_obj' },
   { suffix: 'ها', label: 'ضمير متصل (مفردة غائبة)', role: 'pronoun_possessive_or_obj' },
+  { suffix: 'ني', label: 'ياء المتكلم (مفعول به)', role: 'pronoun_possessive_or_obj' },
   { suffix: 'نا', label: 'ضمير متصل (المتكلمين)', role: 'pronoun_possessive_or_obj' },
   { suffix: 'وا', label: 'واو الجماعة (ضمير رفع متصل)', role: 'subject_pronoun' },
   { suffix: 'ه', label: 'ضمير متصل (مفرد غائب)', role: 'pronoun_possessive_or_obj' },
@@ -439,24 +547,158 @@ const PRONOUN_SUFFIX_SPECS: Array<{
 ];
 
 function stripEnclitics(
+  rawSurface: string,
   stem: string,
   hasDefiniteAl: boolean
 ): {
   stem: string;
   enclitics: EncliticSegment[];
+  hasFeminineTa: boolean;
+  isFiveVerbs: boolean;
 } {
-  // Definite nouns (الـ...) do NOT take attached possessive pronouns
-  if (hasDefiniteAl) return { stem, enclitics: [] };
-  if (CLOSED_CLASS_MAP[stem] || OPEN_LEXICON_MAP[stem] || PRESENT_TO_PAST_CACHE.has(stem)) {
-    return { stem, enclitics: [] };
+  // Definite nouns do NOT take attached possessive pronouns, BUT they DO take dual/plural suffixes!
+  if (hasDefiniteAl) {
+    if (!DUAL_PLURAL_EXCEPTIONS.has(stem)) {
+      for (const suf of ['ون', 'ين', 'ان'] as const) {
+        if (stem.endsWith(suf) && stem.length >= 4) {
+          const candidate = stem.slice(0, -2);
+          const resolved = resolveLexiconStem(candidate);
+          if (resolved.lexicon || stem.length >= 5) {
+            return {
+              stem: resolved.lexicon ? candidate : stem,
+              enclitics: [
+                {
+                  text: suf,
+                  normalized: suf,
+                  role: 'verb_ending',
+                  label:
+                    suf === 'ان'
+                      ? 'ألف ونون (علامة المثنى)'
+                      : suf === 'ون'
+                      ? 'واو ونون (جمع المذكر السالم)'
+                      : 'ياء ونون (المثنى أو جمع المذكر السالم)',
+                },
+              ],
+              hasFeminineTa: false,
+              isFiveVerbs: false,
+            };
+          }
+        }
+      }
+    }
+
+    if (!FEM_PLURAL_EXCEPTIONS.has(stem) && stem.endsWith('ات') && stem.length >= 4) {
+      const candidate = stem.slice(0, -2);
+      const resolved = resolveLexiconStem(candidate).lexicon
+        ? resolveLexiconStem(candidate)
+        : resolveLexiconStem(candidate + 'ه');
+      return {
+        stem: resolved.lexicon ? candidate + 'ه' : stem,
+        enclitics: [
+          {
+            text: 'ات',
+            normalized: 'ات',
+            role: 'verb_ending',
+            label: 'ألف وتاء (جمع المؤنث السالم)',
+          },
+        ],
+        hasFeminineTa: false,
+        isFiveVerbs: false,
+      };
+    }
+
+    return { stem, enclitics: [], hasFeminineTa: false, isFiveVerbs: false };
   }
 
+  // Exact match check (except weak feminine past verbs like رأت/مشت/اشترت which we DO want to tag!)
+  if (PAST_WEAK_FEM_TA_MAP[stem]) {
+    return {
+      stem,
+      enclitics: [
+        {
+          text: 'تْ',
+          normalized: 'ت',
+          role: 'feminine_ta',
+          label: 'تاء التأنيث الساكنة',
+        },
+      ],
+      hasFeminineTa: true,
+      isFiveVerbs: false,
+    };
+  }
+
+  if (
+    CLOSED_CLASS_MAP[stem] ||
+    FIVE_NOUNS_MAP[stem] ||
+    OPEN_LEXICON_MAP[stem] ||
+    PRESENT_TO_PAST_CACHE.has(stem)
+  ) {
+    return { stem, enclitics: [], hasFeminineTa: false, isFiveVerbs: false };
+  }
+
+  // Check Five Verbs (الأفعال الخمسة): [يت]...ون / [يت]...ان / ت...ين
+  if (/^[يت]/.test(stem) && stem.length >= 5 && (stem.endsWith('ون') || stem.endsWith('ان'))) {
+    const baseStem = stem.slice(0, -2);
+    if (resolveLexiconStem(baseStem).isPresentVerb) {
+      return {
+        stem: baseStem,
+        enclitics: [
+          {
+            text: stem.slice(-2),
+            normalized: stem.slice(-2),
+            role: 'subject_pronoun',
+            label: stem.endsWith('ون') ? 'واو الجماعة (الأفعال الخمسة)' : 'ألف الاثنين (الأفعال الخمسة)',
+          },
+        ],
+        hasFeminineTa: false,
+        isFiveVerbs: true,
+      };
+    }
+  }
+
+  // Pronoun suffixes
   for (const spec of PRONOUN_SUFFIX_SPECS) {
     if (!stem.endsWith(spec.suffix)) continue;
     const candidate = stem.slice(0, -spec.suffix.length);
     if (candidate.length < 2) continue;
 
-    // Check if candidate matches a known lexicon word or present verb or closed-class preposition
+    // Distinguish explicit تاء الفاعل (تُ/تَ/تِ) from تاء التأنيث الساكنة (تْ)
+    if (spec.suffix === 'ت') {
+      const resolved = resolveLexiconStem(candidate);
+      if (resolved.lexicon && resolved.lexicon.wordClass === 'verb') {
+        const hasTaSukun = /تْ$/.test(rawSurface);
+        const hasTaVowel = /ت[\u064E\u064F\u0650]$/.test(rawSurface);
+        if (hasTaVowel && !hasTaSukun) {
+          return {
+            stem: candidate,
+            enclitics: [
+              {
+                text: rawSurface.slice(-2),
+                normalized: 'ت',
+                role: 'subject_pronoun',
+                label: 'تاء الفاعل (ضمير رفع متصل)',
+              },
+            ],
+            hasFeminineTa: false,
+            isFiveVerbs: false,
+          };
+        }
+        return {
+          stem: candidate,
+          enclitics: [
+            {
+              text: 'تْ',
+              normalized: 'ت',
+              role: 'feminine_ta',
+              label: 'تاء التأنيث الساكنة (أو تاء الفاعل حسب الضبط)',
+            },
+          ],
+          hasFeminineTa: hasTaSukun || !hasTaVowel,
+          isFiveVerbs: false,
+        };
+      }
+    }
+
     const resolved = resolveLexiconStem(candidate);
     if (resolved.lexicon) {
       return {
@@ -469,10 +711,12 @@ function stripEnclitics(
             label: spec.label,
           },
         ],
+        hasFeminineTa: false,
+        isFiveVerbs: false,
       };
     }
 
-    // Check for prepositional attached pronoun (e.g., منه، عنه، فيه، عليه، إليه)
+    // Prepositional attached pronouns (منه، عنه، فيه، عليه، إليه)
     if (
       ['من', 'عن', 'في', 'علي', 'الي', 'ب', 'ل'].includes(candidate) &&
       spec.role === 'pronoun_possessive_or_obj'
@@ -487,11 +731,13 @@ function stripEnclitics(
             label: spec.label,
           },
         ],
+        hasFeminineTa: false,
+        isFiveVerbs: false,
       };
     }
   }
 
-  // Handle safe stripping of dual/sound plural suffix for recognition when no pronoun matched
+  // Dual / sound masculine plural stripping (indefinite nouns like كتابين, معلمون, طالبان)
   if (!DUAL_PLURAL_EXCEPTIONS.has(stem)) {
     for (const suf of ['ون', 'ين', 'ان'] as const) {
       if (stem.endsWith(suf) && stem.length >= 4) {
@@ -510,20 +756,25 @@ function stripEnclitics(
                     ? 'ألف ونون (علامة المثنى)'
                     : suf === 'ون'
                     ? 'واو ونون (جمع المذكر السالم)'
-                    : 'ياء ونون (المثنى أو جمع المذكر السالم)',
+                    : resolved.lexicon.animacy === 'human'
+                    ? 'ياء ونون (جمع المذكر السالم أو المثنى)'
+                    : 'ياء ونون (علامة المثنى)',
               },
             ],
+            hasFeminineTa: false,
+            isFiveVerbs: false,
           };
         }
       }
     }
   }
 
-  // Sound feminine plural ات (e.g. طالبات -> طالبه)
+  // Sound feminine plural ات
   if (!FEM_PLURAL_EXCEPTIONS.has(stem) && stem.endsWith('ات') && stem.length >= 4) {
     const candidate = stem.slice(0, -2);
-    const resolved =
-      resolveLexiconStem(candidate).lexicon ? resolveLexiconStem(candidate) : resolveLexiconStem(candidate + 'ه');
+    const resolved = resolveLexiconStem(candidate).lexicon
+      ? resolveLexiconStem(candidate)
+      : resolveLexiconStem(candidate + 'ه');
     if (resolved.lexicon) {
       return {
         stem: candidate + 'ه',
@@ -535,43 +786,89 @@ function stripEnclitics(
             label: 'ألف وتاء (جمع المؤنث السالم)',
           },
         ],
+        hasFeminineTa: false,
+        isFiveVerbs: false,
       };
     }
   }
 
-  return { stem, enclitics: [] };
+  return { stem, enclitics: [], hasFeminineTa: false, isFiveVerbs: false };
 }
 
-export function detectNumberCategory(normalizedWord: string, enclitics: EncliticSegment[] = []): NumberCategory {
-  if (!normalizedWord) return 'unknown';
+export function detectNumberCategory(
+  rawSurface: string,
+  normalizedStemWord: string,
+  enclitics: EncliticSegment[] = [],
+  lexicon?: OpenLexiconEntry
+): NumberCategory {
+  if (!normalizedStemWord) return 'unknown';
 
   const hasSuffix = (s: string) => enclitics.some((e) => e.normalized === s);
   if (hasSuffix('ون')) return 'sound_masc_plural';
   if (hasSuffix('ان')) return 'dual';
   if (hasSuffix('ات')) return 'sound_fem_plural';
-  if (hasSuffix('ين')) return 'sound_masc_plural';
-
-  if (DUAL_PLURAL_EXCEPTIONS.has(normalizedWord)) return 'singular';
-  if (FEM_PLURAL_EXCEPTIONS.has(normalizedWord)) return 'singular';
-
-  if (normalizedWord.length >= 5 && normalizedWord.endsWith('ون')) {
+  if (hasSuffix('ين')) {
+    // Disambiguate -ين using explicit vocalization first, then animacy!
+    if (/\u064Eيْ?ن/.test(rawSurface)) return 'dual';
+    if (/\u0650ين/.test(rawSurface)) return 'sound_masc_plural';
+    if (lexicon && lexicon.animacy && lexicon.animacy !== 'human') {
+      return 'dual';
+    }
     return 'sound_masc_plural';
   }
-  if (normalizedWord.length >= 5 && normalizedWord.endsWith('ان')) {
+
+  if (DUAL_PLURAL_EXCEPTIONS.has(normalizedStemWord)) return 'singular';
+  if (FEM_PLURAL_EXCEPTIONS.has(normalizedStemWord)) return 'singular';
+
+  if (normalizedStemWord.length >= 5 && normalizedStemWord.endsWith('ون')) {
+    return 'sound_masc_plural';
+  }
+  if (normalizedStemWord.length >= 5 && normalizedStemWord.endsWith('ان')) {
     return 'dual';
   }
-  if (normalizedWord.length >= 5 && normalizedWord.endsWith('ين')) {
+  if (normalizedStemWord.length >= 5 && normalizedStemWord.endsWith('ين')) {
+    if (lexicon && lexicon.animacy && lexicon.animacy !== 'human') return 'dual';
     return 'sound_masc_plural';
   }
-  if (normalizedWord.length >= 4 && normalizedWord.endsWith('ات')) {
+  if (normalizedStemWord.length >= 4 && normalizedStemWord.endsWith('ات')) {
     return 'sound_fem_plural';
   }
   return 'singular';
 }
 
 export function analyzeMorphology(rawSurface: string): MorphAnalysis {
+  const hasTanweenFath = /\u064B/.test(rawSurface);
+  const hasTanweenDamm = /\u064C/.test(rawSurface);
+  const hasTanweenKasr = /\u064D/.test(rawSurface);
   const normalized = normalizeArabic(rawSurface);
-  const exactClosed = CLOSED_CLASS_MAP[normalized];
+  const rawEndsAlifMaqsura = /ى[\u064B-\u065F]*$/.test(rawSurface);
+
+  // Unvocalized accusative tanween alif (e.g., جميلا -> جميل, غدا -> غد)
+  const looksAccusativeTanweenAlif =
+    hasTanweenFath ||
+    (normalized.length >= 4 &&
+      normalized.endsWith('ا') &&
+      !rawEndsAlifMaqsura &&
+      !CLOSED_CLASS_MAP[normalized] &&
+      !OPEN_LEXICON_MAP[normalized] &&
+      Boolean(OPEN_LEXICON_MAP[normalized.slice(0, -1)]));
+
+  // 1. Exact closed-class word check (disambiguating كَأَنَّ vs كَانَ by hamza)
+  let exactClosed = CLOSED_CLASS_MAP[normalized];
+  if (normalized === 'كان' && rawSurface.includes('أ')) {
+    exactClosed = {
+      surface: 'كَأَنَّ',
+      normalized: 'كان',
+      category: 'inna_sister',
+      shortTag: 'حرف ناسخ',
+      examSummary: 'حرف تشبيه ونصب مبني على الفتح لا محل له من الإعراب.',
+      reasoning: 'من أخوات إنّ: ينصب الاسم ويرفع الخبر ويفيد التشبيه.',
+      meaning: 'التشبيه.',
+      role: 'verb_particle',
+      wordClass: 'particle',
+      fixedBuildSign: 'الفتح',
+    };
+  }
   if (exactClosed) {
     return {
       rawSurface,
@@ -583,24 +880,162 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
       hasPrepositionPrefix: false,
       hasConjunctionPrefix: false,
       numberCategory: 'singular',
+      nounSubtype: 'regular',
       isDiptote: false,
+      hasTanweenFath,
+      hasTanweenDamm,
+      hasTanweenKasr,
+      looksAccusativeTanweenAlif: false,
       isInferredPresentVerb: false,
+      isFiveVerbs: false,
+      weakVerbType: 'none',
+      hasFeminineTa: false,
+      inferredByPattern: false,
       closedClass: exactClosed,
     };
   }
 
+  // 2. Five Nouns (الأسماء الخمسة: أبو/أبا/أبي، أخو/أخا/أخي، حمو، فو، ذو/ذا/ذي)
+  const fiveHit = FIVE_NOUNS_MAP[normalized];
+  if (fiveHit) {
+    return {
+      rawSurface,
+      normalized,
+      proclitics: [],
+      stem: normalized,
+      enclitics: [],
+      hasDefiniteAl: false,
+      hasPrepositionPrefix: false,
+      hasConjunctionPrefix: false,
+      numberCategory: 'singular',
+      nounSubtype: 'five_nouns',
+      fiveNounCase: fiveHit.caseHint,
+      isDiptote: false,
+      hasTanweenFath,
+      hasTanweenDamm,
+      hasTanweenKasr,
+      looksAccusativeTanweenAlif: false,
+      isInferredPresentVerb: false,
+      isFiveVerbs: false,
+      weakVerbType: 'none',
+      hasFeminineTa: false,
+      inferredByPattern: false,
+      inferredAnimacy: 'human',
+      lexicon: {
+        surface: fiveHit.baseSurface,
+        normalized,
+        wordClass: 'noun',
+        animacy: 'human',
+        gender: 'm',
+        root: fiveHit.root,
+        meaning: fiveHit.meaning,
+      },
+    };
+  }
+
+  // 3. Proclitic stripping
   const pro = stripProclitics(normalized);
-  const enc = stripEnclitics(pro.stem, pro.hasDefiniteAl);
+
+  // Strip trailing accusative alif for lexicon lookup (e.g., جميلا -> جميل)
+  const stemForEnc =
+    looksAccusativeTanweenAlif &&
+    !pro.hasDefiniteAl &&
+    pro.stem.endsWith('ا') &&
+    OPEN_LEXICON_MAP[pro.stem.slice(0, -1)]
+      ? pro.stem.slice(0, -1)
+      : pro.stem;
+
+  // 4. Enclitic stripping
+  const enc = stripEnclitics(rawSurface, stemForEnc, pro.hasDefiniteAl);
+
+  // 5. Stem lexicon / present verb / apocopated weak lookup
   const stemResolved = resolveLexiconStem(enc.stem);
   const closedAfterStrip = CLOSED_CLASS_MAP[enc.stem];
 
-  // Check diptote status on original normalized stem
+  // 6. Unseen verb & noun morphological pattern inference
+  let inferredByPattern = false;
+  let inferredPatternLabel: string | undefined;
+  let inferredWordClass: 'noun' | 'verb' | undefined;
+  let inferredTransitivity: Transitivity | undefined;
+  let inferredAnimacy: Animacy | undefined;
+  let isInferredPresentVerb = stemResolved.isPresentVerb;
+  let weakVerbType: WeakVerbType =
+    enc.hasFeminineTa && PAST_WEAK_FEM_TA_MAP[enc.stem]
+      ? 'past_alif_ta'
+      : stemResolved.weakVerbType;
+
+  if (!stemResolved.lexicon && !closedAfterStrip) {
+    // Try unseen verb pattern only if no definite ال / preposition prefix
+    if (!pro.hasDefiniteAl && !pro.hasPrepositionPrefix) {
+      const verbInf = inferUnseenVerbPattern(rawSurface, enc.stem);
+      if (verbInf.isVerb) {
+        inferredByPattern = true;
+        inferredWordClass = 'verb';
+        inferredPatternLabel = verbInf.patternLabel;
+        inferredTransitivity = verbInf.transitivity;
+        isInferredPresentVerb = verbInf.isPresent;
+        weakVerbType = verbInf.weakVerbType;
+      }
+    }
+
+    // Otherwise check definite ال / ة / tanween / ات / ون / ان / ين noun markers
+    if (!inferredByPattern) {
+      const hasTaMarbuta = rawSurface.endsWith('ة') || (enc.stem.length >= 3 && enc.stem.endsWith('ه') && !CLOSED_CLASS_MAP[enc.stem]);
+      const hasDefNoun = pro.hasDefiniteAl && enc.stem.length >= 2;
+      const hasTanween = hasTanweenFath || hasTanweenDamm || hasTanweenKasr;
+      const hasPluralOrDual =
+        enc.enclitics.some((e) => ['ون', 'ين', 'ان', 'ات'].includes(e.normalized));
+
+      if (hasDefNoun || hasTaMarbuta || hasTanween || hasPluralOrDual) {
+        inferredByPattern = true;
+        inferredWordClass = 'noun';
+        inferredPatternLabel = hasDefNoun
+          ? 'اسم معرّف بـ (ال)'
+          : hasTaMarbuta
+          ? 'اسم مختوم بتاء مربوطة'
+          : hasPluralOrDual
+          ? 'اسم مثنى / جمع سالم'
+          : 'اسم منوّن';
+        inferredAnimacy = enc.enclitics.some((e) => e.normalized === 'ون') ? 'human' : undefined;
+      }
+    }
+  }
+
+  // 7. Number & Case-marker subtype (maqsur / manqus / diptote)
+  const numberCategory = detectNumberCategory(
+    rawSurface,
+    stemForEnc,
+    enc.enclitics,
+    stemResolved.lexicon
+  );
+
+  let nounSubtype: NounSubtype = 'regular';
+  if (stemResolved.lexicon?.nounSubtype) {
+    nounSubtype = stemResolved.lexicon.nounSubtype;
+  } else if (
+    (stemResolved.lexicon?.wordClass === 'noun' || inferredWordClass === 'noun') &&
+    !isInferredPresentVerb
+  ) {
+    if (rawEndsAlifMaqsura && !CLOSED_CLASS_MAP[normalized]) {
+      nounSubtype = 'maqsur';
+    } else if (
+      MANQUS_NOUNS.has(enc.stem) ||
+      (pro.hasDefiniteAl && enc.stem.endsWith('ي') && enc.stem.length >= 4 && !enc.stem.endsWith('بي'))
+    ) {
+      nounSubtype = 'manqus';
+    }
+  }
+
   const diptoteKey = stemResolved.lexicon?.normalized || enc.stem;
   const diptoteReason =
     stemResolved.lexicon?.diptoteReason || DIPTOTE_SET[diptoteKey] || DIPTOTE_SET[pro.stem];
   const isDiptote = Boolean(stemResolved.lexicon?.diptote || diptoteReason);
 
-  const numberCategory = detectNumberCategory(pro.stem, enc.enclitics);
+  const genderHint: 'm' | 'f' | undefined =
+    stemResolved.lexicon?.gender ||
+    (rawSurface.endsWith('ة') || enc.stem.endsWith('ات') || enc.enclitics.some((e) => e.normalized === 'ات')
+      ? 'f'
+      : undefined);
 
   return {
     rawSurface,
@@ -612,10 +1047,24 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
     hasPrepositionPrefix: pro.hasPrepositionPrefix,
     hasConjunctionPrefix: pro.hasConjunctionPrefix,
     numberCategory,
+    nounSubtype,
     isDiptote,
     diptoteReason,
-    isInferredPresentVerb: stemResolved.isPresentVerb,
+    hasTanweenFath,
+    hasTanweenDamm,
+    hasTanweenKasr,
+    looksAccusativeTanweenAlif,
+    isInferredPresentVerb,
     inferredPresentPrefix: stemResolved.presentPrefix,
+    isFiveVerbs: enc.isFiveVerbs,
+    weakVerbType,
+    hasFeminineTa: enc.hasFeminineTa,
+    inferredByPattern,
+    inferredPatternLabel,
+    inferredWordClass,
+    inferredTransitivity,
+    inferredAnimacy,
+    genderHint,
     closedClass: closedAfterStrip,
     lexicon: stemResolved.lexicon,
   };
