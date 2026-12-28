@@ -1,0 +1,70 @@
+import React from 'react';
+import { BookOpenText, Library, BookA, Settings } from 'lucide-react';
+import type { LangMode, RootTab } from '../types/arrab';
+import { useStrings } from '../lib/i18n';
+
+interface BottomNavProps {
+  activeTab: RootTab;
+  lang: LangMode;
+  hidden?: boolean;
+  onSelect: (tab: RootTab) => void;
+}
+
+export const BottomNav: React.FC<BottomNavProps> = ({
+  activeTab,
+  lang,
+  hidden = false,
+  onSelect,
+}) => {
+  const s = useStrings(lang);
+
+  if (hidden) return null;
+
+  const items: Array<{ id: RootTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'home', label: s.nav.home, icon: BookOpenText },
+    { id: 'library', label: s.nav.library, icon: Library },
+    { id: 'lexicon', label: s.nav.lexicon, icon: BookA },
+    { id: 'settings', label: s.nav.settings, icon: Settings },
+  ];
+
+  return (
+    <nav
+      aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary Navigation'}
+      className="fixed bottom-0 inset-x-0 z-40 border-t md:hidden"
+      style={{
+        backgroundColor: 'var(--surface)',
+        borderColor: 'var(--border)',
+        paddingBottom: 'max(0.35rem, env(safe-area-inset-bottom))',
+      }}
+    >
+      <div className="grid grid-cols-4">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelect(item.id)}
+              aria-current={active ? 'page' : undefined}
+              className="flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-medium transition-opacity"
+              style={{
+                color: active ? 'var(--accent-text)' : 'var(--ink-secondary)',
+              }}
+            >
+              <span
+                className="flex h-7 w-12 items-center justify-center rounded-lg transition-opacity"
+                style={{
+                  backgroundColor: active ? 'var(--brand-soft)' : 'transparent',
+                }}
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="truncate whitespace-nowrap leading-none">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+};

@@ -1,0 +1,6 @@
+{
+  "name": "ARRAB — عَرّاب",
+  "description": "Offline-first Arabic grammar, syntax parsing (الإعراب), morphology (الصَّرف), and contextual lexicon (المُعجَم) by MIRVA (ميرفا).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

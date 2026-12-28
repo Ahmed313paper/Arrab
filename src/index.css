@@ -1,0 +1,278 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   MIRVA v2.0 — ARRAB (عَرّاب) Design System & WCAG 2.2 AA Tokens
+   ============================================================================ */
+
+:root {
+  --brand: #9D174D;
+  --brand-hover: #831843;
+  --brand-ink: #FFFFFF;
+  --brand-soft: rgba(157, 23, 77, 0.08);
+  --brand-soft-border: rgba(157, 23, 77, 0.22);
+
+  /* Light Theme */
+  --bg: #FAF8F9;
+  --surface: #FFFFFF;
+  --surface-subtle: #F3EEF1;
+  --border: #E8DFE3;
+  --border-strong: #D5C5CD;
+  --ink: #1A1015;
+  --ink-secondary: #5B4450;
+  --ink-muted: #6E5663;
+  --accent-text: #9D174D;
+
+  /* Grammar Role Accent Tokens — Light */
+  --role-nominative: #0369A1;
+  --role-nominative-soft: rgba(3, 105, 161, 0.1);
+  --role-accusative: #B45309;
+  --role-accusative-soft: rgba(180, 83, 9, 0.1);
+  --role-genitive: #047857;
+  --role-genitive-soft: rgba(4, 120, 87, 0.1);
+  --role-verb-particle: #9D174D;
+  --role-verb-particle-soft: rgba(157, 23, 77, 0.1);
+  --role-indeclinable: #6D28D9;
+  --role-indeclinable-soft: rgba(109, 40, 217, 0.1);
+
+  /* Semantic Status */
+  --ok: #047857;
+  --ok-soft: rgba(4, 120, 87, 0.1);
+  --warn: #B45309;
+  --warn-soft: rgba(180, 83, 9, 0.1);
+  --danger: #B91C1C;
+  --danger-soft: rgba(185, 28, 28, 0.1);
+
+  /* Reading Fonts */
+  --font-ui: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+  --font-reading: 'Amiri', 'Noto Naskh Arabic', serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Safe-area edge dead zones (MIRVA Rule 1) */
+  --safe-top: max(44px, calc(env(safe-area-inset-top) + 24px));
+  --safe-bottom: max(28px, env(safe-area-inset-bottom));
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Blueprint hairline color */
+  --grid-line: rgba(157, 23, 77, 0.065);
+}
+
+html[data-theme="dark"] {
+  --bg: #0E0A0D;
+  --surface: #171116;
+  --surface-subtle: #20171E;
+  --border: #2B1F27;
+  --border-strong: #3D2C37;
+  --ink: #F7F2F5;
+  --ink-secondary: #BCA9B3;
+  --ink-muted: #A6919C;
+  --accent-text: #F472B6;
+  --brand-soft: rgba(244, 114, 182, 0.12);
+  --brand-soft-border: rgba(244, 114, 182, 0.28);
+
+  --role-nominative: #38BDF8;
+  --role-nominative-soft: rgba(56, 189, 248, 0.14);
+  --role-accusative: #FBBF24;
+  --role-accusative-soft: rgba(251, 191, 36, 0.14);
+  --role-genitive: #34D399;
+  --role-genitive-soft: rgba(52, 211, 153, 0.14);
+  --role-verb-particle: #F472B6;
+  --role-verb-particle-soft: rgba(244, 114, 182, 0.14);
+  --role-indeclinable: #C4B5FD;
+  --role-indeclinable-soft: rgba(196, 181, 253, 0.14);
+
+  --ok: #34D399;
+  --ok-soft: rgba(52, 211, 153, 0.14);
+  --warn: #FBBF24;
+  --warn-soft: rgba(251, 191, 36, 0.14);
+  --danger: #F87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+
+  --grid-line: rgba(244, 114, 182, 0.055);
+}
+
+html[data-theme="oled"] {
+  --bg: #000000;
+  --surface: #0E0A0D;
+  --surface-subtle: #161015;
+  --border: #231920;
+  --border-strong: #362731;
+  --ink: #F7F2F5;
+  --ink-secondary: #BCA9B3;
+  --ink-muted: #A6919C;
+  --accent-text: #F472B6;
+  --brand-soft: rgba(244, 114, 182, 0.13);
+  --brand-soft-border: rgba(244, 114, 182, 0.3);
+
+  --role-nominative: #38BDF8;
+  --role-nominative-soft: rgba(56, 189, 248, 0.14);
+  --role-accusative: #FBBF24;
+  --role-accusative-soft: rgba(251, 191, 36, 0.14);
+  --role-genitive: #34D399;
+  --role-genitive-soft: rgba(52, 211, 153, 0.14);
+  --role-verb-particle: #F472B6;
+  --role-verb-particle-soft: rgba(244, 114, 182, 0.14);
+  --role-indeclinable: #C4B5FD;
+  --role-indeclinable-soft: rgba(196, 181, 253, 0.14);
+
+  --ok: #34D399;
+  --ok-soft: rgba(52, 211, 153, 0.14);
+  --warn: #FBBF24;
+  --warn-soft: rgba(251, 191, 36, 0.14);
+  --danger: #F87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+
+  --grid-line: rgba(244, 114, 182, 0.05);
+}
+
+html[data-reading-font="naskh"] {
+  --font-reading: 'Noto Naskh Arabic', 'Amiri', serif;
+}
+
+html[data-reading-font="amiri"] {
+  --font-reading: 'Amiri', 'Noto Naskh Arabic', serif;
+}
+
+html[data-reading-font="sans"] {
+  --font-reading: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+}
+
+/* Base layer */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: none;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Hide scrollbars on app chrome (MIRVA Rule 2) */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* No-select UI guard (MIRVA Rule 11) — allow strictly in inputs & textareas */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, [contenteditable="true"], .selectable-text {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Windows dark-mode fix for native select elements (MIRVA Rule 9) */
+select {
+  background-color: var(--surface);
+  color: var(--ink);
+  border-color: var(--border);
+}
+select option {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+/* Accessible focus ring (MIRVA Rule 14) */
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* Tabular figures for numbers (MIRVA Rule 14) */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reading typography */
+.font-reading {
+  font-family: var(--font-reading);
+}
+.font-mono-ltr {
+  font-family: var(--font-mono);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Overscroll containment inside modals/sheets/drawers (MIRVA Rule 2) */
+.contain-scroll {
+  overscroll-behavior: contain;
+}
+
+/* Blueprint drafting grid backdrop */
+.blueprint-grid {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Large list optimization (MIRVA Rule 8) */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+
+/* Compositor-only animations (MIRVA Rule 8) */
+@keyframes sheet-in {
+  from {
+    transform: translateY(28px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes modal-in {
+  from {
+    transform: scale(0.97) translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-sheet-in {
+  animation: sheet-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.animate-modal-in {
+  animation: modal-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.animate-fade-in {
+  animation: fade-in 160ms ease-out;
+}
+
+/* SVG transform helper (MIRVA Rule 8) */
+.svg-group-transform {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Respect reduced motion (MIRVA Rule 8) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,985 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Download,
+  BookOpenText,
+  Library,
+  BookA,
+  Settings,
+  WifiOff,
+} from 'lucide-react';
+import type {
+  Bookmark,
+  CorpusPackMeta,
+  GrammarEntry,
+  GrammarRole,
+  HistoryItem,
+  LexiconSeedItem,
+  QuizSessionStats,
+  RootTab,
+  SettingsSubPage,
+} from './types/arrab';
+import { db, ensureSeeded } from './db/arrabDb';
+import { VERIFIED_CORPUS_SEED } from './data/corpusSeed';
+import { LEXICON_SEED } from './data/lexiconSeed';
+import { usePrefsStore } from './store/useAppStore';
+import { normalizeArabic, makeCacheKey } from './lib/arabicNormalize';
+import { routeInput, type RouterModeHint } from './lib/router';
+import { buildBackupPayload, validateBackupJson, validateCorpusPackJson } from './lib/backup';
+import { createInitialQuizStats, recordQuizAnswer } from './lib/quiz';
+import {
+  copyToClipboard,
+  hideNativeSplash,
+  isNativePlatform,
+  registerIncomingTextHook,
+  syncNativeChrome,
+  triggerLightHaptic,
+} from './lib/nativeBridge';
+import { exportTextFile } from './lib/exportFile';
+import { useBackGuard } from './hooks/useBackGuard';
+import { useKeyboardOpen } from './hooks/useKeyboardOpen';
+import { usePWAInstall } from './hooks/usePWAInstall';
+import { useStrings } from './lib/i18n';
+import { APP_AR, APP_EN, BRAND_AR, BRAND_EN } from './lib/constants';
+import { BottomNav } from './components/BottomNav';
+import { ConfirmModal } from './components/ConfirmModal';
+import { DownloadModal } from './components/DownloadModal';
+import { ToastBar, type ToastMessage } from './components/ToastBar';
+import { HomeView } from './components/HomeView';
+import { ReaderView } from './components/ReaderView';
+import { BridgePanel } from './components/BridgePanel';
+import { SingleWordPanel } from './components/SingleWordPanel';
+import { LibraryView } from './components/LibraryView';
+import { LexiconView } from './components/LexiconView';
+import { SettingsView } from './components/SettingsView';
+
+type ActiveOverlay =
+  | { type: 'none' }
+  | { type: 'reader'; entryId: string }
+  | { type: 'single_word'; item: LexiconSeedItem | null; rawWord: string }
+  | { type: 'bridge'; mode: 'poetry' | 'prose' | 'quran_not_bundled'; query: string };
+
+type ConfirmAction =
+  | null
+  | {
+      title: string;
+      description: string;
+      onConfirm: () => Promise<void> | void;
+    };
+
+export default function App() {
+  const {
+    theme,
+    lang,
+    readingFont,
+    showUnderlines,
+    cardDepth,
+    showQuizHints,
+    byok,
+    setTheme,
+    setLang,
+    setReadingFont,
+    setShowUnderlines,
+    setCardDepth,
+    setShowQuizHints,
+    updateByok,
+    clearByokKey,
+  } = usePrefsStore();
+
+  const s = useStrings(lang);
+  const keyboardOpen = useKeyboardOpen();
+  const pwa = usePWAInstall();
+
+  const [tab, setTab] = useState<RootTab>('home');
+  const [settingsSub, setSettingsSub] = useState<SettingsSubPage>('root');
+  const [overlay, setOverlay] = useState<ActiveOverlay>({ type: 'none' });
+
+  const [corpusEntries, setCorpusEntries] = useState<GrammarEntry[]>(VERIFIED_CORPUS_SEED);
+  const [userEntries, setUserEntries] = useState<GrammarEntry[]>([]);
+  const [lexiconItems, setLexiconItems] = useState<LexiconSeedItem[]>(LEXICON_SEED);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [quizMap, setQuizMap] = useState<Record<string, QuizSessionStats>>({});
+  const [corpusPacks, setCorpusPacks] = useState<CorpusPackMeta[]>([]);
+
+  const [query, setQuery] = useState('');
+  const [modeHint, setModeHint] = useState<RouterModeHint>('auto');
+  const [selectedWordIndex, setSelectedWordIndex] = useState(0);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [quizMode, setQuizMode] = useState(false);
+  const [quizRevealed, setQuizRevealed] = useState(false);
+  const [selectedQuizRole, setSelectedQuizRole] = useState<string | null>(null);
+  const [sessionUnderlines, setSessionUnderlines] = useState(showUnderlines);
+
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  const toastTimer = useRef<number | null>(null);
+  const lastBackPress = useRef<number>(0);
+
+  const showToast = useCallback(
+    (
+      text: string,
+      tone: ToastMessage['tone'] = 'default',
+      undo?: { label: string; onUndo: () => void }
+    ) => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      setToast({
+        id: Date.now(),
+        text,
+        tone,
+        undoLabel: undo?.label,
+        onUndo: undo?.onUndo,
+      });
+      toastTimer.current = window.setTimeout(() => setToast(null), undo ? 4500 : 2800);
+    },
+    []
+  );
+
+  // Sync theme, direction, lang, reading font on <html>
+  useEffect(() => {
+    void syncNativeChrome(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const html = document.documentElement;
+    html.lang = lang;
+    html.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    html.dataset.readingFont = readingFont;
+  }, [lang, readingFont]);
+
+  useEffect(() => {
+    setSessionUnderlines(showUnderlines);
+  }, [showUnderlines]);
+
+  // Suppress default contextmenu on non-input chrome (MIRVA Rule 11)
+  useEffect(() => {
+    const onCtx = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('input, textarea, .selectable-text')) return;
+      e.preventDefault();
+    };
+    window.addEventListener('contextmenu', onCtx);
+    return () => window.removeEventListener('contextmenu', onCtx);
+  }, []);
+
+  // Online/offline status
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Register Service Worker for offline shell
+  useEffect(() => {
+    if ('serviceWorker' in navigator && !isNativePlatform()) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    void hideNativeSplash();
+  }, []);
+
+  // Seed & hydrate IndexedDB (Dexie)
+  const reloadFromDb = useCallback(async () => {
+    try {
+      await ensureSeeded();
+      const [c, u, l, b, h, q, p] = await Promise.all([
+        db.corpusEntries.toArray(),
+        db.userEntries.toArray(),
+        db.lexiconSeed.toArray(),
+        db.bookmarks.orderBy('createdAt').reverse().toArray(),
+        db.history.orderBy('timestamp').reverse().toArray(),
+        db.quizStats.toArray(),
+        db.corpusPacks.orderBy('importedAt').reverse().toArray(),
+      ]);
+      if (c.length) setCorpusEntries(c);
+      setUserEntries(u);
+      if (l.length) setLexiconItems(l);
+      setBookmarks(b);
+      setHistory(h);
+      const qRecord: Record<string, QuizSessionStats> = {};
+      for (const st of q) qRecord[st.entryId] = st;
+      setQuizMap(qRecord);
+      setCorpusPacks(p);
+    } catch {
+      // In-memory seed fallback remains ready
+    }
+  }, []);
+
+  useEffect(() => {
+    void reloadFromDb();
+  }, [reloadFromDb]);
+
+  // All entries merged (userEntries override same-id corpus if any)
+  const allEntries = useMemo(() => {
+    const map = new Map<string, GrammarEntry>();
+    for (const e of corpusEntries) map.set(e.id, e);
+    for (const e of userEntries) map.set(e.id, e);
+    return Array.from(map.values());
+  }, [corpusEntries, userEntries]);
+
+  const activeEntry = useMemo(() => {
+    if (overlay.type !== 'reader') return null;
+    return allEntries.find((e) => e.id === overlay.entryId) || null;
+  }, [allEntries, overlay]);
+
+  const recordHistory = useCallback(async (item: Omit<HistoryItem, 'id' | 'timestamp'>) => {
+    const record: HistoryItem = {
+      id: `h_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date().toISOString(),
+      ...item,
+    };
+    setHistory((prev) => [record, ...prev.filter((p) => p.normalizedQuery !== record.normalizedQuery)].slice(0, 40));
+    try {
+      await db.history.put(record);
+    } catch {
+      // Non-fatal
+    }
+  }, []);
+
+  const openEntry = useCallback(
+    (entry: GrammarEntry, wordId?: string) => {
+      const idx = wordId ? Math.max(0, entry.words.findIndex((w) => w.id === wordId)) : 0;
+      setSelectedWordIndex(idx);
+      setQuizMode(false);
+      setQuizRevealed(false);
+      setSelectedQuizRole(null);
+      setMobileSheetOpen(false);
+      setOverlay({ type: 'reader', entryId: entry.id });
+    },
+    []
+  );
+
+  const handleAnalyze = useCallback(
+    (textOverride?: string, modeOverride?: RouterModeHint) => {
+      const text = (textOverride ?? query).trim();
+      const mode = modeOverride ?? modeHint;
+      const route = routeInput({
+        text,
+        modeHint: mode,
+        corpusEntries,
+        userEntries,
+        lexiconItems,
+      });
+
+      if (route.type === 'empty') return;
+
+      if (route.type === 'entry_hit') {
+        openEntry(route.entry);
+        void recordHistory({
+          entryId: route.entry.id,
+          query: text,
+          normalizedQuery: normalizeArabic(text),
+          kind: route.entry.kind,
+          source: route.entry.source,
+        });
+        return;
+      }
+
+      if (route.type === 'single_word_hit') {
+        setOverlay({ type: 'single_word', item: route.item, rawWord: text });
+        void recordHistory({
+          query: text,
+          normalizedQuery: normalizeArabic(text),
+          kind: 'single_word',
+          source: route.item.source,
+        });
+        return;
+      }
+
+      if (route.type === 'single_word_unknown') {
+        setOverlay({ type: 'single_word', item: null, rawWord: route.word });
+        return;
+      }
+
+      if (route.type === 'quran_not_bundled') {
+        setOverlay({ type: 'bridge', mode: 'quran_not_bundled', query: route.query });
+        return;
+      }
+
+      if (route.type === 'bridge_poetry') {
+        setOverlay({ type: 'bridge', mode: 'poetry', query: route.query });
+        return;
+      }
+
+      setOverlay({ type: 'bridge', mode: 'prose', query: route.query });
+    },
+    [corpusEntries, lexiconItems, modeHint, openEntry, query, recordHistory, userEntries]
+  );
+
+  // Android ACTION_SEND text listener (window.__MIRVA_OPEN_TEXT__)
+  useEffect(() => {
+    return registerIncomingTextHook((incoming) => {
+      setTab('home');
+      setQuery(incoming);
+      handleAnalyze(incoming, 'auto');
+    });
+  }, [handleAnalyze]);
+
+  // Hierarchical Back Guard (MIRVA Rule 3 & Principle 1)
+  const handleHierarchicalBack = useCallback((): boolean => {
+    if (confirmAction) {
+      setConfirmAction(null);
+      return true;
+    }
+    if (downloadOpen) {
+      setDownloadOpen(false);
+      return true;
+    }
+    if (mobileSheetOpen) {
+      setMobileSheetOpen(false);
+      return true;
+    }
+    if (overlay.type === 'reader' && quizMode) {
+      if (quizRevealed) {
+        setQuizRevealed(false);
+        setSelectedQuizRole(null);
+      } else {
+        setQuizMode(false);
+      }
+      return true;
+    }
+    if (overlay.type !== 'none') {
+      setOverlay({ type: 'none' });
+      return true;
+    }
+    if (tab === 'settings' && settingsSub !== 'root') {
+      setSettingsSub('root');
+      return true;
+    }
+    if (tab !== 'home') {
+      setTab('home');
+      return true;
+    }
+    if (isNativePlatform()) {
+      const now = Date.now();
+      if (now - lastBackPress.current < 2000) {
+        return false; // allow native exit
+      }
+      lastBackPress.current = now;
+      showToast(lang === 'ar' ? 'اضغط رجوع مرة أخرى للخروج' : 'Press back again to exit');
+      return true;
+    }
+    return false;
+  }, [confirmAction, downloadOpen, lang, mobileSheetOpen, overlay.type, quizMode, quizRevealed, settingsSub, showToast, tab]);
+
+  useBackGuard(handleHierarchicalBack);
+
+  // Desktop Escape shortcut closes active modal/sheet
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleHierarchicalBack();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleHierarchicalBack]);
+
+  const handleCopy = useCallback(
+    async (text: string) => {
+      const ok = await copyToClipboard(text);
+      showToast(ok ? s.common.copied : s.common.copyFailed, ok ? 'ok' : 'danger');
+    },
+    [s.common.copied, s.common.copyFailed, showToast]
+  );
+
+  const handleSaveBridgeEntry = useCallback(
+    async (entry: GrammarEntry, previousVerse?: string) => {
+      setUserEntries((prev) => [entry, ...prev.filter((p) => p.id !== entry.id)]);
+      try {
+        await db.userEntries.put(entry);
+        if (entry.source === 'ai_byok') {
+          const cacheKey = makeCacheKey(entry.vocalizedText, entry.kind, previousVerse);
+          await db.apiCache.put({
+            cacheKey,
+            entryId: entry.id,
+            provider: byok.provider,
+            model: byok.model,
+            createdAt: new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Non-fatal
+      }
+      void recordHistory({
+        entryId: entry.id,
+        query: entry.vocalizedText,
+        normalizedQuery: entry.normalizedText,
+        kind: entry.kind,
+        source: entry.source,
+      });
+      openEntry(entry);
+      showToast(lang === 'ar' ? 'تم التحقق والحفظ محلياً' : 'Validated & saved locally', 'ok');
+    },
+    [byok.model, byok.provider, lang, openEntry, recordHistory, showToast]
+  );
+
+  // Bookmarks & review queue
+  const isEntrySaved = useMemo(
+    () =>
+      activeEntry
+        ? bookmarks.some((b) => b.kind === 'saved' && b.entryId === activeEntry.id)
+        : false,
+    [activeEntry, bookmarks]
+  );
+
+  const reviewWordIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const b of bookmarks) {
+      if (b.kind === 'review' && b.wordId) set.add(b.wordId);
+    }
+    return set;
+  }, [bookmarks]);
+
+  const handleToggleSaveEntry = useCallback(async () => {
+    if (!activeEntry) return;
+    const existing = bookmarks.find((b) => b.kind === 'saved' && b.entryId === activeEntry.id);
+    if (existing) {
+      setBookmarks((prev) => prev.filter((b) => b.id !== existing.id));
+      await db.bookmarks.delete(existing.id).catch(() => {});
+      showToast(lang === 'ar' ? 'أُزيل من المحفوظات' : 'Removed from saved', 'default', {
+        label: s.common.undo,
+        onUndo: () => {
+          setBookmarks((prev) => [existing, ...prev]);
+          void db.bookmarks.put(existing).catch(() => {});
+        },
+      });
+    } else {
+      const bm: Bookmark = {
+        id: `bm_s_${activeEntry.id}`,
+        entryId: activeEntry.id,
+        kind: 'saved',
+        label: activeEntry.title,
+        sublabel: activeEntry.vocalizedText,
+        createdAt: new Date().toISOString(),
+      };
+      setBookmarks((prev) => [bm, ...prev]);
+      await db.bookmarks.put(bm).catch(() => {});
+      void triggerLightHaptic();
+      showToast(lang === 'ar' ? 'حُفظ في المكتبة' : 'Saved to library', 'ok');
+    }
+  }, [activeEntry, bookmarks, lang, s.common.undo, showToast]);
+
+  const handleToggleReviewWord = useCallback(
+    async (wordId: string, label: string) => {
+      if (!activeEntry) return;
+      const existing = bookmarks.find((b) => b.kind === 'review' && b.wordId === wordId);
+      if (existing) {
+        setBookmarks((prev) => prev.filter((b) => b.id !== existing.id));
+        await db.bookmarks.delete(existing.id).catch(() => {});
+      } else {
+        const bm: Bookmark = {
+          id: `bm_r_${wordId}`,
+          entryId: activeEntry.id,
+          wordId,
+          kind: 'review',
+          label,
+          sublabel: activeEntry.words.find((w) => w.id === wordId)?.shortTag,
+          createdAt: new Date().toISOString(),
+        };
+        setBookmarks((prev) => [bm, ...prev]);
+        await db.bookmarks.put(bm).catch(() => {});
+        void triggerLightHaptic();
+        showToast(lang === 'ar' ? 'أُضيفت للمراجعة' : 'Added to review list', 'ok');
+      }
+    },
+    [activeEntry, bookmarks, lang, showToast]
+  );
+
+  const handleRemoveBookmark = useCallback(
+    async (bm: Bookmark) => {
+      setBookmarks((prev) => prev.filter((b) => b.id !== bm.id));
+      await db.bookmarks.delete(bm.id).catch(() => {});
+      showToast(lang === 'ar' ? 'تمت الإزالة' : 'Removed', 'default', {
+        label: s.common.undo,
+        onUndo: () => {
+          setBookmarks((prev) => [bm, ...prev]);
+          void db.bookmarks.put(bm).catch(() => {});
+        },
+      });
+    },
+    [lang, s.common.undo, showToast]
+  );
+
+  // Quiz handlers
+  const handleQuizAnswer = useCallback(
+    async (wordId: string, role: GrammarRole, isCorrect: boolean) => {
+      if (!activeEntry) return;
+      setSelectedQuizRole(role);
+      setQuizRevealed(true);
+      void triggerLightHaptic();
+      const current = quizMap[activeEntry.id] || createInitialQuizStats(activeEntry.id);
+      const next = recordQuizAnswer(current, wordId, isCorrect);
+      setQuizMap((prev) => ({ ...prev, [activeEntry.id]: next }));
+      await db.quizStats.put(next).catch(() => {});
+    },
+    [activeEntry, quizMap]
+  );
+
+  const handleQuizReveal = useCallback(() => {
+    setQuizRevealed(true);
+    void triggerLightHaptic();
+  }, []);
+
+  // Data & Corpus Pack actions
+  const handleImportCorpusPack = useCallback(
+    async (raw: string) => {
+      const outcome = validateCorpusPackJson(raw);
+      if (!outcome.ok) {
+        showToast(lang === 'ar' ? outcome.messageAr : outcome.messageEn, 'danger');
+        return;
+      }
+      const pack = outcome.data;
+      const meta: CorpusPackMeta = {
+        id: pack.packId,
+        name: pack.name,
+        kind: pack.kind,
+        version: pack.version,
+        entryCount: pack.entries.length,
+        sourceNote: pack.sourceNote,
+        importedAt: new Date().toISOString(),
+      };
+      try {
+        await db.corpusEntries.bulkPut(pack.entries);
+        await db.corpusPacks.put(meta);
+        await reloadFromDb();
+        showToast(
+          lang === 'ar'
+            ? `تم استيراد ${pack.entries.length} نصاً من «${pack.name}»`
+            : `Imported ${pack.entries.length} entries from "${pack.name}"`,
+          'ok'
+        );
+      } catch {
+        showToast(lang === 'ar' ? 'تعذر الحفظ في IndexedDB' : 'Failed to save to IndexedDB', 'danger');
+      }
+    },
+    [lang, reloadFromDb, showToast]
+  );
+
+  const handleDownloadSamplePack = useCallback(async () => {
+    const sample = {
+      schemaVersion: 1,
+      packId: 'sample_quran_pack_v1',
+      name: 'Sample Verified Pack Template',
+      kind: 'quran',
+      version: '1.0.0',
+      sourceNote: 'Replace with verified Quranic parsing entries matching ARRAB schema.',
+      entries: [VERIFIED_CORPUS_SEED[0]],
+    };
+    const res = await exportTextFile('arrab-corpus-pack-sample.json', JSON.stringify(sample, null, 2));
+    if (res.ok) {
+      showToast(lang === 'ar' ? 'تم تنزيل قالب الحزمة' : 'Sample pack template downloaded', 'ok');
+    }
+  }, [lang, showToast]);
+
+  const handleExportBackup = useCallback(async () => {
+    const payload = buildBackupPayload({
+      userEntries,
+      bookmarks,
+      history,
+      quizStats: Object.values(quizMap),
+    });
+    const res = await exportTextFile(
+      `arrab-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify(payload, null, 2)
+    );
+    if (res.ok) {
+      showToast(lang === 'ar' ? 'تم تصدير النسخة الاحتياطية' : 'Backup exported', 'ok');
+    } else {
+      showToast(res.error || 'Export failed', 'danger');
+    }
+  }, [bookmarks, history, lang, quizMap, showToast, userEntries]);
+
+  const handleRestoreBackup = useCallback(
+    async (raw: string) => {
+      const outcome = validateBackupJson(raw);
+      if (!outcome.ok) {
+        showToast(lang === 'ar' ? outcome.messageAr : outcome.messageEn, 'danger');
+        return;
+      }
+      try {
+        await Promise.all([
+          db.userEntries.bulkPut(outcome.data.userEntries),
+          db.bookmarks.bulkPut(outcome.data.bookmarks),
+          db.history.bulkPut(outcome.data.history),
+          db.quizStats.bulkPut(outcome.data.quizStats),
+        ]);
+        await reloadFromDb();
+        showToast(lang === 'ar' ? 'تمت استعادة النسخة الاحتياطية' : 'Backup restored', 'ok');
+      } catch {
+        showToast(lang === 'ar' ? 'فشلت استعادة البيانات' : 'Restore failed', 'danger');
+      }
+    },
+    [lang, reloadFromDb, showToast]
+  );
+
+  const navItems: Array<{ id: RootTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'home', label: s.nav.home, icon: BookOpenText },
+    { id: 'library', label: s.nav.library, icon: Library },
+    { id: 'lexicon', label: s.nav.lexicon, icon: BookA },
+    { id: 'settings', label: s.nav.settings, icon: Settings },
+  ];
+
+  const hideBottomNav =
+    keyboardOpen || mobileSheetOpen || (tab === 'settings' && settingsSub !== 'root');
+
+  return (
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ backgroundColor: 'var(--bg)', color: 'var(--ink)' }}
+    >
+      {/* Top App Bar (compact sticky, MIRVA 3-zone header) */}
+      <header
+        className="sticky top-0 z-30 border-b backdrop-blur-md"
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--surface) 92%, transparent)',
+          borderColor: 'var(--border)',
+          paddingTop: 'env(safe-area-inset-top)',
+        }}
+      >
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 h-14">
+          {/* Zone 1: Brand wordmark */}
+          <button
+            type="button"
+            onClick={() => {
+              setTab('home');
+              setOverlay({ type: 'none' });
+            }}
+            className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0 flex items-center gap-2"
+            translate="no"
+          >
+            <span style={{ color: 'var(--accent-text)' }}>{lang === 'ar' ? APP_AR : APP_EN}</span>
+          </button>
+
+          {/* Zone 2: Desktop single-line navigation links */}
+          <nav
+            aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary Navigation'}
+            className="hidden md:flex items-center gap-6 text-sm font-medium"
+          >
+            {navItems.map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setTab(item.id);
+                    setOverlay({ type: 'none' });
+                    if (item.id === 'settings') setSettingsSub('root');
+                  }}
+                  aria-current={active ? 'page' : undefined}
+                  className="py-1 whitespace-nowrap shrink-0 border-b-2 transition-opacity"
+                  style={{
+                    color: active ? 'var(--accent-text)' : 'var(--ink-secondary)',
+                    borderColor: active ? 'var(--accent-text)' : 'transparent',
+                  }}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Smart Download Button (auto-hidden when standalone/installed) */}
+          <div className="flex items-center gap-2 shrink-0">
+            {!pwa.isInstalled && (
+              <button
+                type="button"
+                onClick={() => setDownloadOpen(true)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
+                style={{ backgroundColor: 'var(--brand)' }}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{s.download.buttonLabel}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Container */}
+      <main
+        className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 ${
+          hideBottomNav ? 'pb-8' : 'pb-24 md:pb-10'
+        }`}
+      >
+        {!isOnline && (
+          <div
+            className="mb-4 flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium"
+            style={{
+              borderColor: 'var(--border)',
+              backgroundColor: 'var(--warn-soft)',
+              color: 'var(--warn)',
+            }}
+            role="status"
+            aria-live="polite"
+          >
+            <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{s.common.offlineBanner}</span>
+          </div>
+        )}
+
+        {overlay.type === 'reader' && activeEntry ? (
+          <ReaderView
+            entry={activeEntry}
+            lang={lang}
+            cardDepth={cardDepth}
+            showUnderlines={sessionUnderlines}
+            showQuizHints={showQuizHints}
+            isEntrySaved={isEntrySaved}
+            reviewWordIds={reviewWordIds}
+            selectedWordIndex={selectedWordIndex}
+            mobileSheetOpen={mobileSheetOpen}
+            quizMode={quizMode}
+            quizStats={quizMap[activeEntry.id] || createInitialQuizStats(activeEntry.id)}
+            quizRevealed={quizRevealed}
+            selectedQuizRole={selectedQuizRole}
+            onToggleUnderlines={() => setSessionUnderlines((v) => !v)}
+            onToggleQuizMode={() => {
+              setQuizMode((v) => !v);
+              setQuizRevealed(false);
+              setSelectedQuizRole(null);
+            }}
+            onSelectWord={(idx) => {
+              setSelectedWordIndex(idx);
+              setQuizRevealed(false);
+              setSelectedQuizRole(null);
+              if (window.innerWidth < 768) {
+                setMobileSheetOpen(true);
+              }
+            }}
+            onCloseMobileSheet={() => setMobileSheetOpen(false)}
+            onBack={() => setOverlay({ type: 'none' })}
+            onToggleSaveEntry={() => void handleToggleSaveEntry()}
+            onToggleReviewWord={(wordId, label) => void handleToggleReviewWord(wordId, label)}
+            onCopyText={(text) => void handleCopy(text)}
+            onQuizAnswer={(wordId, role, ok) => void handleQuizAnswer(wordId, role, ok)}
+            onQuizReveal={handleQuizReveal}
+          />
+        ) : overlay.type === 'single_word' ? (
+          <SingleWordPanel
+            item={overlay.item}
+            rawWord={overlay.rawWord}
+            lang={lang}
+            onBack={() => setOverlay({ type: 'none' })}
+            onCopy={(t) => void handleCopy(t)}
+            onUseInSentence={(w) => {
+              setOverlay({ type: 'bridge', mode: 'prose', query: w });
+            }}
+          />
+        ) : overlay.type === 'bridge' ? (
+          <BridgePanel
+            mode={overlay.mode}
+            query={overlay.query}
+            lang={lang}
+            byok={byok}
+            onBack={() => setOverlay({ type: 'none' })}
+            onSaveEntry={(entry, prev) => void handleSaveBridgeEntry(entry, prev)}
+            onCopy={(t) => void handleCopy(t)}
+            onOpenCorpusPacks={() => {
+              setOverlay({ type: 'none' });
+              setTab('settings');
+              setSettingsSub('data');
+            }}
+          />
+        ) : tab === 'home' ? (
+          <HomeView
+            query={query}
+            modeHint={modeHint}
+            lang={lang}
+            corpusEntries={allEntries}
+            history={history}
+            onQueryChange={setQuery}
+            onModeChange={setModeHint}
+            onAnalyze={handleAnalyze}
+            onOpenEntry={(entry) => {
+              openEntry(entry);
+              void recordHistory({
+                entryId: entry.id,
+                query: entry.title,
+                normalizedQuery: entry.normalizedText,
+                kind: entry.kind,
+                source: entry.source,
+              });
+            }}
+            onClearHistory={() => {
+              setConfirmAction({
+                title: s.common.deleteConfirmTitle,
+                description:
+                  lang === 'ar'
+                    ? 'هل تريد مسح سجل البحث بالكامل؟'
+                    : 'Clear all search history from this device?',
+                onConfirm: async () => {
+                  setHistory([]);
+                  await db.history.clear().catch(() => {});
+                  showToast(lang === 'ar' ? 'تم مسح السجل' : 'History cleared');
+                },
+              });
+            }}
+            onSelectHistory={(item) => {
+              const found = item.entryId ? allEntries.find((e) => e.id === item.entryId) : undefined;
+              if (found) {
+                openEntry(found);
+              } else {
+                setQuery(item.query);
+                handleAnalyze(item.query, 'auto');
+              }
+            }}
+          />
+        ) : tab === 'library' ? (
+          <LibraryView
+            entries={allEntries}
+            bookmarks={bookmarks}
+            lang={lang}
+            onOpenEntry={openEntry}
+            onRemoveBookmark={(bm) => void handleRemoveBookmark(bm)}
+            onOpenDataPacks={() => {
+              setTab('settings');
+              setSettingsSub('data');
+            }}
+          />
+        ) : tab === 'lexicon' ? (
+          <LexiconView
+            items={lexiconItems}
+            lang={lang}
+            onSelectItem={(item) =>
+              setOverlay({ type: 'single_word', item, rawWord: item.surface })
+            }
+          />
+        ) : (
+          <SettingsView
+            subPage={settingsSub}
+            theme={theme}
+            lang={lang}
+            readingFont={readingFont}
+            showUnderlines={showUnderlines}
+            cardDepth={cardDepth}
+            showQuizHints={showQuizHints}
+            byok={byok}
+            corpusPacks={corpusPacks}
+            onChangeSubPage={setSettingsSub}
+            onSetTheme={setTheme}
+            onSetLang={setLang}
+            onSetReadingFont={setReadingFont}
+            onSetShowUnderlines={setShowUnderlines}
+            onSetCardDepth={setCardDepth}
+            onSetShowQuizHints={setShowQuizHints}
+            onUpdateByok={updateByok}
+            onRequestDeleteByokKey={() =>
+              setConfirmAction({
+                title: s.settings.byokDelete,
+                description:
+                  lang === 'ar'
+                    ? 'هل تريد حذف مفتاح API المحفوظ محلياً وتعطيل الاتصال المباشر؟'
+                    : 'Delete the locally stored API key and disable direct BYOK calls?',
+                onConfirm: () => {
+                  clearByokKey();
+                  showToast(lang === 'ar' ? 'تم حذف المفتاح' : 'Key deleted');
+                },
+              })
+            }
+            onImportCorpusPack={(raw) => void handleImportCorpusPack(raw)}
+            onDownloadSamplePack={() => void handleDownloadSamplePack()}
+            onExportBackup={() => void handleExportBackup()}
+            onRestoreBackup={(raw) => void handleRestoreBackup(raw)}
+            onRequestClearHistory={() =>
+              setConfirmAction({
+                title: s.settings.clearHistoryBtn,
+                description:
+                  lang === 'ar'
+                    ? 'هل تريد حذف كل عناصر سجل البحث؟'
+                    : 'Delete all search history items?',
+                onConfirm: async () => {
+                  setHistory([]);
+                  await db.history.clear().catch(() => {});
+                  showToast(lang === 'ar' ? 'تم مسح السجل' : 'History cleared');
+                },
+              })
+            }
+            onRequestClearImported={() =>
+              setConfirmAction({
+                title: s.settings.clearCacheBtn,
+                description:
+                  lang === 'ar'
+                    ? 'هل تريد حذف التحليلات المستوردة والمحفوظة من جسر JSON و BYOK؟'
+                    : 'Delete all imported JSON Bridge and BYOK cached analyses?',
+                onConfirm: async () => {
+                  setUserEntries([]);
+                  await Promise.all([
+                    db.userEntries.clear(),
+                    db.apiCache.clear(),
+                  ]).catch(() => {});
+                  showToast(lang === 'ar' ? 'تم مسح التحليلات المستوردة' : 'Imported entries cleared');
+                },
+              })
+            }
+            onToast={(m, t) => showToast(m, t)}
+          />
+        )}
+      </main>
+
+      {/* Quiet desktop footer */}
+      <footer
+        className="hidden md:block border-t py-4 text-xs"
+        style={{ borderColor: 'var(--border)', color: 'var(--ink-muted)' }}
+      >
+        <div className="mx-auto max-w-6xl px-6 flex items-center justify-between gap-4">
+          <span translate="no">
+            {APP_EN} · {APP_AR}
+          </span>
+          <span translate="no">
+            {BRAND_EN} ({BRAND_AR})
+          </span>
+        </div>
+      </footer>
+
+      <BottomNav
+        activeTab={tab}
+        lang={lang}
+        hidden={hideBottomNav}
+        onSelect={(nextTab) => {
+          setTab(nextTab);
+          setOverlay({ type: 'none' });
+          if (nextTab === 'settings') setSettingsSub('root');
+        }}
+      />
+
+      <DownloadModal
+        open={downloadOpen}
+        lang={lang}
+        isInstallable={pwa.isInstallable}
+        isInstalled={pwa.isInstalled}
+        onInstallPwa={() => {
+          void pwa.install();
+        }}
+        onClose={() => setDownloadOpen(false)}
+      />
+
+      <ConfirmModal
+        open={!!confirmAction}
+        title={confirmAction?.title || ''}
+        description={confirmAction?.description || ''}
+        confirmLabel={s.common.confirm}
+        cancelLabel={s.common.cancel}
+        onConfirm={() => {
+          if (confirmAction) {
+            void confirmAction.onConfirm();
+            setConfirmAction(null);
+          }
+        }}
+        onCancel={() => setConfirmAction(null)}
+      />
+
+      <ToastBar toast={toast} onDismiss={() => setToast(null)} />
+    </div>
+  );
+}
