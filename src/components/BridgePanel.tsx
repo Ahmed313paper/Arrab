@@ -6,18 +6,30 @@ import {
   AlertTriangle,
   PackagePlus,
   Info,
+  Globe,
+  Feather,
 } from 'lucide-react';
 import type { LangMode } from '../types/arrab';
 import {
   buildSimpleAiQuestion,
   type RecognizedWordChip,
 } from '../lib/engine/arrabEngine';
+import { openOnlineSearch } from '../lib/corpusLoader';
 import { useStrings } from '../lib/i18n';
+
+export interface ArchivedPoetryMeta {
+  poet: string;
+  title: string;
+  meter?: string;
+  era?: string;
+}
 
 interface BridgePanelProps {
   mode: 'poetry' | 'prose' | 'quran_not_bundled';
   query: string;
   lang: LangMode;
+  showOnlineSearch?: boolean;
+  poetryMeta?: ArchivedPoetryMeta;
   recognizedWords?: RecognizedWordChip[];
   ambiguities?: string[];
   suggestion?: string;
@@ -28,13 +40,15 @@ interface BridgePanelProps {
 }
 
 /**
- * Simplified, student-friendly Not Found & Quran Safety panel.
+ * Simplified, student-friendly Not Found, Archived Poem, and Quran Safety panel.
  * Developer tools (JSON Bridge & BYOK) live under Settings > أدوات متقدّمة.
  */
 export const BridgePanel: React.FC<BridgePanelProps> = ({
   mode,
   query,
   lang,
+  showOnlineSearch = true,
+  poetryMeta,
   recognizedWords = [],
   ambiguities = [],
   suggestion,
@@ -82,15 +96,48 @@ export const BridgePanel: React.FC<BridgePanelProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenCorpusPacks}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-            style={{ backgroundColor: 'var(--brand)' }}
-          >
-            <PackagePlus className="h-4 w-4" aria-hidden="true" />
-            <span>{s.bridge.goToPacksBtn}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenCorpusPacks}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              style={{ backgroundColor: 'var(--brand)' }}
+            >
+              <PackagePlus className="h-4 w-4" aria-hidden="true" />
+              <span>{s.bridge.goToPacksBtn}</span>
+            </button>
+
+            {showOnlineSearch && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openOnlineSearch(query, 'irab')}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-85"
+                  style={{
+                    borderColor: 'var(--border-strong)',
+                    backgroundColor: 'var(--bg)',
+                    color: 'var(--ink)',
+                  }}
+                >
+                  <Globe className="h-4 w-4" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+                  <span>{s.bridge.searchIrabOnlineBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openOnlineSearch(query, 'quran')}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-opacity hover:opacity-85"
+                  style={{
+                    borderColor: 'var(--border)',
+                    backgroundColor: 'var(--bg)',
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
+                  <Globe className="h-4 w-4" aria-hidden="true" />
+                  <span>{s.bridge.searchVerseOnlineBtn}</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -115,10 +162,41 @@ export const BridgePanel: React.FC<BridgePanelProps> = ({
         className="rounded-xl border p-5 sm:p-6 space-y-5"
         style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
       >
-        <div className="space-y-2">
-          <h2 className="text-lg font-bold">
-            {isPoetry ? s.bridge.notFoundPoetryTitle : s.bridge.notFoundTitle}
-          </h2>
+        <div className="space-y-2.5">
+          {poetryMeta ? (
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold"
+                  style={{
+                    backgroundColor: 'var(--brand-soft)',
+                    color: 'var(--accent-text)',
+                  }}
+                >
+                  <Feather className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{s.bridge.poetryArchiveBadge}</span>
+                </span>
+                {poetryMeta.meter && (
+                  <span
+                    className="text-xs font-medium px-2 py-0.5 rounded-md"
+                    style={{ backgroundColor: 'var(--surface-subtle)', color: 'var(--ink-secondary)' }}
+                  >
+                    {s.reader.meter}: {poetryMeta.meter}
+                  </span>
+                )}
+              </div>
+              <h2 className="text-lg font-bold">{poetryMeta.title}</h2>
+              <div className="text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
+                {s.reader.poet}: {poetryMeta.poet}
+                {poetryMeta.era ? ` · ${poetryMeta.era}` : ''}
+              </div>
+            </div>
+          ) : (
+            <h2 className="text-lg font-bold">
+              {isPoetry ? s.bridge.notFoundPoetryTitle : s.bridge.notFoundTitle}
+            </h2>
+          )}
+
           <p
             className="rounded-lg border p-3.5 font-reading text-2xl leading-relaxed selectable-text"
             style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
@@ -231,8 +309,8 @@ export const BridgePanel: React.FC<BridgePanelProps> = ({
           </div>
         )}
 
-        {/* ONE clear primary button: copy plain Arabic question (NO JSON wall) */}
-        <div className="pt-2">
+        {/* Primary copy AI question + Privacy-first online search buttons */}
+        <div className="flex flex-wrap items-center gap-2.5 pt-2">
           <button
             type="button"
             onClick={() => onCopy(plainQuestion)}
@@ -242,6 +320,39 @@ export const BridgePanel: React.FC<BridgePanelProps> = ({
             <Copy className="h-4 w-4" aria-hidden="true" />
             <span>{s.bridge.copySimpleQuestionBtn}</span>
           </button>
+
+          {showOnlineSearch && (
+            <>
+              <button
+                type="button"
+                onClick={() => openOnlineSearch(query, 'irab')}
+                className="inline-flex w-full sm:w-auto min-h-[44px] items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-85"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  backgroundColor: 'var(--bg)',
+                  color: 'var(--ink)',
+                }}
+              >
+                <Globe className="h-4 w-4" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+                <span>{s.bridge.searchIrabOnlineBtn}</span>
+              </button>
+              {isPoetry && (
+                <button
+                  type="button"
+                  onClick={() => openOnlineSearch(query, 'poetry')}
+                  className="inline-flex w-full sm:w-auto min-h-[44px] items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-85"
+                  style={{
+                    borderColor: 'var(--border)',
+                    backgroundColor: 'var(--bg)',
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
+                  <Globe className="h-4 w-4" aria-hidden="true" />
+                  <span>{s.bridge.searchVerseOnlineBtn}</span>
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>

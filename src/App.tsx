@@ -30,8 +30,18 @@ import {
   buildLocalReviewSummary,
   buildSimpleAiQuestion,
   clearEngineCache,
+  extractRecognizedWords,
   type RecognizedWordChip,
 } from './lib/engine/arrabEngine';
+import {
+  buildQuranEntryFromCorpus,
+  loadPoetryIndex,
+  loadQuranIndex,
+  searchPoetryIndex,
+  searchQuranIndex,
+  type PoetrySearchHit,
+  type QuranSearchHit,
+} from './lib/corpusLoader';
 import { buildBackupPayload, validateBackupJson, validateCorpusPackJson } from './lib/backup';
 import { createInitialQuizStats, recordQuizAnswer } from './lib/quiz';
 import {
@@ -55,7 +65,7 @@ import { DownloadModal } from './components/DownloadModal';
 import { ToastBar, type ToastMessage } from './components/ToastBar';
 import { HomeView } from './components/HomeView';
 import { ReaderView } from './components/ReaderView';
-import { BridgePanel } from './components/BridgePanel';
+import { BridgePanel, type ArchivedPoetryMeta } from './components/BridgePanel';
 import { SingleWordPanel } from './components/SingleWordPanel';
 import { LibraryView } from './components/LibraryView';
 import { LexiconView } from './components/LexiconView';
@@ -69,6 +79,7 @@ type ActiveOverlay =
       type: 'bridge';
       mode: 'poetry' | 'prose' | 'quran_not_bundled';
       query: string;
+      poetryMeta?: ArchivedPoetryMeta;
       recognizedWords?: RecognizedWordChip[];
       ambiguities?: string[];
       suggestion?: string;
@@ -90,6 +101,7 @@ export default function App() {
     showUnderlines,
     cardDepth,
     showQuizHints,
+    showOnlineSearch,
     byok,
     setTheme,
     setLang,
@@ -97,6 +109,7 @@ export default function App() {
     setShowUnderlines,
     setCardDepth,
     setShowQuizHints,
+    setShowOnlineSearch,
     updateByok,
     clearByokKey,
   } = usePrefsStore();
@@ -167,6 +180,17 @@ export default function App() {
     },
     []
   );
+
+  // Prevent unexpected WebView document scroll drift when keyboard opens/closes
+  useEffect(() => {
+    const onScroll = () => {
+      if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Sync theme, direction, lang, reading font on <html> and subscribe to OS Dark Mode changes
   useEffect(() => {
@@ -298,6 +322,45 @@ export default function App() {
     []
   );
 
+  const openQuranCorpusHit = useCallback(
+    async (hit: QuranSearchHit) => {
+      const entry = await buildQuranEntryFromCorpus(hit);
+      setEphemeralEngineEntry(entry);
+      openEntry(entry);
+      if (hit.fuzzy) {
+        showToast(
+          lang === 'ar'
+            ? `طوبقت بالآية الكريمة: ${hit.surahName} — الآية ${hit.ayah}`
+            : `Matched Ayah: ${hit.surahName} (${hit.surah}:${hit.ayah})`,
+          'ok'
+        );
+      }
+      void recordHistory({
+        entryId: entry.id,
+        query: hit.text,
+        normalizedQuery: hit.normalized,
+        kind: 'quran',
+        source: 'verified_local',
+      });
+    },
+    [lang, openEntry, recordHistory, showToast]
+  );
+
+  const openPoetryCorpusHit = useCallback((hit: PoetrySearchHit) => {
+    setOverlay({
+      type: 'bridge',
+      mode: 'poetry',
+      query: hit.combined,
+      poetryMeta: {
+        poet: hit.poet,
+        title: hit.title,
+        meter: hit.meter,
+        era: hit.era,
+      },
+      recognizedWords: extractRecognizedWords(hit.combined),
+    });
+  }, []);
+
   const handleAnalyze = useCallback(
     (textOverride?: string, modeOverride?: RouterModeHint) => {
       const text = (textOverride ?? query).trim();
@@ -341,21 +404,57 @@ export default function App() {
       }
 
       if (route.type === 'quran_not_bundled') {
-        setOverlay({ type: 'bridge', mode: 'quran_not_bundled', query: route.query });
+        // Search full lazy offline Quran corpus (114 surahs / 6,236 ayahs) — NEVER invoke arrabEngine
+        void loadQuranIndex().then((qIdx) => {
+          const hits = qIdx ? searchQuranIndex(qIdx, route.query, 1) : [];
+          if (hits.length > 0) {
+            void openQuranCorpusHit(hits[0]);
+          } else {
+            setOverlay({ type: 'bridge', mode: 'quran_not_bundled', query: route.query });
+          }
+        });
         return;
       }
 
       if (route.type === 'not_found_poetry') {
-        setOverlay({
-          type: 'bridge',
-          mode: 'poetry',
-          query: route.query,
-          recognizedWords: route.recognizedWords,
+        void loadPoetryIndex().then((pIdx) => {
+          const hits = pIdx ? searchPoetryIndex(pIdx, route.query, 1) : [];
+          if (hits.length > 0) {
+            openPoetryCorpusHit(hits[0]);
+          } else {
+            setOverlay({
+              type: 'bridge',
+              mode: 'poetry',
+              query: route.query,
+              recognizedWords: route.recognizedWords,
+            });
+          }
         });
         return;
       }
 
       if (route.type === 'local_engine_hit') {
+        // Even in auto mode, check full offline Quran corpus first if query looks like an ayah
+        if (mode === 'auto') {
+          void loadQuranIndex().then((qIdx) => {
+            const qHits = qIdx ? searchQuranIndex(qIdx, text, 1) : [];
+            if (qHits.length > 0 && qHits[0].score >= 1.0) {
+              void openQuranCorpusHit(qHits[0]);
+              return;
+            }
+            const entry = route.outcome.entry;
+            setEphemeralEngineEntry(entry);
+            openEntry(entry);
+            void recordHistory({
+              entryId: entry.id,
+              query: text,
+              normalizedQuery: entry.normalizedText,
+              kind: entry.kind,
+              source: 'local_engine',
+            });
+          });
+          return;
+        }
         const entry = route.outcome.entry;
         setEphemeralEngineEntry(entry);
         openEntry(entry);
@@ -369,16 +468,39 @@ export default function App() {
         return;
       }
 
-      setOverlay({
-        type: 'bridge',
-        mode: 'prose',
-        query: route.query,
-        recognizedWords: route.outcome.recognizedWords,
-        ambiguities: route.outcome.ambiguities,
-        suggestion: route.outcome.suggestion,
+      // Low-confidence prose: check full offline Quran & Poetry corpora before showing Not Found
+      void Promise.all([loadQuranIndex(), loadPoetryIndex()]).then(([qIdx, pIdx]) => {
+        const qHits = qIdx ? searchQuranIndex(qIdx, route.query, 1) : [];
+        if (qHits.length > 0) {
+          void openQuranCorpusHit(qHits[0]);
+          return;
+        }
+        const pHits = pIdx ? searchPoetryIndex(pIdx, route.query, 1) : [];
+        if (pHits.length > 0) {
+          openPoetryCorpusHit(pHits[0]);
+          return;
+        }
+        setOverlay({
+          type: 'bridge',
+          mode: 'prose',
+          query: route.query,
+          recognizedWords: route.outcome.recognizedWords,
+          ambiguities: route.outcome.ambiguities,
+          suggestion: route.outcome.suggestion,
+        });
       });
     },
-    [corpusEntries, lexiconItems, modeHint, openEntry, query, recordHistory, userEntries]
+    [
+      corpusEntries,
+      lexiconItems,
+      modeHint,
+      openEntry,
+      openPoetryCorpusHit,
+      openQuranCorpusHit,
+      query,
+      recordHistory,
+      userEntries,
+    ]
   );
 
   // Android ACTION_SEND text listener (window.__MIRVA_OPEN_TEXT__)
@@ -724,7 +846,7 @@ export default function App() {
 
   return (
     <div
-      className="fixed inset-0 flex flex-col overflow-hidden"
+      className="h-full flex flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--ink)' }}
     >
       <SplashOverlay />
@@ -920,6 +1042,8 @@ export default function App() {
             mode={overlay.mode}
             query={overlay.query}
             lang={lang}
+            showOnlineSearch={showOnlineSearch}
+            poetryMeta={overlay.poetryMeta}
             recognizedWords={overlay.recognizedWords}
             ambiguities={overlay.ambiguities}
             suggestion={overlay.suggestion}
@@ -985,6 +1109,8 @@ export default function App() {
             bookmarks={bookmarks}
             lang={lang}
             onOpenEntry={openEntry}
+            onOpenQuranHit={(hit) => void openQuranCorpusHit(hit)}
+            onOpenPoetryHit={openPoetryCorpusHit}
             onRemoveBookmark={(bm) => void handleRemoveBookmark(bm)}
             onOpenDataPacks={() => {
               setTab('settings');
@@ -1009,6 +1135,7 @@ export default function App() {
             showUnderlines={showUnderlines}
             cardDepth={cardDepth}
             showQuizHints={showQuizHints}
+            showOnlineSearch={showOnlineSearch}
             byok={byok}
             corpusPacks={corpusPacks}
             onChangeSubPage={setSettingsSub}
@@ -1018,6 +1145,7 @@ export default function App() {
             onSetShowUnderlines={setShowUnderlines}
             onSetCardDepth={setCardDepth}
             onSetShowQuizHints={setShowQuizHints}
+            onSetShowOnlineSearch={setShowOnlineSearch}
             onUpdateByok={updateByok}
             onRequestDeleteByokKey={() =>
               setConfirmAction({

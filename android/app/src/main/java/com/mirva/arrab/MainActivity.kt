@@ -4,13 +4,10 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.webkit.JavascriptInterface
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.getcapacitor.BridgeActivity
 import org.json.JSONObject
 
@@ -44,17 +41,9 @@ class MainActivity : BridgeActivity() {
             window.isStatusBarContrastEnforced = false
         }
 
-        // Edge-to-edge IME handling: pad the content root strictly by IME bottom inset when visible
-        // so the WebView resizes cleanly above the keyboard without double-resizing or blank voids.
-        val contentRoot: View? = findViewById(android.R.id.content)
-        contentRoot?.let { root ->
-            ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-                val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-                v.setPadding(0, 0, 0, imeBottom)
-                insets
-            }
-            ViewCompat.requestApplyInsets(root)
-        }
+        // Single source of truth for IME/system-bar insets: Capacitor 8's built-in SystemBars
+        // plugin already applies IME bottom padding to DecorView when adjustResize is set.
+        // Do NOT add a second ViewCompat.setOnApplyWindowInsetsListener on android.R.id.content.
 
         extractSharedText(intent)?.let { shared ->
             pendingSharedText = shared

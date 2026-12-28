@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search,
   BookOpen,
@@ -10,6 +10,16 @@ import {
 } from 'lucide-react';
 import type { Bookmark as BookmarkType, GrammarEntry, LangMode } from '../types/arrab';
 import { normalizeArabic } from '../lib/arabicNormalize';
+import {
+  loadPoetryIndex,
+  loadQuranIndex,
+  searchPoetryIndex,
+  searchQuranIndex,
+  type PoetryIndexPayload,
+  type PoetrySearchHit,
+  type QuranIndexPayload,
+  type QuranSearchHit,
+} from '../lib/corpusLoader';
 import { useStrings } from '../lib/i18n';
 import { SourceBadge } from './SourceBadge';
 
@@ -20,6 +30,8 @@ interface LibraryViewProps {
   bookmarks: BookmarkType[];
   lang: LangMode;
   onOpenEntry: (entry: GrammarEntry, wordId?: string) => void;
+  onOpenQuranHit?: (hit: QuranSearchHit) => void;
+  onOpenPoetryHit?: (hit: PoetrySearchHit) => void;
   onRemoveBookmark: (bookmark: BookmarkType) => void;
   onOpenDataPacks: () => void;
 }
@@ -29,12 +41,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   bookmarks,
   lang,
   onOpenEntry,
+  onOpenQuranHit,
+  onOpenPoetryHit,
   onRemoveBookmark,
   onOpenDataPacks,
 }) => {
   const s = useStrings(lang);
   const [filter, setFilter] = useState<LibraryFilter>('all');
   const [search, setSearch] = useState('');
+  const [quranIndex, setQuranIndex] = useState<QuranIndexPayload | null>(null);
+  const [poetryIndex, setPoetryIndex] = useState<PoetryIndexPayload | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadQuranIndex().then((q) => {
+      if (active && q) setQuranIndex(q);
+    });
+    void loadPoetryIndex().then((p) => {
+      if (active && p) setPoetryIndex(p);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const entryMap = useMemo(() => {
     const map = new Map<string, GrammarEntry>();
@@ -82,6 +111,37 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     { id: 'saved', label: s.library.filterSaved },
     { id: 'review', label: s.library.filterReview },
   ];
+
+  const extraQuranHits = useMemo(() => {
+    if (!quranIndex || !normSearch || normSearch.length < 3) return [];
+    if (filter !== 'all' && filter !== 'quran') return [];
+    const existingIds = new Set(entries.map((e) => e.id));
+    return searchQuranIndex(quranIndex, search, 12).filter(
+      (h) => !existingIds.has(`q_${h.surah}_${h.ayah}`)
+    );
+  }, [entries, filter, normSearch, quranIndex, search]);
+
+  const extraPoetryHits = useMemo(() => {
+    if (!poetryIndex) return [];
+    if (filter !== 'all' && filter !== 'poetry') return [];
+    if (normSearch.length >= 2) {
+      return searchPoetryIndex(poetryIndex, search, 12);
+    }
+    if (filter === 'poetry') {
+      return poetryIndex.poems.slice(0, 15).map((p) => ({
+        poemId: p.id,
+        poet: p.poet,
+        title: p.title,
+        meter: p.meter,
+        era: p.era,
+        firstHemistich: p.verses[0][0],
+        secondHemistich: p.verses[0][1],
+        combined: p.verses[0][3],
+        normalized: p.verses[0][2],
+      }));
+    }
+    return [];
+  }, [filter, normSearch, poetryIndex, search]);
 
   const getKindIcon = (kind: GrammarEntry['kind']) =>
     kind === 'quran' ? BookOpen : kind === 'poetry' ? Feather : FileText;
@@ -250,8 +310,81 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       )}
 
-      <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-        {s.library.packNotice}
+      {extraQuranHits.length > 0 && onOpenQuranHit && (
+        <div className="space-y-2">
+          <div className="text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+            {lang === 'ar' ? 'نتائج القرآن الكريم (كامل المصحف)' : 'Full Quran Corpus Matches'}
+          </div>
+          <div
+            className="rounded-xl border divide-y overflow-clip"
+            style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+          >
+            {extraQuranHits.map((hit) => (
+              <button
+                key={`qh_${hit.surah}_${hit.ayah}`}
+                type="button"
+                onClick={() => onOpenQuranHit(hit)}
+                className="flex w-full flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3.5 text-start transition-opacity hover:opacity-85"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+                    <span className="font-medium">{hit.surahName} — الآية {hit.ayah}</span>
+                  </div>
+                  <p className="font-reading text-xl leading-relaxed truncate">{hit.text}</p>
+                </div>
+                <SourceBadge source="verified_local" lang={lang} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {extraPoetryHits.length > 0 && onOpenPoetryHit && (
+        <div className="space-y-2">
+          <div className="text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+            {lang === 'ar' ? 'أرشيف الشعر العربي الكلاسيكي' : 'Classical Arabic Poetry Archive'}
+          </div>
+          <div
+            className="rounded-xl border divide-y overflow-clip"
+            style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+          >
+            {extraPoetryHits.map((hit, idx) => (
+              <button
+                key={`ph_${hit.poemId}_${idx}`}
+                type="button"
+                onClick={() => onOpenPoetryHit(hit)}
+                className="flex w-full flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3.5 text-start transition-opacity hover:opacity-85"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                    <Feather className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+                    <span className="truncate font-medium">
+                      {hit.poet} — {hit.title}
+                    </span>
+                  </div>
+                  <p className="font-reading text-lg leading-relaxed truncate">{hit.combined}</p>
+                </div>
+                <span
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0"
+                  style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+                >
+                  {s.bridge.poetryArchiveBadge}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <p className="text-xs leading-relaxed tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+        {quranIndex && poetryIndex
+          ? lang === 'ar'
+            ? `تضم المكتبة محلياً ${quranIndex.ayahCount.toLocaleString('en-US')} آية قرآنية موثّقة (${quranIndex.surahCount} سورة) و${poetryIndex.poemCount.toLocaleString('en-US')} قصيدة كلاسيكية (${poetryIndex.verseCount.toLocaleString('en-US')} بيتاً)، بالإضافة إلى ${entries.length} نموذجاً تأسيسياً. يمكنك إضافة حزم إضافية من الإعدادات ← البيانات والحزم.`
+            : `Offline library includes ${quranIndex.ayahCount.toLocaleString('en-US')} verified Quran ayahs (${quranIndex.surahCount} surahs), ${poetryIndex.poemCount.toLocaleString('en-US')} classical poems (${poetryIndex.verseCount.toLocaleString('en-US')} verses), and ${entries.length} starter entries.`
+          : s.library.packNotice}
       </p>
     </div>
   );

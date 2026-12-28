@@ -15,6 +15,7 @@ interface PreferencesState {
   showUnderlines: boolean;
   cardDepth: CardDepth;
   showQuizHints: boolean;
+  showOnlineSearch: boolean;
   byok: ByokConfig;
   setTheme: (theme: ThemeMode) => void;
   setLang: (lang: LangMode) => void;
@@ -22,6 +23,7 @@ interface PreferencesState {
   setShowUnderlines: (show: boolean) => void;
   setCardDepth: (depth: CardDepth) => void;
   setShowQuizHints: (show: boolean) => void;
+  setShowOnlineSearch: (show: boolean) => void;
   updateByok: (patch: Partial<ByokConfig>) => void;
   clearByokKey: () => void;
 }
@@ -43,6 +45,7 @@ export const usePrefsStore = create<PreferencesState>()(
       showUnderlines: true,
       cardDepth: 'full',
       showQuizHints: true,
+      showOnlineSearch: true,
       byok: DEFAULT_BYOK,
       setTheme: (theme) => set({ theme }),
       setLang: (lang) => set({ lang }),
@@ -50,6 +53,7 @@ export const usePrefsStore = create<PreferencesState>()(
       setShowUnderlines: (showUnderlines) => set({ showUnderlines }),
       setCardDepth: (cardDepth) => set({ cardDepth }),
       setShowQuizHints: (showQuizHints) => set({ showQuizHints }),
+      setShowOnlineSearch: (showOnlineSearch) => set({ showOnlineSearch }),
       updateByok: (patch) =>
         set((state) => ({ byok: { ...state.byok, ...patch } })),
       clearByokKey: () =>

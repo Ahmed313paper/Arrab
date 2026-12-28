@@ -51,6 +51,7 @@ interface SettingsViewProps {
   showUnderlines: boolean;
   cardDepth: CardDepth;
   showQuizHints: boolean;
+  showOnlineSearch: boolean;
   byok: ByokConfig;
   corpusPacks: CorpusPackMeta[];
   onChangeSubPage: (sub: SettingsSubPage) => void;
@@ -60,6 +61,7 @@ interface SettingsViewProps {
   onSetShowUnderlines: (show: boolean) => void;
   onSetCardDepth: (depth: CardDepth) => void;
   onSetShowQuizHints: (show: boolean) => void;
+  onSetShowOnlineSearch: (show: boolean) => void;
   onUpdateByok: (patch: Partial<ByokConfig>) => void;
   onRequestDeleteByokKey: () => void;
   onImportCorpusPack: (rawJson: string) => void;
@@ -81,6 +83,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   showUnderlines,
   cardDepth,
   showQuizHints,
+  showOnlineSearch,
   byok,
   corpusPacks,
   onChangeSubPage,
@@ -90,6 +93,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSetShowUnderlines,
   onSetCardDepth,
   onSetShowQuizHints,
+  onSetShowOnlineSearch,
   onUpdateByok,
   onRequestDeleteByokKey,
   onImportCorpusPack,
@@ -358,6 +362,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             >
               بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
             </div>
+          </div>
+
+          <div className="border-t pt-5" style={{ borderColor: 'var(--border)' }}>
+            <label className="flex items-start justify-between gap-4 cursor-pointer">
+              <div className="space-y-0.5">
+                <div className="text-sm font-bold">{s.settings.showOnlineSearch}</div>
+                <div className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                  {s.settings.showOnlineSearchHint}
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={showOnlineSearch}
+                onChange={(e) => onSetShowOnlineSearch(e.target.checked)}
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[#9D174D]"
+              />
+            </label>
           </div>
         </div>
       )}
@@ -800,8 +821,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {APP_EN} v{APP_VERSION} · Build: {BUILD_SHA} · {ANDROID_PACKAGE_ID}
             </div>
           </div>
-          <div className="p-5 space-y-3 text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          <div className="p-5 space-y-4 text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
             <p>{s.settings.aboutSummary}</p>
+
+            {/* Open-licensed Corpus Attributions */}
+            <div className="space-y-2 border-t pt-3.5 text-xs" style={{ borderColor: 'var(--border)' }}>
+              <div className="font-bold text-sm" style={{ color: 'var(--ink)' }}>
+                {s.settings.attributionsTitle}
+              </div>
+              <ul className="list-disc list-inside space-y-1">
+                <li>
+                  <span className="font-semibold" style={{ color: 'var(--ink)' }}>Tanzil Project</span> — Verbatim Uthmani Quran Text (114 Surahs / 6,236 Ayahs, unaltered).
+                </li>
+                <li>
+                  <span className="font-semibold" style={{ color: 'var(--ink)' }}>Quranic Arabic Corpus v0.4</span> (<span className="font-mono-ltr" translate="no">mustafa0x/quran-morphology</span>, GNU GPL) — Morphological & syntactic word breakdown.
+                </li>
+                <li>
+                  <span className="font-semibold" style={{ color: 'var(--ink)' }}>ARBML Ashaar</span> (<span className="font-mono-ltr" translate="no">arbml/ashaar</span>) — Public-domain classical Arabic poetry archive.
+                </li>
+              </ul>
+            </div>
+
             <div className="flex flex-wrap gap-3 pt-2 border-t text-xs" style={{ borderColor: 'var(--border)' }}>
               <a
                 href={ECOSYSTEM_URL}
