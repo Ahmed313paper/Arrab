@@ -8,6 +8,7 @@ import type {
   QuizSessionStats,
 } from '../types/arrab';
 import { isNativePlatform } from './nativeBridge';
+import { resolveVisualRole, type VisualRole } from './constants';
 
 /**
  * Returns structured dependencies for any GrammarEntry, falling back gracefully
@@ -157,20 +158,22 @@ export function computeQuizWeakSpots(
     .sort((a, b) => b.missedCount - a.missedCount);
 }
 
-const ROLE_COLORS_LIGHT: Record<GrammarRole, string> = {
+const ROLE_COLORS_LIGHT: Record<VisualRole, string> = {
   nominative: '#0369A1',
   accusative: '#B45309',
   genitive: '#047857',
-  verb_particle: '#9D174D',
-  indeclinable: '#6D28D9',
+  verb: '#9D174D',
+  particle: '#7C3AED',
+  indeclinable: '#475569',
 };
 
-const ROLE_COLORS_DARK: Record<GrammarRole, string> = {
+const ROLE_COLORS_DARK: Record<VisualRole, string> = {
   nominative: '#38BDF8',
   accusative: '#FBBF24',
   genitive: '#34D399',
-  verb_particle: '#F472B6',
-  indeclinable: '#C4B5FD',
+  verb: '#F472B6',
+  particle: '#A78BFA',
+  indeclinable: '#94A3B8',
 };
 
 /**
@@ -258,7 +261,7 @@ export async function exportIrabCardPng(
       ctx.fillStyle = ink;
       ctx.fillText(w.surface, x, y);
 
-      ctx.fillStyle = roleColors[w.role];
+      ctx.fillStyle = roleColors[resolveVisualRole(w)];
       ctx.fillRect(x - m.width, y + 12, m.width, 5);
 
       x -= wordW + 14;
@@ -275,11 +278,12 @@ export async function exportIrabCardPng(
     }
 
     // Legend strip at bottom
-    const legendItems: Array<[GrammarRole, string]> = [
+    const legendItems: Array<[VisualRole, string]> = [
       ['nominative', lang === 'ar' ? 'مرفوع' : 'Nom'],
       ['accusative', lang === 'ar' ? 'منصوب' : 'Acc'],
       ['genitive', lang === 'ar' ? 'مجرور' : 'Gen'],
-      ['verb_particle', lang === 'ar' ? 'فعل/حرف' : 'Verb'],
+      ['verb', lang === 'ar' ? 'فعل' : 'Verb'],
+      ['particle', lang === 'ar' ? 'حرف' : 'Part'],
       ['indeclinable', lang === 'ar' ? 'مبني' : 'Indec'],
     ];
 

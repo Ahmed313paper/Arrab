@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowLeft,
@@ -12,6 +12,9 @@ import {
   GitBranch,
   ImageDown,
   Wand2,
+  MoreHorizontal,
+  FileText,
+  X,
 } from 'lucide-react';
 import type {
   CardDepth,
@@ -20,7 +23,12 @@ import type {
   LangMode,
   QuizSessionStats,
 } from '../types/arrab';
-import { ROLE_META } from '../lib/constants';
+import {
+  VISUAL_ROLE_META,
+  resolveVisualRole,
+  shouldShowReaderSubtitle,
+  type VisualRole,
+} from '../lib/constants';
 import { formatSurahSubtitle } from '../lib/corpusLoader';
 import { applyAutoTashkeelEndings, getEntryDependencies } from '../lib/phase6Tools';
 import { useStrings } from '../lib/i18n';
@@ -51,11 +59,21 @@ interface ReaderViewProps {
   onCopyText: (text: string) => void;
   onCopyReviewSummary?: () => void;
   onExportPng?: () => void;
+  onOpenGrammarLesson?: (lessonId: string) => void;
   onQuizAnswer: (wordId: string, role: GrammarRole, isCorrect: boolean) => void;
   onQuizReveal: () => void;
   quizRevealed: boolean;
   selectedQuizRole: string | null;
 }
+
+const LEGEND_ROLES: VisualRole[] = [
+  'nominative',
+  'accusative',
+  'genitive',
+  'verb',
+  'particle',
+  'indeclinable',
+];
 
 export const ReaderView: React.FC<ReaderViewProps> = ({
   entry,
@@ -79,6 +97,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   onCopyText,
   onCopyReviewSummary,
   onExportPng,
+  onOpenGrammarLesson,
   onQuizAnswer,
   onQuizReveal,
   quizRevealed,
@@ -89,10 +108,22 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const [altOpen, setAltOpen] = useState(false);
   const [treeOpen, setTreeOpen] = useState(false);
   const [showTashkeel, setShowTashkeel] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+
   const activeWord = entry.words[selectedWordIndex] || entry.words[0];
-  const dependencyLinks = getEntryDependencies(entry);
+  const dependencyLinks = useMemo(() => getEntryDependencies(entry), [entry]);
   const canAutoTashkeel = entry.source === 'local_engine' && entry.kind !== 'quran';
   const vocalizedEndingsText = canAutoTashkeel ? applyAutoTashkeelEndings(entry) : '';
+
+  // Gently highlight directly linked tokens from dependencies when a word is selected
+  const linkedWordIndices = useMemo(() => {
+    const set = new Set<number>();
+    for (const link of dependencyLinks) {
+      if (link.fromIndex === selectedWordIndex) set.add(link.toIndex);
+      if (link.toIndex === selectedWordIndex) set.add(link.fromIndex);
+    }
+    return set;
+  }, [dependencyLinks, selectedWordIndex]);
 
   // Keyboard navigation shortcuts (MIRVA Rule 5)
   useEffect(() => {
@@ -102,7 +133,6 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        // Direction-aware in RTL: ArrowRight steps back in RTL, forward in LTR
         const nextIdx =
           lang === 'ar'
             ? Math.max(0, selectedWordIndex - 1)
@@ -148,7 +178,9 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const wordButton = (wIdx: number) => {
     const w = entry.words[wIdx];
     const isSelected = wIdx === selectedWordIndex;
-    const roleMeta = ROLE_META[w.role];
+    const isLinked = !isSelected && linkedWordIndices.has(wIdx);
+    const visualRole = resolveVisualRole(w);
+    const roleMeta = VISUAL_ROLE_META[visualRole];
     const useUnderline = showUnderlines && !quizMode;
 
     return (
@@ -156,10 +188,12 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         key={w.id}
         type="button"
         onClick={() => onSelectWord(wIdx)}
-        className="font-reading text-[28px] sm:text-[34px] leading-[2.05] px-2.5 py-0.5 rounded-t-lg rounded-b-none transition-opacity focus-visible:outline-2"
+        className="font-reading text-[28px] sm:text-[34px] leading-[2.05] px-2.5 py-0.5 rounded-lg transition-opacity focus-visible:outline-2"
         style={{
           backgroundColor: isSelected
             ? 'var(--brand-soft)'
+            : isLinked
+            ? 'var(--surface-subtle)'
             : 'transparent',
           color: isSelected ? 'var(--accent-text)' : 'var(--ink)',
           borderBottom: useUnderline
@@ -174,23 +208,37 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     );
   };
 
-  const metadataLine =
+  const rawSubtitle =
     entry.kind === 'quran' && entry.surahName
       ? formatSurahSubtitle(entry.surahName, entry.ayahNumber, lang)
       : entry.kind === 'poetry'
       ? [entry.poet, entry.meter ? `${s.reader.meter}: ${entry.meter}` : undefined]
           .filter(Boolean)
           .join(' · ')
-      : entry.title;
+      : undefined;
+
+  const metadataLine = shouldShowReaderSubtitle(entry.title, rawSubtitle)
+    ? rawSubtitle
+    : undefined;
+
+  const fullIrabCopyText = `${entry.vocalizedText}\n\n${entry.words
+    .map((w) => `• ${w.surface}: ${w.examSummary}`)
+    .join('\n')}`;
 
   return (
     <div className="space-y-4">
-      {/* Top reader toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* ONE Pinned Single-Row Toolbar (never half-clipped when scrolling) */}
+      <div
+        className="sticky top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 py-2 flex items-center justify-between gap-2 border-b"
+        style={{
+          backgroundColor: 'var(--bg)',
+          borderColor: 'var(--border)',
+        }}
+      >
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap shrink-0 transition-opacity hover:opacity-85"
           style={{
             borderColor: 'var(--border)',
             backgroundColor: 'var(--surface)',
@@ -205,13 +253,14 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
           <span>{s.reader.back}</span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Left: ONLY 3 crisp actions (تلوين | اختبار | ⋯) */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onToggleUnderlines}
             aria-pressed={showUnderlines && !quizMode}
             disabled={quizMode}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:opacity-45 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold disabled:opacity-45 whitespace-nowrap"
             style={{
               borderColor: showUnderlines && !quizMode ? 'var(--brand-soft-border)' : 'var(--border)',
               backgroundColor: showUnderlines && !quizMode ? 'var(--brand-soft)' : 'var(--surface)',
@@ -219,14 +268,14 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             }}
           >
             <Highlighter className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{s.reader.underlines}</span>
+            <span>{lang === 'ar' ? 'تلوين' : 'Colors'}</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleQuizMode}
             aria-pressed={quizMode}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-opacity hover:opacity-90"
             style={{
               backgroundColor: quizMode ? 'var(--brand)' : 'var(--surface)',
               color: quizMode ? '#FFFFFF' : 'var(--ink)',
@@ -234,89 +283,27 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             }}
           >
             <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{quizMode ? s.reader.exitQuiz : s.reader.quizMode}</span>
+            <span>{quizMode ? s.reader.exitQuiz : lang === 'ar' ? 'اختبار' : 'Quiz'}</span>
           </button>
 
           <button
             type="button"
-            onClick={onToggleSaveEntry}
-            aria-label={isEntrySaved ? s.reader.saved : s.reader.saveEntry}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
+            onClick={() => setMoreMenuOpen(true)}
+            aria-label={lang === 'ar' ? 'المزيد من الأدوات' : 'More tools'}
+            aria-expanded={moreMenuOpen}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border transition-opacity hover:opacity-85"
             style={{
-              borderColor: isEntrySaved ? 'var(--brand-soft-border)' : 'var(--border)',
-              backgroundColor: isEntrySaved ? 'var(--brand-soft)' : 'var(--surface)',
-              color: isEntrySaved ? 'var(--accent-text)' : 'var(--ink-secondary)',
+              borderColor:
+                treeOpen || showTashkeel || isEntrySaved
+                  ? 'var(--brand-soft-border)'
+                  : 'var(--border)',
+              backgroundColor:
+                treeOpen || showTashkeel ? 'var(--brand-soft)' : 'var(--surface)',
+              color:
+                treeOpen || showTashkeel ? 'var(--accent-text)' : 'var(--ink)',
             }}
           >
-            {isEntrySaved ? (
-              <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">{isEntrySaved ? s.reader.saved : s.reader.saveEntry}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTreeOpen((v) => !v)}
-            aria-pressed={treeOpen}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
-            style={{
-              borderColor: treeOpen ? 'var(--brand-soft-border)' : 'var(--border)',
-              backgroundColor: treeOpen ? 'var(--brand-soft)' : 'var(--surface)',
-              color: treeOpen ? 'var(--accent-text)' : 'var(--ink-secondary)',
-            }}
-          >
-            <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{lang === 'ar' ? 'شجرة الجملة' : 'Tree'}</span>
-          </button>
-
-          {canAutoTashkeel && (
-            <button
-              type="button"
-              onClick={() => setShowTashkeel((v) => !v)}
-              aria-pressed={showTashkeel}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
-              style={{
-                borderColor: showTashkeel ? 'var(--brand-soft-border)' : 'var(--border)',
-                backgroundColor: showTashkeel ? 'var(--brand-soft)' : 'var(--surface)',
-                color: showTashkeel ? 'var(--accent-text)' : 'var(--ink-secondary)',
-              }}
-            >
-              <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{lang === 'ar' ? 'ضبط الأواخر' : 'Endings'}</span>
-            </button>
-          )}
-
-          {onExportPng && (
-            <button
-              type="button"
-              onClick={onExportPng}
-              aria-label={lang === 'ar' ? 'تصدير كصورة' : 'Export PNG Card'}
-              title={lang === 'ar' ? 'تصدير كصورة' : 'Export PNG Card'}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border"
-              style={{
-                borderColor: 'var(--border)',
-                backgroundColor: 'var(--surface)',
-                color: 'var(--ink-secondary)',
-              }}
-            >
-              <ImageDown className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => onCopyText(entry.vocalizedText)}
-            aria-label={s.reader.copyText}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border"
-            style={{
-              borderColor: 'var(--border)',
-              backgroundColor: 'var(--surface)',
-              color: 'var(--ink-secondary)',
-            }}
-          >
-            <Copy className="h-4 w-4" aria-hidden="true" />
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -324,9 +311,8 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       {/* Quiz Mode live score strip */}
       {quizMode && (
         <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm"
           style={{
-            borderColor: 'var(--brand-soft-border)',
             backgroundColor: 'var(--brand-soft)',
           }}
         >
@@ -335,10 +321,16 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
           </span>
           <div className="flex items-center gap-4 text-xs sm:text-sm tabular-nums">
             <span>
-              {lang === 'ar' ? 'التقدم' : 'Progress'}: <strong>{Math.min(quizStats.answered, entry.words.length)}/{entry.words.length}</strong>
+              {lang === 'ar' ? 'التقدم' : 'Progress'}:{' '}
+              <strong>
+                {Math.min(quizStats.answered, entry.words.length)}/{entry.words.length}
+              </strong>
             </span>
             <span>
-              {s.reader.quiz.scoreLabel}: <strong>{quizStats.correct}/{quizStats.answered}</strong>
+              {s.reader.quiz.scoreLabel}:{' '}
+              <strong>
+                {quizStats.correct}/{quizStats.answered}
+              </strong>
             </span>
             <span>
               {s.reader.quiz.streakLabel}: <strong>{quizStats.streak}</strong>
@@ -355,13 +347,16 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         {/* Primary pane: interactive vocalized text + poetry helpers + sentences */}
         <div className="space-y-4 min-w-0">
           <div
-            className="rounded-xl border p-5 sm:p-6 blueprint-grid"
+            className="rounded-2xl border p-5 sm:p-6"
             style={{
               backgroundColor: 'var(--surface)',
               borderColor: 'var(--border)',
             }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b" style={{ borderColor: 'var(--border)' }}>
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b"
+              style={{ borderColor: 'var(--border)' }}
+            >
               <div className="min-w-0">
                 <h2 className="text-base font-bold truncate">{entry.title}</h2>
                 {metadataLine && (
@@ -374,60 +369,51 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             </div>
 
             {/* Interactive Words */}
-            <div className="py-6 flex flex-wrap items-center justify-center gap-x-1 gap-y-2 text-center" dir="rtl">
+            <div
+              className="py-7 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2.5 text-center"
+              dir="rtl"
+            >
               {entry.words.map((_, idx) => wordButton(idx))}
             </div>
 
+            {/* Quiet inline notice (only when local_engine) */}
             {entry.source === 'local_engine' && (
-              <div className="mb-2 flex items-center justify-center gap-2">
-                <p
-                  className="text-center text-xs font-medium"
-                  style={{ color: 'var(--warn)' }}
-                  role="status"
-                >
-                  {s.reader.localEngineNotice}
-                </p>
-                {onCopyReviewSummary && (
-                  <button
-                    type="button"
-                    onClick={onCopyReviewSummary}
-                    aria-label="نسخ تفاصيل التحليل للمراجعة"
-                    title="نسخ تفاصيل التحليل للمراجعة"
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-opacity hover:opacity-80"
-                    style={{
-                      borderColor: 'var(--border)',
-                      color: 'var(--ink-secondary)',
-                      backgroundColor: 'var(--bg)',
-                    }}
-                  >
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
+              <p
+                className="mb-1.5 text-center text-[11px] font-medium"
+                style={{ color: 'var(--ink-secondary)' }}
+                role="status"
+              >
+                {lang === 'ar'
+                  ? 'تحليل قواعدي محلي — تحقّق عند الحاجة'
+                  : 'Local rule-based analysis — verify as needed'}
+              </p>
             )}
 
             <p className="text-xs text-center" style={{ color: 'var(--ink-muted)' }}>
-              {s.reader.tapWordHint}
+              {lang === 'ar' ? 'اضغط على أي كلمة للتفاصيل' : 'Tap any word for details'}
             </p>
 
-            {/* Compact role underline legend */}
+            {/* Single-line horizontally scrollable Legend (6 distinct roles, zero orphan wrap) */}
             {showUnderlines && !quizMode && (
               <div
-                className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t pt-4 text-xs"
+                className="mt-5 flex items-center justify-start sm:justify-center flex-nowrap overflow-x-auto no-scrollbar gap-3.5 border-t pt-4 text-xs"
                 style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
               >
-                {(['nominative', 'accusative', 'genitive', 'verb_particle', 'indeclinable'] as const).map(
-                  (role) => (
-                    <span key={role} className="inline-flex items-center gap-1.5">
-                      <span
-                        className="h-1 w-4 rounded-sm"
-                        style={{ backgroundColor: ROLE_META[role].colorVar }}
-                        aria-hidden="true"
-                      />
-                      <span>{lang === 'ar' ? ROLE_META[role].ar : ROLE_META[role].en}</span>
+                {LEGEND_ROLES.map((role) => (
+                  <span
+                    key={role}
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  >
+                    <span
+                      className="h-1.5 w-3.5 rounded-full"
+                      style={{ backgroundColor: VISUAL_ROLE_META[role].colorVar }}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {lang === 'ar' ? VISUAL_ROLE_META[role].ar : VISUAL_ROLE_META[role].en}
                     </span>
-                  )
-                )}
+                  </span>
+                ))}
               </div>
             )}
           </div>
@@ -525,7 +511,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 type="button"
                 aria-expanded={sentencesOpen}
                 onClick={() => setSentencesOpen((v) => !v)}
-                className="flex w-full items-center justify-between px-4 py-3 text-sm font-bold"
+                className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-sm font-bold"
               >
                 <span>{s.reader.sentencesTitle}</span>
                 {sentencesOpen ? (
@@ -535,12 +521,13 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 )}
               </button>
               {sentencesOpen && (
-                <div
-                  className="border-t divide-y"
-                  style={{ borderColor: 'var(--border)' }}
-                >
+                <div className="border-t divide-y" style={{ borderColor: 'var(--border)' }}>
                   {entry.sentences.map((sent, idx) => (
-                    <div key={`${sent.segment}-${idx}`} className="p-4 space-y-1.5" style={{ borderColor: 'var(--border)' }}>
+                    <div
+                      key={`${sent.segment}-${idx}`}
+                      className="p-4 space-y-1.5"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-reading text-lg font-bold">{sent.segment}</span>
                         <span
@@ -573,7 +560,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 type="button"
                 aria-expanded={altOpen}
                 onClick={() => setAltOpen((v) => !v)}
-                className="flex w-full items-center justify-between gap-2 px-4 py-3 text-xs font-semibold"
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-3 text-xs font-semibold"
                 style={{ color: 'var(--accent-text)' }}
               >
                 <span>
@@ -602,7 +589,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
         {/* Desktop / Tablet Persistent Split Analysis Pane */}
         <aside
-          className="hidden md:flex md:flex-col sticky top-5 rounded-xl border p-5 max-h-[calc(100dvh-6.5rem)] overflow-hidden"
+          className="hidden md:flex md:flex-col sticky top-16 rounded-2xl border p-5 max-h-[calc(100dvh-7.5rem)] overflow-hidden"
           style={{
             backgroundColor: 'var(--surface)',
             borderColor: 'var(--border)',
@@ -623,14 +610,161 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               isInReview={reviewWordIds.has(activeWord.id)}
               onSelectQuizOption={handleOption}
               onRevealQuiz={onQuizReveal}
-              onCopyWordIrab={() => onCopyText(`${activeWord.surface}: ${activeWord.examSummary}\n${activeWord.reasoning}`)}
-              onToggleReview={() => onToggleReviewWord(activeWord.id, `${activeWord.surface} — ${entry.title}`)}
+              onCopyWordIrab={() =>
+                onCopyText(`${activeWord.surface}: ${activeWord.examSummary}\n${activeWord.reasoning}`)
+              }
+              onToggleReview={() =>
+                onToggleReviewWord(activeWord.id, `${activeWord.surface} — ${entry.title}`)
+              }
               onPrevWord={() => onSelectWord(Math.max(0, selectedWordIndex - 1))}
               onNextWord={() => onSelectWord(Math.min(entry.words.length - 1, selectedWordIndex + 1))}
+              onOpenGrammarLesson={onOpenGrammarLesson}
             />
           )}
         </aside>
       </div>
+
+      {/* Calm More Tools Bottom Sheet (⋯) */}
+      {moreMenuOpen && (
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center sm:justify-center">
+          <div
+            className="absolute inset-0 bg-black/50 animate-fade-in"
+            onClick={() => setMoreMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={lang === 'ar' ? 'أدوات القراءة' : 'Reader Tools'}
+            className="relative w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl border-t sm:border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 z-[110] shadow-2xl animate-sheet-in"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--border)',
+              color: 'var(--ink)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 mb-2 border-b" style={{ borderColor: 'var(--border)' }}>
+              <span className="text-sm font-bold">
+                {lang === 'ar' ? 'أدوات القراءة' : 'Reader Tools'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMoreMenuOpen(false)}
+                aria-label={s.common.close}
+                className="flex h-9 w-9 items-center justify-center rounded-full hover:opacity-80"
+                style={{ color: 'var(--ink-secondary)' }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setTreeOpen((v) => !v);
+                  setMoreMenuOpen(false);
+                }}
+                className="flex min-h-[50px] w-full items-center justify-between gap-3 py-2.5 text-sm font-medium"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <GitBranch className="h-4 w-4" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+                  <span>{lang === 'ar' ? 'شجرة الجملة' : 'Sentence Tree'}</span>
+                </span>
+                <span className="text-xs font-semibold" style={{ color: treeOpen ? 'var(--accent-text)' : 'var(--ink-muted)' }}>
+                  {treeOpen ? (lang === 'ar' ? 'مفعّل' : 'On') : lang === 'ar' ? 'مغلق' : 'Off'}
+                </span>
+              </button>
+
+              {canAutoTashkeel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTashkeel((v) => !v);
+                    setMoreMenuOpen(false);
+                  }}
+                  className="flex min-h-[50px] w-full items-center justify-between gap-3 py-2.5 text-sm font-medium"
+                >
+                  <span className="inline-flex items-center gap-3">
+                    <Wand2 className="h-4 w-4" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+                    <span>{lang === 'ar' ? 'ضبط الأواخر' : 'Vocalized Endings'}</span>
+                  </span>
+                  <span className="text-xs font-semibold" style={{ color: showTashkeel ? 'var(--accent-text)' : 'var(--ink-muted)' }}>
+                    {showTashkeel ? (lang === 'ar' ? 'مفعّل' : 'On') : lang === 'ar' ? 'مغلق' : 'Off'}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleSaveEntry();
+                  setMoreMenuOpen(false);
+                }}
+                className="flex min-h-[50px] w-full items-center justify-between gap-3 py-2.5 text-sm font-medium"
+              >
+                <span className="inline-flex items-center gap-3">
+                  {isEntrySaved ? (
+                    <BookmarkCheck className="h-4 w-4" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+                  ) : (
+                    <Bookmark className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
+                  )}
+                  <span>
+                    {isEntrySaved
+                      ? lang === 'ar'
+                        ? 'إزالة من المحفوظات'
+                        : 'Remove Bookmark'
+                      : lang === 'ar'
+                      ? 'حفظ في المحفوظات'
+                      : 'Save to Bookmarks'}
+                  </span>
+                </span>
+              </button>
+
+              {onExportPng && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    onExportPng();
+                  }}
+                  className="flex min-h-[50px] w-full items-center gap-3 py-2.5 text-sm font-medium"
+                >
+                  <ImageDown className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
+                  <span>{lang === 'ar' ? 'تصدير كصورة' : 'Export as PNG'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  onCopyText(fullIrabCopyText);
+                }}
+                className="flex min-h-[50px] w-full items-center gap-3 py-2.5 text-sm font-medium"
+              >
+                <Copy className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
+                <span>{lang === 'ar' ? 'نسخ النص والإعراب' : 'Copy Text & I’rab'}</span>
+              </button>
+
+              {onCopyReviewSummary && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    onCopyReviewSummary();
+                  }}
+                  className="flex min-h-[50px] w-full items-center gap-3 py-2.5 text-sm font-medium"
+                >
+                  <FileText className="h-4 w-4" style={{ color: 'var(--ink-secondary)' }} aria-hidden="true" />
+                  <span>{lang === 'ar' ? 'نسخ تفاصيل التحليل للمراجعة' : 'Copy Analysis for Review'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Bottom Sheet (z-100 backdrop sibling / z-110 solid sheet with safe-area padding) */}
       {mobileSheetOpen && activeWord && (
@@ -671,11 +805,19 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               isInReview={reviewWordIds.has(activeWord.id)}
               onSelectQuizOption={handleOption}
               onRevealQuiz={onQuizReveal}
-              onCopyWordIrab={() => onCopyText(`${activeWord.surface}: ${activeWord.examSummary}\n${activeWord.reasoning}`)}
-              onToggleReview={() => onToggleReviewWord(activeWord.id, `${activeWord.surface} — ${entry.title}`)}
+              onCopyWordIrab={() =>
+                onCopyText(`${activeWord.surface}: ${activeWord.examSummary}\n${activeWord.reasoning}`)
+              }
+              onToggleReview={() =>
+                onToggleReviewWord(activeWord.id, `${activeWord.surface} — ${entry.title}`)
+              }
               onPrevWord={() => onSelectWord(Math.max(0, selectedWordIndex - 1))}
               onNextWord={() => onSelectWord(Math.min(entry.words.length - 1, selectedWordIndex + 1))}
               onCloseMobile={onCloseMobileSheet}
+              onOpenGrammarLesson={(lessonId) => {
+                onCloseMobileSheet();
+                onOpenGrammarLesson?.(lessonId);
+              }}
             />
           </div>
         </div>

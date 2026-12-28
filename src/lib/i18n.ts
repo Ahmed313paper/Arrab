@@ -7,6 +7,7 @@ const AR = {
   nav: {
     home: 'الإعراب',
     library: 'المكتبة',
+    grammar: 'القواعد',
     lexicon: 'المُعجَم',
     settings: 'الإعدادات',
   },
@@ -243,6 +244,7 @@ const EN: typeof AR = {
   nav: {
     home: 'Parse',
     library: 'Library',
+    grammar: 'Grammar',
     lexicon: 'Lexicon',
     settings: 'Settings',
   },

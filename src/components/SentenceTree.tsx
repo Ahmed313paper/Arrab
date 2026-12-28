@@ -1,6 +1,6 @@
 import React from 'react';
 import type { DependencyLink, GrammarEntry, LangMode } from '../types/arrab';
-import { ROLE_META } from '../lib/constants';
+import { VISUAL_ROLE_META, resolveVisualRole } from '../lib/constants';
 
 interface SentenceTreeProps {
   entry: GrammarEntry;
@@ -127,7 +127,7 @@ export const SentenceTree: React.FC<SentenceTreeProps> = ({
           {words.map((w, idx) => {
             const cx = getCenterX(idx);
             const x = cx - nodeWidth / 2;
-            const roleMeta = ROLE_META[w.role];
+            const roleMeta = VISUAL_ROLE_META[resolveVisualRole(w)];
             const selected = idx === selectedWordIndex;
 
             return (

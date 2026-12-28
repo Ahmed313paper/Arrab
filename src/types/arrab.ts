@@ -21,7 +21,7 @@ export type ThemeMode = 'system' | 'light' | 'dark' | 'oled';
 export type LangMode = 'ar' | 'en';
 export type ReadingFont = 'amiri' | 'naskh' | 'sans';
 export type CardDepth = 'concise' | 'full';
-export type RootTab = 'home' | 'library' | 'lexicon' | 'settings';
+export type RootTab = 'home' | 'library' | 'grammar' | 'lexicon';
 export type SettingsSubPage =
   | 'root'
   | 'general'

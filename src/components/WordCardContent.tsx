@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Eye,
   X,
+  BookOpen,
 } from 'lucide-react';
 import type {
   CardDepth,
@@ -18,7 +19,8 @@ import type {
   LangMode,
   WordAnalysis,
 } from '../types/arrab';
-import { ROLE_META } from '../lib/constants';
+import { VISUAL_ROLE_META, resolveVisualRole } from '../lib/constants';
+import { roleToLessonId } from '../data/grammarGuide';
 import { useStrings } from '../lib/i18n';
 import { generateQuizOptions, type QuizOption } from '../lib/quiz';
 import { SourceBadge } from './SourceBadge';
@@ -42,6 +44,7 @@ interface WordCardContentProps {
   onPrevWord: () => void;
   onNextWord: () => void;
   onCloseMobile?: () => void;
+  onOpenGrammarLesson?: (lessonId: string) => void;
 }
 
 export const WordCardContent: React.FC<WordCardContentProps> = ({
@@ -63,13 +66,15 @@ export const WordCardContent: React.FC<WordCardContentProps> = ({
   onPrevWord,
   onNextWord,
   onCloseMobile,
+  onOpenGrammarLesson,
 }) => {
   const s = useStrings(lang);
   const [tab, setTab] = useState<'syntax' | 'lexicon'>('syntax');
   const [openAltIdx, setOpenAltIdx] = useState<number | null>(null);
   const [expandDetails, setExpandDetails] = useState(cardDepth === 'full');
 
-  const roleMeta = ROLE_META[word.role];
+  const roleMeta = VISUAL_ROLE_META[resolveVisualRole(word)];
+  const matchedLessonId = roleToLessonId(word);
   const quizOptions = generateQuizOptions(entry, word);
   const showFullAnswer = !quizMode || quizRevealed;
 
@@ -323,6 +328,25 @@ export const WordCardContent: React.FC<WordCardContentProps> = ({
                         {word.reasoning}
                       </p>
                     </section>
+
+                    {/* Cross-link to Grammar Guide lesson */}
+                    {matchedLessonId && onOpenGrammarLesson && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => onOpenGrammarLesson(matchedLessonId)}
+                          className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-85"
+                          style={{
+                            borderColor: 'var(--brand-soft-border)',
+                            backgroundColor: 'var(--brand-soft)',
+                            color: 'var(--accent-text)',
+                          }}
+                        >
+                          <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{lang === 'ar' ? 'افهم القاعدة ←' : 'Learn the Rule →'}</span>
+                        </button>
+                      </div>
+                    )}
 
                     {/* Implied / Elided note */}
                     {word.elidedOrImplied && (

@@ -1,4 +1,6 @@
-export const APP_VERSION = '1.2.1';
+export const APP_VERSION = '2.0.0';
+export const APP_PHASE_AR = 'المرحلة الثانية';
+export const APP_PHASE_EN = 'Phase 2';
 export const ANDROID_PACKAGE_ID = 'com.mirva.arrab';
 export const BRAND_EN = 'MIRVA';
 export const BRAND_AR = 'ميرفا';
@@ -53,6 +55,94 @@ export const ROLE_META = {
     softVar: 'var(--role-indeclinable-soft)',
   },
 } as const;
+
+export type VisualRole =
+  | 'nominative'
+  | 'accusative'
+  | 'genitive'
+  | 'verb'
+  | 'particle'
+  | 'indeclinable';
+
+export const VISUAL_ROLE_META: Record<
+  VisualRole,
+  { ar: string; en: string; colorVar: string; softVar: string }
+> = {
+  nominative: {
+    ar: 'مرفوع',
+    en: 'Nominative',
+    colorVar: 'var(--role-nominative)',
+    softVar: 'var(--role-nominative-soft)',
+  },
+  accusative: {
+    ar: 'منصوب',
+    en: 'Accusative',
+    colorVar: 'var(--role-accusative)',
+    softVar: 'var(--role-accusative-soft)',
+  },
+  genitive: {
+    ar: 'مجرور',
+    en: 'Genitive',
+    colorVar: 'var(--role-genitive)',
+    softVar: 'var(--role-genitive-soft)',
+  },
+  verb: {
+    ar: 'فعل',
+    en: 'Verb',
+    colorVar: 'var(--role-verb)',
+    softVar: 'var(--role-verb-soft)',
+  },
+  particle: {
+    ar: 'حرف',
+    en: 'Particle',
+    colorVar: 'var(--role-particle)',
+    softVar: 'var(--role-particle-soft)',
+  },
+  indeclinable: {
+    ar: 'مبني',
+    en: 'Indeclinable',
+    colorVar: 'var(--role-indeclinable)',
+    softVar: 'var(--role-indeclinable-soft)',
+  },
+};
+
+export function resolveVisualRole(word: {
+  role: 'nominative' | 'accusative' | 'genitive' | 'verb_particle' | 'indeclinable';
+  shortTag?: string;
+  lexicon?: { wordClass?: string };
+}): VisualRole {
+  const wc = word.lexicon?.wordClass;
+  const tag = word.shortTag || '';
+  if (word.role === 'verb_particle') {
+    if (wc === 'verb' || tag.includes('فعل')) return 'verb';
+    return 'particle';
+  }
+  if (
+    word.role === 'indeclinable' &&
+    (wc === 'particle' || tag.includes('حرف') || tag.includes('لا النافية') || tag.includes('لا الناهية'))
+  ) {
+    return 'particle';
+  }
+  return word.role;
+}
+
+export function shouldShowReaderSubtitle(
+  title: string,
+  subtitle: string | undefined
+): boolean {
+  if (!subtitle) return false;
+  const norm = (s: string) =>
+    s
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const a = norm(title);
+  const b = norm(subtitle);
+  return Boolean(b) && a !== b;
+}
 
 export const SOURCE_META = {
   verified_local: {

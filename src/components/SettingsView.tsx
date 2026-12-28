@@ -30,6 +30,8 @@ import type {
 import {
   APP_AR,
   APP_EN,
+  APP_PHASE_AR,
+  APP_PHASE_EN,
   APP_VERSION,
   ANDROID_PACKAGE_ID,
   BRAND_AR,
@@ -1062,12 +1064,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           className="rounded-xl border p-5 space-y-4"
           style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="text-sm tabular-nums flex flex-wrap items-center gap-1.5">
+          <div className="text-sm tabular-nums flex flex-wrap items-center gap-2">
             <span className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>
               {lang === 'ar' ? 'الإصدار الحالي:' : 'Current:'}
             </span>
-            <span className="font-mono-ltr" translate="no">
+            <span className="font-mono-ltr font-semibold" translate="no">
               v{APP_VERSION} · Build: {BUILD_SHA}
+            </span>
+            <span
+              className="rounded-md px-2 py-0.5 text-xs font-semibold"
+              style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+            >
+              {lang === 'ar' ? APP_PHASE_AR : APP_PHASE_EN}
             </span>
           </div>
           <button

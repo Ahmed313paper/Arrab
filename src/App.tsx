@@ -3,6 +3,7 @@ import {
   Download,
   BookOpenText,
   Library,
+  GraduationCap,
   BookA,
   Settings,
   WifiOff,
@@ -74,9 +75,12 @@ import { HomeView } from './components/HomeView';
 import { ReaderView } from './components/ReaderView';
 import { BridgePanel, type ArchivedPoetryMeta } from './components/BridgePanel';
 import { SingleWordPanel } from './components/SingleWordPanel';
-import { LibraryView } from './components/LibraryView';
+import { LibraryView, type LibrarySubView } from './components/LibraryView';
+import { GrammarView } from './components/GrammarView';
 import { LexiconView } from './components/LexiconView';
 import { SettingsView } from './components/SettingsView';
+import { GRAMMAR_LESSON_MAP } from './data/grammarGuide';
+import { resolveBackStep } from './lib/navigationBack';
 
 type ActiveOverlay =
   | { type: 'none' }
@@ -126,7 +130,12 @@ export default function App() {
   const pwa = usePWAInstall();
 
   const [tab, setTab] = useState<RootTab>('home');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSub, setSettingsSub] = useState<SettingsSubPage>('root');
+  const [activeGrammarLessonId, setActiveGrammarLessonId] = useState<string | null>(null);
+  const [librarySubView, setLibrarySubView] = useState<LibrarySubView>({ type: 'index' });
+  const [lexiconDetailOpen, setLexiconDetailOpen] = useState(false);
+  const [lexiconCloseSignal, setLexiconCloseSignal] = useState(0);
   const [overlay, setOverlay] = useState<ActiveOverlay>({ type: 'none' });
 
   const [corpusEntries, setCorpusEntries] = useState<GrammarEntry[]>(VERIFIED_CORPUS_SEED);
@@ -158,6 +167,7 @@ export default function App() {
   const toastTimer = useRef<number | null>(null);
   const lastBackPress = useRef<number>(0);
   const mainRef = useRef<HTMLElement | null>(null);
+  const startQuizNextRef = useRef(false);
 
   // Reset scroll position and ensure body overflow never gets stuck on tab/overlay change
   useEffect(() => {
@@ -358,8 +368,10 @@ export default function App() {
   const openEntry = useCallback(
     (entry: GrammarEntry, wordId?: string) => {
       const idx = wordId ? Math.max(0, entry.words.findIndex((w) => w.id === wordId)) : 0;
+      const shouldQuiz = startQuizNextRef.current;
+      startQuizNextRef.current = false;
       setSelectedWordIndex(idx);
-      setQuizMode(false);
+      setQuizMode(shouldQuiz);
       setQuizRevealed(false);
       setSelectedQuizRole(null);
       setMobileSheetOpen(false);
@@ -569,52 +581,91 @@ export default function App() {
     });
   }, [handleAnalyze]);
 
-  // Hierarchical Back Guard (MIRVA Rule 3 & Principle 1)
+  // Hierarchical Back Guard (MIRVA Rule 3 & v2.0 back-stack)
   const handleHierarchicalBack = useCallback((): boolean => {
-    if (confirmAction) {
-      setConfirmAction(null);
-      return true;
-    }
-    if (downloadOpen) {
-      setDownloadOpen(false);
-      return true;
-    }
-    if (mobileSheetOpen) {
-      setMobileSheetOpen(false);
-      return true;
-    }
-    if (overlay.type === 'reader' && quizMode) {
-      if (quizRevealed) {
+    const action = resolveBackStep({
+      hasConfirm: Boolean(confirmAction),
+      hasDownload: downloadOpen,
+      hasMobileSheet: mobileSheetOpen,
+      overlayType: overlay.type,
+      quizMode,
+      quizRevealed,
+      settingsOpen,
+      settingsSub,
+      tab,
+      hasActiveGrammarLesson: Boolean(activeGrammarLessonId),
+      hasActiveLibrarySub: librarySubView.type !== 'index',
+      hasActiveLexiconDetail: lexiconDetailOpen,
+    });
+
+    switch (action) {
+      case 'close_confirm':
+        setConfirmAction(null);
+        return true;
+      case 'close_download':
+        setDownloadOpen(false);
+        return true;
+      case 'close_mobile_sheet':
+        setMobileSheetOpen(false);
+        return true;
+      case 'unreveal_quiz':
         setQuizRevealed(false);
         setSelectedQuizRole(null);
-      } else {
+        return true;
+      case 'exit_quiz':
         setQuizMode(false);
-      }
-      return true;
+        return true;
+      case 'close_overlay':
+        setOverlay({ type: 'none' });
+        return true;
+      case 'settings_to_root':
+        setSettingsSub('root');
+        return true;
+      case 'close_settings':
+        setSettingsOpen(false);
+        setSettingsSub('root');
+        return true;
+      case 'close_grammar_lesson':
+        setActiveGrammarLessonId(null);
+        return true;
+      case 'close_library_sub':
+        setLibrarySubView({ type: 'index' });
+        return true;
+      case 'close_lexicon_detail':
+        setLexiconCloseSignal((n) => n + 1);
+        setLexiconDetailOpen(false);
+        return true;
+      case 'go_home':
+        setTab('home');
+        return true;
+      case 'allow_exit':
+        if (isNativePlatform()) {
+          const now = Date.now();
+          if (now - lastBackPress.current < 2000) {
+            return false; // allow native exit
+          }
+          lastBackPress.current = now;
+          showToast(lang === 'ar' ? 'اضغط رجوع مرة أخرى للخروج' : 'Press back again to exit');
+          return true;
+        }
+        return false;
     }
-    if (overlay.type !== 'none') {
-      setOverlay({ type: 'none' });
-      return true;
-    }
-    if (tab === 'settings' && settingsSub !== 'root') {
-      setSettingsSub('root');
-      return true;
-    }
-    if (tab !== 'home') {
-      setTab('home');
-      return true;
-    }
-    if (isNativePlatform()) {
-      const now = Date.now();
-      if (now - lastBackPress.current < 2000) {
-        return false; // allow native exit
-      }
-      lastBackPress.current = now;
-      showToast(lang === 'ar' ? 'اضغط رجوع مرة أخرى للخروج' : 'Press back again to exit');
-      return true;
-    }
-    return false;
-  }, [confirmAction, downloadOpen, lang, mobileSheetOpen, overlay.type, quizMode, quizRevealed, settingsSub, showToast, tab]);
+  }, [
+    activeGrammarLessonId,
+    confirmAction,
+    downloadOpen,
+    lang,
+    lexiconDetailOpen,
+    librarySubView.type,
+    mobileSheetOpen,
+    overlay.type,
+    quizMode,
+    quizRevealed,
+    settingsOpen,
+    settingsSub,
+    showToast,
+    tab,
+  ]);
 
   useBackGuard(handleHierarchicalBack);
 
@@ -916,16 +967,9 @@ export default function App() {
   const navItems: Array<{ id: RootTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'home', label: s.nav.home, icon: BookOpenText },
     { id: 'library', label: s.nav.library, icon: Library },
+    { id: 'grammar', label: s.nav.grammar, icon: GraduationCap },
     { id: 'lexicon', label: s.nav.lexicon, icon: BookA },
-    { id: 'settings', label: s.nav.settings, icon: Settings },
   ];
-
-  const hideBottomNav =
-    keyboardOpen || mobileSheetOpen || (tab === 'settings' && settingsSub !== 'root');
-
-  const isLexiconPinned = overlay.type === 'none' && tab === 'lexicon';
-  const isSettingsSubPage =
-    overlay.type === 'none' && tab === 'settings' && settingsSub !== 'root';
 
   const settingsSubTitles: Record<Exclude<SettingsSubPage, 'root'>, string> = {
     general: s.settings.general,
@@ -936,7 +980,63 @@ export default function App() {
     updates: s.settings.updates,
     about: s.settings.about,
   };
-  const SettingsBackIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
+  const SubBackIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
+
+  // Focused sub-page header (Title flush RIGHT + Back arrow flush LEFT, hiding root header & bottom nav)
+  const focusedHeader: { title: string; onBack: () => void } | null =
+    overlay.type !== 'none'
+      ? null
+      : settingsOpen
+      ? {
+          title:
+            settingsSub === 'root'
+              ? s.settings.title
+              : settingsSubTitles[settingsSub as Exclude<SettingsSubPage, 'root'>],
+          onBack: () => {
+            if (settingsSub !== 'root') {
+              setSettingsSub('root');
+            } else {
+              setSettingsOpen(false);
+            }
+          },
+        }
+      : tab === 'grammar' && activeGrammarLessonId && GRAMMAR_LESSON_MAP[activeGrammarLessonId]
+      ? {
+          title: GRAMMAR_LESSON_MAP[activeGrammarLessonId].title,
+          onBack: () => setActiveGrammarLessonId(null),
+        }
+      : tab === 'library' && librarySubView.type === 'surah'
+      ? {
+          title: librarySubView.surah.ar,
+          onBack: () => setLibrarySubView({ type: 'index' }),
+        }
+      : tab === 'library' && librarySubView.type === 'poem'
+      ? {
+          title: librarySubView.poem.title,
+          onBack: () => setLibrarySubView({ type: 'index' }),
+        }
+      : null;
+
+  const hideBottomNav =
+    keyboardOpen ||
+    mobileSheetOpen ||
+    settingsOpen ||
+    Boolean(focusedHeader) ||
+    overlay.type !== 'none';
+
+  const isPinnedFlexTab =
+    overlay.type === 'none' &&
+    !settingsOpen &&
+    (tab === 'lexicon' ||
+      (tab === 'grammar' && !activeGrammarLessonId) ||
+      (tab === 'library' && librarySubView.type === 'index'));
+
+  const handleOpenGrammarLesson = useCallback((lessonId: string) => {
+    setOverlay({ type: 'none' });
+    setSettingsOpen(false);
+    setTab('grammar');
+    setActiveGrammarLessonId(lessonId);
+  }, []);
 
   return (
     <div
@@ -946,7 +1046,7 @@ export default function App() {
       <SplashOverlay />
 
       {/* Single Top App Bar directly beneath system safe area */}
-      {isSettingsSubPage ? (
+      {focusedHeader ? (
         <header
           className="shrink-0 z-30 border-b"
           style={{
@@ -956,17 +1056,15 @@ export default function App() {
           }}
         >
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 w-full px-4 sm:px-6 h-14">
-            <h1 className="text-lg font-bold truncate">
-              {settingsSubTitles[settingsSub as Exclude<SettingsSubPage, 'root'>]}
-            </h1>
+            <h1 className="text-lg font-bold truncate">{focusedHeader.title}</h1>
             <button
               type="button"
-              onClick={() => setSettingsSub('root')}
-              aria-label={lang === 'ar' ? 'رجوع' : s.settings.backToSettings}
+              onClick={focusedHeader.onBack}
+              aria-label={lang === 'ar' ? 'رجوع' : s.reader.back}
               className="flex min-w-[40px] min-h-[40px] items-center justify-center rounded-full border shrink-0 transition-opacity hover:opacity-80"
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
             >
-              <SettingsBackIcon className="h-4 w-4" aria-hidden="true" />
+              <SubBackIcon className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </header>
@@ -980,11 +1078,12 @@ export default function App() {
           }}
         >
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 h-14">
-            {/* Zone 1: Compact #9D174D emblem + Brand wordmark */}
+            {/* Zone 1 (Right in RTL): Compact #9D174D emblem + Brand wordmark */}
             <button
               type="button"
               onClick={() => {
                 setTab('home');
+                setSettingsOpen(false);
                 setOverlay({ type: 'none' });
               }}
               className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0 flex items-center gap-2.5"
@@ -1000,15 +1099,17 @@ export default function App() {
               className="hidden md:flex items-center gap-6 text-sm font-medium"
             >
               {navItems.map((item) => {
-                const active = tab === item.id;
+                const active = !settingsOpen && tab === item.id;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => {
                       setTab(item.id);
+                      setSettingsOpen(false);
                       setOverlay({ type: 'none' });
-                      if (item.id === 'settings') setSettingsSub('root');
+                      if (item.id === 'library') setLibrarySubView({ type: 'index' });
+                      if (item.id === 'grammar') setActiveGrammarLessonId(null);
                     }}
                     aria-current={active ? 'page' : undefined}
                     className="py-1 whitespace-nowrap shrink-0 border-b-2 transition-opacity"
@@ -1023,7 +1124,7 @@ export default function App() {
               })}
             </nav>
 
-            {/* Zone 3: Smart Download Button (auto-hidden when standalone/installed) */}
+            {/* Zone 3 (Left in RTL): Web-only install icon + Settings gear icon */}
             <div className="flex items-center gap-2 shrink-0">
               {!pwa.isInstalled && (
                 <button
@@ -1036,6 +1137,23 @@ export default function App() {
                   <span>{s.download.buttonLabel}</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  setOverlay({ type: 'none' });
+                  setSettingsOpen(true);
+                  setSettingsSub('root');
+                }}
+                aria-label={s.nav.settings}
+                title={s.nav.settings}
+                className="flex h-10 w-10 items-center justify-center rounded-full transition-opacity hover:opacity-80"
+                style={{
+                  color: 'var(--ink-secondary)',
+                  backgroundColor: 'transparent',
+                }}
+              >
+                <Settings className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
           </div>
         </header>
@@ -1045,7 +1163,7 @@ export default function App() {
       <main
         ref={mainRef}
         className={`flex-1 min-h-0 w-full ${
-          isLexiconPinned
+          isPinnedFlexTab
             ? 'flex flex-col overflow-hidden'
             : `overflow-y-auto overflow-x-clip no-scrollbar ${
                 keyboardOpen
@@ -1059,7 +1177,7 @@ export default function App() {
       >
         <div
           className={`w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 ${
-            isLexiconPinned ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : ''
+            isPinnedFlexTab ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : ''
           }`}
         >
         {!isOnline && (
@@ -1118,6 +1236,7 @@ export default function App() {
                 : undefined
             }
             onExportPng={() => void handleExportPng(activeEntry)}
+            onOpenGrammarLesson={handleOpenGrammarLesson}
             onQuizAnswer={(wordId, role, ok) => void handleQuizAnswer(wordId, role, ok)}
             onQuizReveal={handleQuizReveal}
           />
@@ -1157,75 +1276,11 @@ export default function App() {
             onCopy={(t) => void handleCopy(t)}
             onOpenCorpusPacks={() => {
               setOverlay({ type: 'none' });
-              setTab('settings');
+              setSettingsOpen(true);
               setSettingsSub('data');
             }}
           />
-        ) : tab === 'home' ? (
-          <HomeView
-            query={query}
-            modeHint={modeHint}
-            lang={lang}
-            corpusEntries={allEntries}
-            history={history}
-            bookmarks={bookmarks}
-            onQueryChange={setQuery}
-            onModeChange={setModeHint}
-            onAnalyze={handleAnalyze}
-            onOpenEntry={(entry) => {
-              openEntry(entry);
-              void recordHistory({
-                entryId: entry.id,
-                query: entry.title,
-                normalizedQuery: entry.normalizedText,
-                kind: entry.kind,
-                source: entry.source,
-              });
-            }}
-            onClearHistory={() => {
-              setHistory([]);
-              void db.history.clear().catch(() => {});
-              showToast(lang === 'ar' ? 'تم مسح السجل' : 'History cleared');
-            }}
-            onDeleteHistoryItem={(id) => void handleDeleteHistoryItem(id)}
-            onTogglePinHistory={(item) => void handleTogglePinHistory(item)}
-            onRemoveBookmark={(bm) => void handleRemoveBookmark(bm)}
-            onSelectHistory={(item) => {
-              const found = item.entryId ? allEntries.find((e) => e.id === item.entryId) : undefined;
-              if (found) {
-                openEntry(found);
-              } else {
-                setQuery(item.query);
-                handleAnalyze(item.query, 'auto');
-              }
-            }}
-          />
-        ) : tab === 'library' ? (
-          <LibraryView
-            entries={allEntries}
-            bookmarks={bookmarks}
-            weakSpots={weakSpots}
-            lang={lang}
-            onOpenEntry={openEntry}
-            onOpenQuranHit={(hit) => void openQuranCorpusHit(hit)}
-            onOpenPoetryHit={openPoetryCorpusHit}
-            onRemoveBookmark={(bm) => void handleRemoveBookmark(bm)}
-            onOpenDataPacks={() => {
-              setTab('settings');
-              setSettingsSub('data');
-            }}
-          />
-        ) : tab === 'lexicon' ? (
-          <LexiconView
-            items={lexiconItems}
-            lang={lang}
-            keyboardOpen={keyboardOpen}
-            showOnlineSearch={showOnlineSearch}
-            onSelectItem={(item) =>
-              setOverlay({ type: 'single_word', item, rawWord: item.surface })
-            }
-          />
-        ) : (
+        ) : settingsOpen ? (
           <SettingsView
             subPage={settingsSub}
             theme={theme}
@@ -1295,12 +1350,93 @@ export default function App() {
               })
             }
             onSaveBridgeEntry={(entry, prev) => {
-              setTab('home');
+              setSettingsOpen(false);
               setSettingsSub('root');
+              setTab('home');
               void handleSaveBridgeEntry(entry, prev);
             }}
             onCopy={(t) => void handleCopy(t)}
             onToast={(m, t) => showToast(m, t)}
+          />
+        ) : tab === 'home' ? (
+          <HomeView
+            query={query}
+            modeHint={modeHint}
+            lang={lang}
+            corpusEntries={allEntries}
+            history={history}
+            bookmarks={bookmarks}
+            onQueryChange={setQuery}
+            onModeChange={setModeHint}
+            onAnalyze={handleAnalyze}
+            onOpenEntry={(entry) => {
+              openEntry(entry);
+              void recordHistory({
+                entryId: entry.id,
+                query: entry.title,
+                normalizedQuery: entry.normalizedText,
+                kind: entry.kind,
+                source: entry.source,
+              });
+            }}
+            onClearHistory={() => {
+              setHistory([]);
+              void db.history.clear().catch(() => {});
+              showToast(lang === 'ar' ? 'تم مسح السجل' : 'History cleared');
+            }}
+            onDeleteHistoryItem={(id) => void handleDeleteHistoryItem(id)}
+            onTogglePinHistory={(item) => void handleTogglePinHistory(item)}
+            onRemoveBookmark={(bm) => void handleRemoveBookmark(bm)}
+            onSelectHistory={(item) => {
+              const found = item.entryId ? allEntries.find((e) => e.id === item.entryId) : undefined;
+              if (found) {
+                openEntry(found);
+              } else {
+                setQuery(item.query);
+                handleAnalyze(item.query, 'auto');
+              }
+            }}
+          />
+        ) : tab === 'library' ? (
+          <LibraryView
+            entries={allEntries}
+            bookmarks={bookmarks}
+            weakSpots={weakSpots}
+            lang={lang}
+            keyboardOpen={keyboardOpen}
+            subView={librarySubView}
+            onChangeSubView={setLibrarySubView}
+            onOpenEntry={openEntry}
+            onOpenQuranHit={(hit) => void openQuranCorpusHit(hit)}
+            onOpenPoetryHit={openPoetryCorpusHit}
+            onRemoveBookmark={(bm) => void handleRemoveBookmark(bm)}
+          />
+        ) : tab === 'grammar' ? (
+          <GrammarView
+            lang={lang}
+            activeLessonId={activeGrammarLessonId}
+            keyboardOpen={keyboardOpen}
+            onSelectLesson={setActiveGrammarLessonId}
+            onOpenExample={(sentence, startQuiz) => {
+              startQuizNextRef.current = Boolean(startQuiz);
+              handleAnalyze(sentence, 'prose');
+            }}
+          />
+        ) : (
+          <LexiconView
+            items={lexiconItems}
+            lang={lang}
+            keyboardOpen={keyboardOpen}
+            showOnlineSearch={showOnlineSearch}
+            onCopy={(t) => void handleCopy(t)}
+            onOpenGrammarLesson={handleOpenGrammarLesson}
+            onParseInHome={(w) => {
+              setQuery(w);
+              setTab('home');
+              setOverlay({ type: 'none' });
+            }}
+            onDetailOpenChange={setLexiconDetailOpen}
+            closeDetailSignal={lexiconCloseSignal}
           />
         )}
         </div>
@@ -1327,8 +1463,10 @@ export default function App() {
         hidden={hideBottomNav}
         onSelect={(nextTab) => {
           setTab(nextTab);
+          setSettingsOpen(false);
           setOverlay({ type: 'none' });
-          if (nextTab === 'settings') setSettingsSub('root');
+          if (nextTab === 'library') setLibrarySubView({ type: 'index' });
+          if (nextTab === 'grammar') setActiveGrammarLessonId(null);
         }}
       />
 

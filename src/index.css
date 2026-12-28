@@ -32,8 +32,12 @@
   --role-genitive-soft: rgba(4, 120, 87, 0.1);
   --role-verb-particle: #9D174D;
   --role-verb-particle-soft: rgba(157, 23, 77, 0.1);
-  --role-indeclinable: #6D28D9;
-  --role-indeclinable-soft: rgba(109, 40, 217, 0.1);
+  --role-verb: #9D174D;
+  --role-verb-soft: rgba(157, 23, 77, 0.1);
+  --role-particle: #7C3AED;
+  --role-particle-soft: rgba(124, 58, 237, 0.1);
+  --role-indeclinable: #475569;
+  --role-indeclinable-soft: rgba(71, 85, 105, 0.1);
 
   /* Semantic Status */
   --ok: #047857;
@@ -79,8 +83,12 @@ html[data-theme="dark"] {
   --role-genitive-soft: rgba(52, 211, 153, 0.14);
   --role-verb-particle: #F472B6;
   --role-verb-particle-soft: rgba(244, 114, 182, 0.14);
-  --role-indeclinable: #C4B5FD;
-  --role-indeclinable-soft: rgba(196, 181, 253, 0.14);
+  --role-verb: #F472B6;
+  --role-verb-soft: rgba(244, 114, 182, 0.14);
+  --role-particle: #A78BFA;
+  --role-particle-soft: rgba(167, 139, 250, 0.15);
+  --role-indeclinable: #94A3B8;
+  --role-indeclinable-soft: rgba(148, 163, 184, 0.15);
 
   --ok: #34D399;
   --ok-soft: rgba(52, 211, 153, 0.14);
@@ -113,8 +121,12 @@ html[data-theme="oled"] {
   --role-genitive-soft: rgba(52, 211, 153, 0.14);
   --role-verb-particle: #F472B6;
   --role-verb-particle-soft: rgba(244, 114, 182, 0.14);
-  --role-indeclinable: #C4B5FD;
-  --role-indeclinable-soft: rgba(196, 181, 253, 0.14);
+  --role-verb: #F472B6;
+  --role-verb-soft: rgba(244, 114, 182, 0.14);
+  --role-particle: #A78BFA;
+  --role-particle-soft: rgba(167, 139, 250, 0.15);
+  --role-indeclinable: #94A3B8;
+  --role-indeclinable-soft: rgba(148, 163, 184, 0.15);
 
   --ok: #34D399;
   --ok-soft: rgba(52, 211, 153, 0.14);

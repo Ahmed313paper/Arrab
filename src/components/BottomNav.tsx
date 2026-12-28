@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpenText, Library, BookA, Settings } from 'lucide-react';
+import { BookOpenText, Library, GraduationCap, BookA } from 'lucide-react';
 import type { LangMode, RootTab } from '../types/arrab';
 import { useStrings } from '../lib/i18n';
 
@@ -23,8 +23,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   const items: Array<{ id: RootTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'home', label: s.nav.home, icon: BookOpenText },
     { id: 'library', label: s.nav.library, icon: Library },
+    { id: 'grammar', label: s.nav.grammar, icon: GraduationCap },
     { id: 'lexicon', label: s.nav.lexicon, icon: BookA },
-    { id: 'settings', label: s.nav.settings, icon: Settings },
   ];
 
   return (

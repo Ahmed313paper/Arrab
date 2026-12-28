@@ -103,11 +103,16 @@ export const SplashOverlay: React.FC = () => {
         <rect className="splash-pixel" x="13" y="81" width="4" height="4" fill="#FFFFFF" />
       </svg>
 
-      <div
-        className="splash-wordmark text-3xl font-bold tracking-tight text-white"
-        translate="no"
-      >
-        {APP_AR}
+      <div className="splash-wordmark flex flex-col items-center gap-1">
+        <div
+          className="text-3xl font-bold tracking-tight text-white"
+          translate="no"
+        >
+          {APP_AR}
+        </div>
+        <div className="text-xs font-medium text-white/75 tracking-wide">
+          الإصدار 2.0
+        </div>
       </div>
     </div>
   );
