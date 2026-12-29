@@ -1,0 +1,1290 @@
+[
+  {
+    "id": "dev_001",
+    "category": "nominal",
+    "difficulty": "basic",
+    "sentence": "العلمُ نورٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_002",
+    "category": "nominal",
+    "difficulty": "basic",
+    "sentence": "الحقُّ واضحٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_003",
+    "category": "nominal",
+    "difficulty": "basic",
+    "sentence": "البيتُ كبيرٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_004",
+    "category": "nominal",
+    "difficulty": "basic",
+    "sentence": "كتابُ الطالبِ جديدٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "مضاف إليه", "expectedCase": "مجرور", "expectedSign": "الكسرة" },
+      { "wordIndex": 2, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_005",
+    "category": "nominal",
+    "difficulty": "intermediate",
+    "sentence": "العلمُ والعملُ مفيدانِ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "اسم معطوف", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الألف" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_006",
+    "category": "nominal",
+    "difficulty": "intermediate",
+    "sentence": "الطالبُ يكتبُ الدرسَ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "فعل مضارع", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_007",
+    "category": "nominal",
+    "difficulty": "intermediate",
+    "sentence": "المسلمونَ متحدونَ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الواو" },
+      { "wordIndex": 1, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الواو" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_008",
+    "category": "nominal",
+    "difficulty": "intermediate",
+    "sentence": "الطالباتُ مجتهداتٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_009",
+    "category": "nominal",
+    "difficulty": "basic",
+    "sentence": "هذا كتابٌ مفيدٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مبني", "expectedSign": "السكون", "validAlternatives": ["اسم إشارة"] },
+      { "wordIndex": 1, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "نعت", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_010",
+    "category": "nominal",
+    "difficulty": "intermediate",
+    "sentence": "الليلُ والخيلُ والبيداءُ تعرفني",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "اسم معطوف", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "اسم معطوف", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 3, "expectedRole": "فعل مضارع", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_011",
+    "category": "nominal",
+    "difficulty": "intermediate",
+    "sentence": "الطالبُ الذي يكتبُ مجتهدٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 3, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_012",
+    "category": "nominal",
+    "difficulty": "basic",
+    "sentence": "حياتها جميلة",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_013",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "ذهبَ أحمدُ إلى المدرسةِ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "فعل ماض", "expectedCase": "مبني", "expectedSign": "الفتح" },
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 3, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_014",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "قرأَ الطالبُ الكتابَ في المكتبةِ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 4, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_015",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "اشترى الولدُ التفاحَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_016",
+    "category": "verbal_core",
+    "difficulty": "intermediate",
+    "sentence": "رأيتُ الطالباتِ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الكسرة نيابة عن الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_017",
+    "category": "verbal_core",
+    "difficulty": "intermediate",
+    "sentence": "كرمَ المعلمُ الطالبينِ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الياء" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_018",
+    "category": "verbal_core",
+    "difficulty": "intermediate",
+    "sentence": "حضرَ المعلمونَ الاجتماعَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الواو" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_019",
+    "category": "verbal_core",
+    "difficulty": "exam_hard",
+    "sentence": "أعطى المعلمُ الطالبَ كتاباً",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به أول", "expectedCase": "منصوب", "expectedSign": "الفتحة", "validAlternatives": ["مفعول به"] },
+      { "wordIndex": 3, "expectedRole": "مفعول به ثان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_020",
+    "category": "verbal_core",
+    "difficulty": "exam_hard",
+    "sentence": "ظنَّ الولدُ الاختبارَ سهلاً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "مفعول به أول", "expectedCase": "منصوب", "expectedSign": "الفتحة", "validAlternatives": ["مفعول به"] },
+      { "wordIndex": 3, "expectedRole": "مفعول به ثان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_021",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "شربَ الرجلُ الماءَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_022",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "سمعَ الولدُ الخبرَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_023",
+    "category": "verbal_core",
+    "difficulty": "intermediate",
+    "sentence": "كُتِبَ الدرسُ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "نائب فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_024",
+    "category": "verbal_core",
+    "difficulty": "intermediate",
+    "sentence": "قُرِئَ الكتابُ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "نائب فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_025",
+    "category": "verbal_core",
+    "difficulty": "intermediate",
+    "sentence": "يُكْرَمُ المجتهدُ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "نائب فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_026",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "دخلت مدرستها",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_027",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "قرأت رسالتها",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_028",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "اكتبْ الدرسَ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "فعل أمر", "expectedCase": "مبني", "expectedSign": "السكون" },
+      { "wordIndex": 1, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_029",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_hal_kana_naat",
+    "sentence": "جاءَ الطالبُ سعيداً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "حال", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_030",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_hal_kana_naat",
+    "sentence": "كانَ الطالبُ سعيداً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "خبر كان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_031",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_hal_kana_naat",
+    "sentence": "رأيتُ طالباً سعيداً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "نعت", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_032",
+    "category": "minimal_pairs",
+    "difficulty": "exam_hard",
+    "pairId": "dp_liajlih_hal",
+    "sentence": "وقفَ الجنديُّ احتراماً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "مفعول لأجله", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_033",
+    "category": "minimal_pairs",
+    "difficulty": "exam_hard",
+    "pairId": "dp_liajlih_hal",
+    "sentence": "وقفَ الجنديُّ شامخاً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "حال", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_034",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_active_passive",
+    "sentence": "فهمَ الطالبُ القاعدةَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_035",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_active_passive",
+    "sentence": "فُهِمَتِ القاعدةُ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "نائب فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_036",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_animacy_order",
+    "sentence": "أكلَ الولدُ التفاحَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_037",
+    "category": "minimal_pairs",
+    "difficulty": "exam_hard",
+    "pairId": "dp_animacy_order",
+    "sentence": "أكلَ التفاحَ الولدُ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 2, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_038",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_ta_fail_tanith",
+    "sentence": "كتبت البنت الدرس",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_039",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_ta_fail_tanith",
+    "sentence": "كتبت الدرس",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_040",
+    "category": "minimal_pairs",
+    "difficulty": "exam_hard",
+    "pairId": "dp_buad_baad",
+    "sentence": "جاءَ الصديقُ عَنْ بُعْدٍ",
+    "targets": [
+      { "wordIndex": 3, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_041",
+    "category": "minimal_pairs",
+    "difficulty": "exam_hard",
+    "pairId": "dp_buad_baad",
+    "sentence": "جاءَ الصديقُ بَعْدَ العصرِ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "ظرف زمان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_042",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_five_nouns_guard",
+    "sentence": "أبوكَ كريمٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الواو" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_043",
+    "category": "minimal_pairs",
+    "difficulty": "exam_hard",
+    "pairId": "dp_five_nouns_guard",
+    "sentence": "أبي كريمٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة المقدرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_044",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_badal_khabar",
+    "sentence": "هذا الكتابُ مفيدٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "بدل مطابق", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_045",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_badal_khabar",
+    "sentence": "هذا طالبٌ مجتهدٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "نعت", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_046",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_la_nafiya_nahiya",
+    "sentence": "لا يكذبُ المؤمنُ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "لا النافية", "expectedCase": "مبني", "expectedSign": "السكون" },
+      { "wordIndex": 1, "expectedRole": "فعل مضارع", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_047",
+    "category": "minimal_pairs",
+    "difficulty": "intermediate",
+    "pairId": "dp_la_nafiya_nahiya",
+    "sentence": "لا تكذبْ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "لا الناهية", "expectedCase": "مبني", "expectedSign": "السكون" },
+      { "wordIndex": 1, "expectedRole": "فعل مضارع", "expectedCase": "مجزوم", "expectedSign": "السكون" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_048",
+    "category": "nawasikh",
+    "difficulty": "basic",
+    "sentence": "كانَ الجوُّ جميلاً",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "اسم كان", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "خبر كان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_049",
+    "category": "nawasikh",
+    "difficulty": "basic",
+    "sentence": "إنَّ العلمَ نورٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "اسم إن", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 2, "expectedRole": "خبر إن", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_050",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "أصبحَ الطالبُ نشيطاً",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "اسم كان", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "خبر كان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_051",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "ليسَ الكسلُ مفيداً",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "اسم كان", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "خبر كان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_052",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "ما زالَ المطرُ نازلاً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "اسم كان", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 3, "expectedRole": "خبر كان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_053",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "كُنْتُ سَعِيداً",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "خبر كان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_054",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "كَانُوا مُجْتَهِدِينَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "خبر كان", "expectedCase": "منصوب", "expectedSign": "الياء" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_055",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "إنَّهُ مُجْتَهِدٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "خبر إن", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_056",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "لَيْتَنِي نَاجِحٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "خبر إن", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_057",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "إنَّكَ صَادِقٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "خبر إن", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_058",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "إنَّ المعلمينَ مخلصونَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "اسم إن", "expectedCase": "منصوب", "expectedSign": "الياء" },
+      { "wordIndex": 2, "expectedRole": "خبر إن", "expectedCase": "مرفوع", "expectedSign": "الواو" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_059",
+    "category": "nawasikh",
+    "difficulty": "exam_hard",
+    "sentence": "كانَ الطالبانِ مجتهدينِ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "اسم كان", "expectedCase": "مرفوع", "expectedSign": "الألف" },
+      { "wordIndex": 2, "expectedRole": "خبر كان", "expectedCase": "منصوب", "expectedSign": "الياء" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_060",
+    "category": "nawasikh",
+    "difficulty": "exam_hard",
+    "sentence": "إنَّ أخاكَ صادقٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "اسم إن", "expectedCase": "منصوب", "expectedSign": "الألف" },
+      { "wordIndex": 2, "expectedRole": "خبر إن", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_061",
+    "category": "complements",
+    "difficulty": "basic",
+    "sentence": "خرجَ الطالبُ مبتسماً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "حال", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_062",
+    "category": "complements",
+    "difficulty": "intermediate",
+    "sentence": "خرجَ الطالبُ وهو مبتسمٌ",
+    "targets": [
+      { "wordIndex": 3, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_063",
+    "category": "complements",
+    "difficulty": "exam_hard",
+    "sentence": "تنامُ البنتُ مطمئنةً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "حال", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_064",
+    "category": "complements",
+    "difficulty": "exam_hard",
+    "sentence": "أعيشُ سعيداً في وطني",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "حال", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_065",
+    "category": "complements",
+    "difficulty": "exam_hard",
+    "sentence": "نعملُ مخلصينَ للوطنِ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "حال", "expectedCase": "منصوب", "expectedSign": "الياء" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_066",
+    "category": "complements",
+    "difficulty": "basic",
+    "sentence": "قرأَ الطالبُ الدرسَ قراءةً",
+    "targets": [
+      { "wordIndex": 3, "expectedRole": "مفعول مطلق", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_067",
+    "category": "complements",
+    "difficulty": "basic",
+    "sentence": "فهمَ الطالبُ الدرسَ فهماً",
+    "targets": [
+      { "wordIndex": 3, "expectedRole": "مفعول مطلق", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_068",
+    "category": "complements",
+    "difficulty": "intermediate",
+    "sentence": "سارَ الجيشُ سيراً سريعاً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "مفعول مطلق", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 3, "expectedRole": "نعت", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_069",
+    "category": "complements",
+    "difficulty": "intermediate",
+    "sentence": "اجتهدَ الطالبُ حرصاً على التفوقِ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "مفعول لأجله", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_070",
+    "category": "complements",
+    "difficulty": "intermediate",
+    "sentence": "تصدّقَ الغنيُّ طمعاً في الأجرِ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "مفعول لأجله", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_071",
+    "category": "complements",
+    "difficulty": "basic",
+    "sentence": "ارسلتها صباحا",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "ظرف زمان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_072",
+    "category": "complements",
+    "difficulty": "basic",
+    "sentence": "جلسَ الطالبُ أمامَ المعلمِ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "ظرف مكان", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 3, "expectedRole": "مضاف إليه", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_073",
+    "category": "complements",
+    "difficulty": "basic",
+    "sentence": "طارتْ الطائرةُ فوقَ السحابِ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "ظرف مكان", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 3, "expectedRole": "مضاف إليه", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_074",
+    "category": "complements",
+    "difficulty": "basic",
+    "sentence": "سافرَ أحمدُ غداً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "ظرف زمان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_075",
+    "category": "complements",
+    "difficulty": "basic",
+    "sentence": "يا طالبُ اجتهدْ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "منادى", "expectedCase": "مبني", "expectedSign": "الضم" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_076",
+    "category": "complements",
+    "difficulty": "basic",
+    "sentence": "يا أحمدُ اكتبْ الدرسَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "منادى", "expectedCase": "مبني", "expectedSign": "الضم" },
+      { "wordIndex": 3, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_077",
+    "category": "complements",
+    "difficulty": "intermediate",
+    "sentence": "يا طالبَ العلمِ اجتهدْ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "منادى", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 2, "expectedRole": "مضاف إليه", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_078",
+    "category": "complements",
+    "difficulty": "intermediate",
+    "sentence": "حضرَ الطلابُ إلّا طالباً",
+    "targets": [
+      { "wordIndex": 3, "expectedRole": "مستثنى", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_079",
+    "category": "complements",
+    "difficulty": "exam_hard",
+    "sentence": "ازدادَ الطالبُ علماً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "تمييز", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "needs_review"
+  },
+  {
+    "id": "dev_080",
+    "category": "complements",
+    "difficulty": "exam_hard",
+    "sentence": "امتلأَ الكوبُ ماءً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "تمييز", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "needs_review"
+  },
+  {
+    "id": "dev_081",
+    "category": "followers",
+    "difficulty": "basic",
+    "sentence": "في مكتبتها كتبٌ كثيرةٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_082",
+    "category": "followers",
+    "difficulty": "basic",
+    "sentence": "كتبَ الطالبُ بالقلمِ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_083",
+    "category": "followers",
+    "difficulty": "basic",
+    "sentence": "قرأَ الطالبُ المجتهدُ الكتابَ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "نعت", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_084",
+    "category": "followers",
+    "difficulty": "basic",
+    "sentence": "رأيتُ رجلاً كريماً",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 2, "expectedRole": "نعت", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_085",
+    "category": "followers",
+    "difficulty": "intermediate",
+    "sentence": "سلمتُ على طالبٍ مجتهدٍ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الكسرة" },
+      { "wordIndex": 3, "expectedRole": "نعت", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_086",
+    "category": "followers",
+    "difficulty": "basic",
+    "sentence": "حضرَ الطالبُ نفسُهُ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "توكيد معنوي", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_087",
+    "category": "followers",
+    "difficulty": "intermediate",
+    "sentence": "قرأتُ الكتابَ كلَّهُ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "توكيد معنوي", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_088",
+    "category": "followers",
+    "difficulty": "intermediate",
+    "sentence": "نجحَ الطالبانِ كلاهما",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "توكيد معنوي", "expectedCase": "مرفوع", "expectedSign": "الألف" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_089",
+    "category": "followers",
+    "difficulty": "intermediate",
+    "sentence": "في هذا البيتِ حديقةٌ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "بدل مطابق", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_090",
+    "category": "followers",
+    "difficulty": "basic",
+    "sentence": "قرأتُ الكتابَ والصحيفةَ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "اسم معطوف", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_091",
+    "category": "followers",
+    "difficulty": "intermediate",
+    "sentence": "الطالبُ يكتبُ ويقرأُ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "فعل مضارع", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_092",
+    "category": "followers",
+    "difficulty": "intermediate",
+    "sentence": "بابُ غرفةِ المديرِ مفتوحٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "مضاف إليه", "expectedCase": "مجرور", "expectedSign": "الكسرة" },
+      { "wordIndex": 2, "expectedRole": "مضاف إليه", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_093",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "جاءَ أخو الطالبِ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الواو" },
+      { "wordIndex": 2, "expectedRole": "مضاف إليه", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_094",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "رأيتُ أباكَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الألف" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_095",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "سلمتُ على أبيكَ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الياء" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_096",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "ذو العلمِ محبوبٌ",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الواو" },
+      { "wordIndex": 2, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_097",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "سلمتُ على أحمدَ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الفتحة نيابة عن الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_098",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "مررتُ بحدائقَ جميلةٍ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الفتحة نيابة عن الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_099",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "صليتُ في المساجدِ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الكسرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_100",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "لم يكتبْ الطالبُ الدرسَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فعل مضارع", "expectedCase": "مجزوم", "expectedSign": "السكون" },
+      { "wordIndex": 2, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_101",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "لن ينجحَ المهملُ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فعل مضارع", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_102",
+    "category": "special_forms",
+    "difficulty": "exam_hard",
+    "sentence": "لم يمشِ الطفلُ وحده",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فعل مضارع", "expectedCase": "مجزوم", "expectedSign": "حذف حرف العلة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_103",
+    "category": "special_forms",
+    "difficulty": "exam_hard",
+    "sentence": "إنْ تدرسْ تنجحْ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فعل مضارع", "expectedCase": "مجزوم", "expectedSign": "السكون" },
+      { "wordIndex": 2, "expectedRole": "فعل مضارع", "expectedCase": "مجزوم", "expectedSign": "السكون" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_104",
+    "category": "special_forms",
+    "difficulty": "exam_hard",
+    "sentence": "اخبرته كي لا يتاخر فانطلق",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "فعل ماض", "expectedCase": "مبني", "expectedSign": "السكون" },
+      { "wordIndex": 2, "expectedRole": "لا النافية", "expectedCase": "مبني", "expectedSign": "السكون" },
+      { "wordIndex": 3, "expectedRole": "فعل مضارع", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_105",
+    "category": "special_forms",
+    "difficulty": "exam_hard",
+    "sentence": "المعلمونَ يشرحونَ الدرسَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فعل مضارع", "expectedCase": "مرفوع", "expectedSign": "ثبوت النون" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_106",
+    "category": "special_forms",
+    "difficulty": "exam_hard",
+    "sentence": "الطلابُ لم يهملوا الواجبَ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "فعل مضارع", "expectedCase": "مجزوم", "expectedSign": "حذف النون" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_107",
+    "category": "special_forms",
+    "difficulty": "exam_hard",
+    "sentence": "الطلابُ لن يفشلوا",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "فعل مضارع", "expectedCase": "منصوب", "expectedSign": "حذف النون" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_108",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "جاءَ مصطفى إلى البيتِ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة المقدرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_109",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "سلمتُ على المحامي",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "اسم مجرور", "expectedCase": "مجرور", "expectedSign": "الكسرة المقدرة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_110",
+    "category": "special_forms",
+    "difficulty": "intermediate",
+    "sentence": "قالَ المعلمُ العلمُ نورٌ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_111",
+    "category": "complements",
+    "difficulty": "exam_hard",
+    "sentence": "يعودُ العاملُ من عملهِ منهكاً",
+    "targets": [
+      { "wordIndex": 4, "expectedRole": "حال", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_112",
+    "category": "complements",
+    "difficulty": "exam_hard",
+    "sentence": "تتكلمُ المرأةُ واثقةً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "حال", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_113",
+    "category": "complements",
+    "difficulty": "exam_hard",
+    "sentence": "نمشي في الطريقِ هادئينَ",
+    "targets": [
+      { "wordIndex": 3, "expectedRole": "حال", "expectedCase": "منصوب", "expectedSign": "الياء" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_114",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "يكتب الطالب الدرس في الصف",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_115",
+    "category": "verbal_core",
+    "difficulty": "basic",
+    "sentence": "شرب الطفل الحليب صباحا",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "فاعل", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 2, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 3, "expectedRole": "ظرف زمان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_116",
+    "category": "nominal",
+    "difficulty": "basic",
+    "sentence": "الكتاب مفيد للطالب",
+    "targets": [
+      { "wordIndex": 0, "expectedRole": "مبتدأ", "expectedCase": "مرفوع", "expectedSign": "الضمة" },
+      { "wordIndex": 1, "expectedRole": "خبر", "expectedCase": "مرفوع", "expectedSign": "الضمة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_117",
+    "category": "followers",
+    "difficulty": "intermediate",
+    "sentence": "أحبُّ القراءةَ والكتابةَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "مفعول به", "expectedCase": "منصوب", "expectedSign": "الفتحة" },
+      { "wordIndex": 2, "expectedRole": "اسم معطوف", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "dev_118",
+    "category": "verbal_core",
+    "difficulty": "exam_hard",
+    "sentence": "جعلَ النجارُ الخشبَ باباً",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "مفعول به أول", "expectedCase": "منصوب", "expectedSign": "الفتحة", "validAlternatives": ["مفعول به"] },
+      { "wordIndex": 3, "expectedRole": "مفعول به ثان", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "needs_review"
+  },
+  {
+    "id": "dev_119",
+    "category": "complements",
+    "difficulty": "exam_hard",
+    "sentence": "كم كتاباً قرأتَ",
+    "targets": [
+      { "wordIndex": 1, "expectedRole": "تمييز", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "needs_review"
+  },
+  {
+    "id": "dev_120",
+    "category": "special_forms",
+    "difficulty": "exam_hard",
+    "sentence": "يدرسُ الطالبُ لينجحَ",
+    "targets": [
+      { "wordIndex": 2, "expectedRole": "فعل مضارع", "expectedCase": "منصوب", "expectedSign": "الفتحة" }
+    ],
+    "reviewStatus": "needs_review"
+  }
+]

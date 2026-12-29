@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ARRAB فيز Lab v2 — تقرير التقييم الذاتي</title>
+<style>
+  :root {
+    --brand: #9D174D; --accent: #F472B6; --bg: #0E0A0D; --surface: #171116;
+    --border: #2B1F27; --ink: #F7F2F5; --muted: #BCA9B3;
+    --ok: #34D399; --warn: #FBBF24; --bad: #F87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; }
+  h1 { margin: 0; font-size: 22px; color: var(--accent); }
+  .meta { font-size: 13px; color: var(--muted); direction: ltr; font-family: ui-monospace, monospace; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+  .card h2 { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 20px; }
+  section h3 { margin: 0 0 14px; font-size: 16px; color: var(--accent); }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
+  .bar-label { width: 140px; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 10px; background: #261B23; border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--brand); }
+  .bar-val { width: 95px; text-align: left; font-variant-numeric: tabular-nums; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: #1D151B; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; background: #2A1D26; color: var(--ink); margin-left: 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  select, button { background: #221820; color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+  .ltr { direction: ltr; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ARRAB فيز Lab v2 — تقرير تقييم محرّك فيز 7.0.0</h1>
+      <div class="sub">تقييم مضاد للتكيّف المفرط (Dev / Val / Holdout / Real Bugs)</div>
+    </div>
+    <div class="meta">2026-12-29T13:39:23.500Z · b810bba · mode=rules</div>
+  </header>
+
+  <div class="grid">
+    <div class="card"><h2>Dev Overall (120)</h2><div class="big">94.71%</div><div class="sub">Role 96.3% · Case 95.77% · Sign 95.24%</div><div class="sub">High-Conf Precision: 99.07% · Abstain Recall: 88.89%</div></div>
+    <div class="card"><h2>Val Gate (40)</h2><div class="big">86.67%</div><div class="sub">Role 88.33% · Case 93.33% · Sign 91.67%</div><div class="sub">High-Conf Precision: 92.86% · Pairs: 33.33%</div></div>
+    <div class="card"><h2>Holdout (Locked)</h2><div class="big">87.1%</div><div class="sub">Role 88.71% · Case 90.32% · Sign 88.71%</div><div class="sub">إجمالي فقط — النصوص مخفية لمنع التسرّب</div></div>
+    <div class="card"><h2>Real Bugs (5)</h2><div class="big">100%</div><div class="sub">Contradictions: 0 · Avg: 5.272 ms</div></div>
+    <div class="card"><h2>Diacritics Gap &amp; Latency</h2><div class="big">11.11%</div><div class="sub">Vowelled 94.15% vs Unvowelled 83.04%</div><div class="sub">Avg 0.782 ms · p95 1.16 ms</div></div>
+  </div>
+
+  <section>
+    <h3>سجل التطور التاريخي (history.jsonl)</h3>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>الوقت</th><th>Commit</th><th>الوسم</th><th>Split</th><th>Overall%</th><th>High-Conf%</th><th>Pairs%</th><th>Contradictions</th><th>Gap%</th><th>p95 ms</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="ltr">2026-12-29T13:39:23</td>
+            <td class="ltr">b810bba</td>
+            <td>iter4-milestone</td>
+            <td class="ltr">holdout</td>
+            <td><strong>87.1%</strong></td>
+            <td>95.24%</td>
+            <td>66.67%</td>
+            <td class="ok">0</td>
+            <td>11.29%</td>
+            <td class="ltr">2.257</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:21:52</td>
+            <td class="ltr">b810bba</td>
+            <td>val</td>
+            <td class="ltr">val</td>
+            <td><strong>86.67%</strong></td>
+            <td>92.86%</td>
+            <td>33.33%</td>
+            <td class="ok">0</td>
+            <td>6.67%</td>
+            <td class="ltr">0.618</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:21:52</td>
+            <td class="ltr">b810bba</td>
+            <td>dev</td>
+            <td class="ltr">dev</td>
+            <td><strong>94.71%</strong></td>
+            <td>99.07%</td>
+            <td>77.78%</td>
+            <td class="ok">0</td>
+            <td>11.11%</td>
+            <td class="ltr">1.16</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:21:50</td>
+            <td class="ltr">b810bba</td>
+            <td>iter4-general-morph-final</td>
+            <td class="ltr">val</td>
+            <td><strong>86.67%</strong></td>
+            <td>92.86%</td>
+            <td>33.33%</td>
+            <td class="ok">0</td>
+            <td>6.67%</td>
+            <td class="ltr">0.54</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:21:50</td>
+            <td class="ltr">b810bba</td>
+            <td>iter4-general-morph-final</td>
+            <td class="ltr">dev</td>
+            <td><strong>94.71%</strong></td>
+            <td>99.07%</td>
+            <td>77.78%</td>
+            <td class="ok">0</td>
+            <td>11.11%</td>
+            <td class="ltr">0.483</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:21:25</td>
+            <td class="ltr">b810bba</td>
+            <td>val</td>
+            <td class="ltr">val</td>
+            <td><strong>86.67%</strong></td>
+            <td>92.86%</td>
+            <td>33.33%</td>
+            <td class="ok">0</td>
+            <td>6.67%</td>
+            <td class="ltr">0.988</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:21:25</td>
+            <td class="ltr">b810bba</td>
+            <td>dev</td>
+            <td class="ltr">dev</td>
+            <td><strong>94.71%</strong></td>
+            <td>99.05%</td>
+            <td>77.78%</td>
+            <td class="ok">0</td>
+            <td>11.11%</td>
+            <td class="ltr">2.275</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:21:15</td>
+            <td class="ltr">b810bba</td>
+            <td>iter4-general-morph-v2</td>
+            <td class="ltr">real_bugs</td>
+            <td><strong>100%</strong></td>
+            <td>100%</td>
+            <td>0%</td>
+            <td class="ok">0</td>
+            <td>40%</td>
+            <td class="ltr">20.176</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:21:12</td>
+            <td class="ltr">b810bba</td>
+            <td>iter4-general-morph-v2</td>
+            <td class="ltr">val</td>
+            <td><strong>86.67%</strong></td>
+            <td>92.86%</td>
+            <td>33.33%</td>
+            <td class="ok">0</td>
+            <td>6.67%</td>
+            <td class="ltr">0.323</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:21:12</td>
+            <td class="ltr">b810bba</td>
+            <td>iter4-general-morph-v2</td>
+            <td class="ltr">dev</td>
+            <td><strong>94.71%</strong></td>
+            <td>99.05%</td>
+            <td>77.78%</td>
+            <td class="ok">0</td>
+            <td>11.11%</td>
+            <td class="ltr">0.68</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:20:46</td>
+            <td class="ltr">b810bba</td>
+            <td>iter4-general-morph</td>
+            <td class="ltr">real_bugs</td>
+            <td><strong>100%</strong></td>
+            <td>100%</td>
+            <td>0%</td>
+            <td class="ok">0</td>
+            <td>40%</td>
+            <td class="ltr">16.139</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:20:43</td>
+            <td class="ltr">b810bba</td>
+            <td>iter4-general-morph</td>
+            <td class="ltr">val</td>
+            <td><strong>83.33%</strong></td>
+            <td>100%</td>
+            <td>0%</td>
+            <td class="ok">0</td>
+            <td>3.33%</td>
+            <td class="ltr">1.081</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:20:43</td>
+            <td class="ltr">b810bba</td>
+            <td>iter4-general-morph</td>
+            <td class="ltr">dev</td>
+            <td><strong>92.59%</strong></td>
+            <td>98.97%</td>
+            <td>66.67%</td>
+            <td class="ok">0</td>
+            <td>8.77%</td>
+            <td class="ltr">0.905</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:14:44</td>
+            <td class="ltr">b810bba</td>
+            <td>val</td>
+            <td class="ltr">val</td>
+            <td><strong>86.67%</strong></td>
+            <td>93.33%</td>
+            <td>33.33%</td>
+            <td class="ok">0</td>
+            <td>6.67%</td>
+            <td class="ltr">0.368</td>
+          </tr><tr>
+            <td class="ltr">2026-12-29T13:14:44</td>
+            <td class="ltr">b810bba</td>
+            <td>dev</td>
+            <td class="ltr">dev</td>
+            <td><strong>87.3%</strong></td>
+            <td>97.52%</td>
+            <td>77.78%</td>
+            <td class="ok">0</td>
+            <td>5.84%</td>
+            <td class="ltr">0.711</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h3>الدقة حسب التصنيف (Dev)</h3>
+    <div class="bar-row"><div class="bar-label">nominal</div><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><div class="bar-val">100.0% (32/32)</div></div><div class="bar-row"><div class="bar-label">verbal_core</div><div class="bar-track"><div class="bar-fill" style="width:97.2%"></div></div><div class="bar-val">97.2% (35/36)</div></div><div class="bar-row"><div class="bar-label">minimal_pairs</div><div class="bar-track"><div class="bar-fill" style="width:92.6%"></div></div><div class="bar-val">92.6% (25/27)</div></div><div class="bar-row"><div class="bar-label">nawasikh</div><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><div class="bar-val">100.0% (21/21)</div></div><div class="bar-row"><div class="bar-label">complements</div><div class="bar-track"><div class="bar-fill" style="width:96.6%"></div></div><div class="bar-val">96.6% (28/29)</div></div><div class="bar-row"><div class="bar-label">followers</div><div class="bar-track"><div class="bar-fill" style="width:88.9%"></div></div><div class="bar-val">88.9% (16/18)</div></div><div class="bar-row"><div class="bar-label">special_forms</div><div class="bar-track"><div class="bar-fill" style="width:84.6%"></div></div><div class="bar-val">84.6% (22/26)</div></div>
+  </section>
+
+  <section>
+    <h3>الأزواج الدنيا (Minimal Pairs — Dev &amp; Val)</h3>
+    <table>
+      <thead><tr><th>Pair ID</th><th>الحالة</th><th>الناجح / الكل</th><th>المعرّفات</th></tr></thead>
+      <tbody>
+        <tr><td class="ltr">dp_hal_kana_naat</td><td class="ok">PASS</td><td>3/3</td><td class="ltr">dev_029, dev_030, dev_031</td></tr><tr><td class="ltr">dp_liajlih_hal</td><td class="ok">PASS</td><td>2/2</td><td class="ltr">dev_032, dev_033</td></tr><tr><td class="ltr">dp_active_passive</td><td class="bad">FAIL</td><td>1/2</td><td class="ltr">dev_034, dev_035</td></tr><tr><td class="ltr">dp_animacy_order</td><td class="ok">PASS</td><td>2/2</td><td class="ltr">dev_036, dev_037</td></tr><tr><td class="ltr">dp_ta_fail_tanith</td><td class="ok">PASS</td><td>2/2</td><td class="ltr">dev_038, dev_039</td></tr><tr><td class="ltr">dp_buad_baad</td><td class="ok">PASS</td><td>2/2</td><td class="ltr">dev_040, dev_041</td></tr><tr><td class="ltr">dp_five_nouns_guard</td><td class="ok">PASS</td><td>2/2</td><td class="ltr">dev_042, dev_043</td></tr><tr><td class="ltr">dp_badal_khabar</td><td class="ok">PASS</td><td>2/2</td><td class="ltr">dev_044, dev_045</td></tr><tr><td class="ltr">dp_la_nafiya_nahiya</td><td class="bad">FAIL</td><td>1/2</td><td class="ltr">dev_046, dev_047</td></tr><tr><td class="ltr">vp_hal_kana_naat</td><td class="ok">PASS</td><td>3/3</td><td class="ltr">val_010, val_011, val_012</td></tr><tr><td class="ltr">vp_active_passive</td><td class="bad">FAIL</td><td>1/2</td><td class="ltr">val_013, val_014</td></tr><tr><td class="ltr">vp_liajlih_hal</td><td class="bad">FAIL</td><td>1/2</td><td class="ltr">val_015, val_016</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h3>فرق التراجع والتحسّن (Fixed vs Regressed)</h3>
+    <p><span class="ok">Fixed (0):</span> <span class="ltr">—</span></p>
+    <p><span class="bad">Regressed (0):</span> <span class="ltr">—</span></p>
+  </section>
+
+  <section>
+    <h3>تفاصيل أخطاء Dev والفلاتر</h3>
+    <div class="controls">
+      <select id="fStatus"><option value="all">كل الحالات</option><option value="fail">الفاشلة فقط</option><option value="pass">الناجحة فقط</option></select>
+      <select id="fReview"><option value="all">كل المراجعة</option><option value="needs_review">needs_review فقط</option><option value="verified">verified فقط</option></select>
+      <select id="fCluster"><option value="all">كل عناقيد الأخطاء</option><option value="other_special_forms">other_special_forms (2)</option><option value="other_followers">other_followers (2)</option><option value="passive_naib_fail_missed">passive_naib_fail_missed (1)</option><option value="present_mood_missed">present_mood_missed (1)</option><option value="other_complements">other_complements (1)</option><option value="diptote_genitive_sign_missed">diptote_genitive_sign_missed (1)</option><option value="estimated_vowel_sign_missed">estimated_vowel_sign_missed (1)</option><option value="ditransitive_second_obj_missed">ditransitive_second_obj_missed (1)</option></select>
+    </div>
+    <div style="overflow-x:auto">
+      <table id="devTable">
+        <thead><tr><th>ID</th><th>الجملة</th><th>الثقة</th><th>العنقود</th><th>النتيجة</th></tr></thead>
+        <tbody>
+          <tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_001</td>
+            <td><strong>العلمُ نورٌ</strong><div class="sub">العلمُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>نورٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_002</td>
+            <td><strong>الحقُّ واضحٌ</strong><div class="sub">الحقُّ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>واضحٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_003</td>
+            <td><strong>البيتُ كبيرٌ</strong><div class="sub">البيتُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>كبيرٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_004</td>
+            <td><strong>كتابُ الطالبِ جديدٌ</strong><div class="sub">كتابُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>الطالبِ: متوقع [مضاف إليه (مجرور / الكسرة)] ← فعلي [مضاف إليه مجرور]<br/>جديدٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_005</td>
+            <td><strong>العلمُ والعملُ مفيدانِ</strong><div class="sub">العلمُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>والعملُ: متوقع [اسم معطوف (مرفوع / الضمة)] ← فعلي [اسم معطوف مرفوع]<br/>مفيدانِ: متوقع [خبر (مرفوع / الألف)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_006</td>
+            <td><strong>الطالبُ يكتبُ الدرسَ</strong><div class="sub">الطالبُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>يكتبُ: متوقع [فعل مضارع (مرفوع / الضمة)] ← فعلي [فعل مضارع]<br/>الدرسَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_007</td>
+            <td><strong>المسلمونَ متحدونَ</strong><div class="sub">المسلمونَ: متوقع [مبتدأ (مرفوع / الواو)] ← فعلي [مبتدأ مرفوع]<br/>متحدونَ: متوقع [خبر (مرفوع / الواو)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_008</td>
+            <td><strong>الطالباتُ مجتهداتٌ</strong><div class="sub">الطالباتُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>مجتهداتٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_009</td>
+            <td><strong>هذا كتابٌ مفيدٌ</strong><div class="sub">هذا: متوقع [مبتدأ (مبني / السكون)] ← فعلي [اسم إشارة (مبتدأ)]<br/>كتابٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]<br/>مفيدٌ: متوقع [نعت (مرفوع / الضمة)] ← فعلي [نعت مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_010</td>
+            <td><strong>الليلُ والخيلُ والبيداءُ تعرفني</strong><div class="sub">الليلُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>والخيلُ: متوقع [اسم معطوف (مرفوع / الضمة)] ← فعلي [اسم معطوف مرفوع]<br/>والبيداءُ: متوقع [اسم معطوف (مرفوع / الضمة)] ← فعلي [اسم معطوف مرفوع]<br/>تعرفني: متوقع [فعل مضارع (مرفوع / الضمة)] ← فعلي [فعل مضارع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_011</td>
+            <td><strong>الطالبُ الذي يكتبُ مجتهدٌ</strong><div class="sub">الطالبُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>مجتهدٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_012</td>
+            <td><strong>حياتها جميلة</strong><div class="sub">حياتها: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>جميلة: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_013</td>
+            <td><strong>ذهبَ أحمدُ إلى المدرسةِ</strong><div class="sub">ذهبَ: متوقع [فعل ماض (مبني / الفتح)] ← فعلي [فعل ماضٍ]<br/>أحمدُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>المدرسةِ: متوقع [اسم مجرور (مجرور / الكسرة)] ← فعلي [اسم مجرور]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_014</td>
+            <td><strong>قرأَ الطالبُ الكتابَ في المكتبةِ</strong><div class="sub">الطالبُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>الكتابَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]<br/>المكتبةِ: متوقع [اسم مجرور (مجرور / الكسرة)] ← فعلي [اسم مجرور]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_015</td>
+            <td><strong>اشترى الولدُ التفاحَ</strong><div class="sub">الولدُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>التفاحَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_016</td>
+            <td><strong>رأيتُ الطالباتِ</strong><div class="sub">الطالباتِ: متوقع [مفعول به (منصوب / الكسرة نيابة عن الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_017</td>
+            <td><strong>كرمَ المعلمُ الطالبينِ</strong><div class="sub">المعلمُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>الطالبينِ: متوقع [مفعول به (منصوب / الياء)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_018</td>
+            <td><strong>حضرَ المعلمونَ الاجتماعَ</strong><div class="sub">المعلمونَ: متوقع [فاعل (مرفوع / الواو)] ← فعلي [فاعل مرفوع]<br/>الاجتماعَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_019</td>
+            <td><strong>أعطى المعلمُ الطالبَ كتاباً</strong><div class="sub">المعلمُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>الطالبَ: متوقع [مفعول به أول (منصوب / الفتحة)] ← فعلي [مفعول به أول منصوب]<br/>كتاباً: متوقع [مفعول به ثان (منصوب / الفتحة)] ← فعلي [مفعول به ثانٍ منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_020</td>
+            <td><strong>ظنَّ الولدُ الاختبارَ سهلاً</strong><div class="sub">الاختبارَ: متوقع [مفعول به أول (منصوب / الفتحة)] ← فعلي [مفعول به أول منصوب]<br/>سهلاً: متوقع [مفعول به ثان (منصوب / الفتحة)] ← فعلي [مفعول به ثانٍ منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_021</td>
+            <td><strong>شربَ الرجلُ الماءَ</strong><div class="sub">الرجلُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>الماءَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_022</td>
+            <td><strong>سمعَ الولدُ الخبرَ</strong><div class="sub">الولدُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>الخبرَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_023</td>
+            <td><strong>كُتِبَ الدرسُ</strong><div class="sub">الدرسُ: متوقع [نائب فاعل (مرفوع / الضمة)] ← فعلي [نائب فاعل مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_024</td>
+            <td><strong>قُرِئَ الكتابُ</strong><div class="sub">الكتابُ: متوقع [نائب فاعل (مرفوع / الضمة)] ← فعلي [نائب فاعل مرفوع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_025</td>
+            <td><strong>يُكْرَمُ المجتهدُ</strong><div class="sub">المجتهدُ: متوقع [نائب فاعل (مرفوع / الضمة)] ← فعلي [نائب فاعل مرفوع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_026</td>
+            <td><strong>دخلت مدرستها</strong><div class="sub">مدرستها: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_027</td>
+            <td><strong>قرأت رسالتها</strong><div class="sub">رسالتها: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_028</td>
+            <td><strong>اكتبْ الدرسَ</strong><div class="sub">اكتبْ: متوقع [فعل أمر (مبني / السكون)] ← فعلي [فعل أمر]<br/>الدرسَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_029</td>
+            <td><strong>جاءَ الطالبُ سعيداً</strong><div class="sub">سعيداً: متوقع [حال (منصوب / الفتحة)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_030</td>
+            <td><strong>كانَ الطالبُ سعيداً</strong><div class="sub">سعيداً: متوقع [خبر كان (منصوب / الفتحة)] ← فعلي [خبر كان منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_031</td>
+            <td><strong>رأيتُ طالباً سعيداً</strong><div class="sub">سعيداً: متوقع [نعت (منصوب / الفتحة)] ← فعلي [نعت منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_032</td>
+            <td><strong>وقفَ الجنديُّ احتراماً</strong><div class="sub">احتراماً: متوقع [مفعول لأجله (منصوب / الفتحة)] ← فعلي [مفعول لأجله منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_033</td>
+            <td><strong>وقفَ الجنديُّ شامخاً</strong><div class="sub">شامخاً: متوقع [حال (منصوب / الفتحة)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_034</td>
+            <td><strong>فهمَ الطالبُ القاعدةَ</strong><div class="sub">الطالبُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>القاعدةَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="fail" data-review="verified" data-clusters="passive_naib_fail_missed">
+            <td class="ltr">dev_035</td>
+            <td><strong>فُهِمَتِ القاعدةُ</strong><div class="sub">القاعدةُ: متوقع [نائب فاعل (مرفوع / الضمة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">passive_naib_fail_missed</td>
+            <td class="bad">FAIL</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_036</td>
+            <td><strong>أكلَ الولدُ التفاحَ</strong><div class="sub">الولدُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>التفاحَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_037</td>
+            <td><strong>أكلَ التفاحَ الولدُ</strong><div class="sub">التفاحَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به مقدّم منصوب]<br/>الولدُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مؤخّر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_038</td>
+            <td><strong>كتبت البنت الدرس</strong><div class="sub">البنت: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>الدرس: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_039</td>
+            <td><strong>كتبت الدرس</strong><div class="sub">الدرس: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_040</td>
+            <td><strong>جاءَ الصديقُ عَنْ بُعْدٍ</strong><div class="sub">بُعْدٍ: متوقع [اسم مجرور (مجرور / الكسرة)] ← فعلي [اسم مجرور]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_041</td>
+            <td><strong>جاءَ الصديقُ بَعْدَ العصرِ</strong><div class="sub">بَعْدَ: متوقع [ظرف زمان (منصوب / الفتحة)] ← فعلي [ظرف زمان]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_042</td>
+            <td><strong>أبوكَ كريمٌ</strong><div class="sub">أبوكَ: متوقع [مبتدأ (مرفوع / الواو)] ← فعلي [مبتدأ مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_043</td>
+            <td><strong>أبي كريمٌ</strong><div class="sub">أبي: متوقع [مبتدأ (مرفوع / الضمة المقدرة)] ← فعلي [مبتدأ مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_044</td>
+            <td><strong>هذا الكتابُ مفيدٌ</strong><div class="sub">الكتابُ: متوقع [بدل مطابق (مرفوع / الضمة)] ← فعلي [بدل مطابق مرفوع]<br/>مفيدٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_045</td>
+            <td><strong>هذا طالبٌ مجتهدٌ</strong><div class="sub">طالبٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]<br/>مجتهدٌ: متوقع [نعت (مرفوع / الضمة)] ← فعلي [نعت مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_046</td>
+            <td><strong>لا يكذبُ المؤمنُ</strong><div class="sub">لا: متوقع [لا النافية (مبني / السكون)] ← فعلي [لا النافية]<br/>يكذبُ: متوقع [فعل مضارع (مرفوع / الضمة)] ← فعلي [فعل مضارع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="fail" data-review="verified" data-clusters="present_mood_missed">
+            <td class="ltr">dev_047</td>
+            <td><strong>لا تكذبْ</strong><div class="sub">لا: متوقع [لا الناهية (مبني / السكون)] ← فعلي [لا الناهية]<br/>تكذبْ: متوقع [فعل مضارع (مجزوم / السكون)] ← فعلي [فعل مضارع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">present_mood_missed</td>
+            <td class="bad">FAIL</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_048</td>
+            <td><strong>كانَ الجوُّ جميلاً</strong><div class="sub">الجوُّ: متوقع [اسم كان (مرفوع / الضمة)] ← فعلي [اسم كان مرفوع]<br/>جميلاً: متوقع [خبر كان (منصوب / الفتحة)] ← فعلي [خبر كان منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_049</td>
+            <td><strong>إنَّ العلمَ نورٌ</strong><div class="sub">العلمَ: متوقع [اسم إن (منصوب / الفتحة)] ← فعلي [اسم إنّ منصوب]<br/>نورٌ: متوقع [خبر إن (مرفوع / الضمة)] ← فعلي [خبر إنّ مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_050</td>
+            <td><strong>أصبحَ الطالبُ نشيطاً</strong><div class="sub">الطالبُ: متوقع [اسم كان (مرفوع / الضمة)] ← فعلي [اسم كان مرفوع]<br/>نشيطاً: متوقع [خبر كان (منصوب / الفتحة)] ← فعلي [خبر كان منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_051</td>
+            <td><strong>ليسَ الكسلُ مفيداً</strong><div class="sub">الكسلُ: متوقع [اسم كان (مرفوع / الضمة)] ← فعلي [اسم كان مرفوع]<br/>مفيداً: متوقع [خبر كان (منصوب / الفتحة)] ← فعلي [خبر كان منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_052</td>
+            <td><strong>ما زالَ المطرُ نازلاً</strong><div class="sub">المطرُ: متوقع [اسم كان (مرفوع / الضمة)] ← فعلي [اسم كان مرفوع]<br/>نازلاً: متوقع [خبر كان (منصوب / الفتحة)] ← فعلي [خبر كان منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_053</td>
+            <td><strong>كُنْتُ سَعِيداً</strong><div class="sub">سَعِيداً: متوقع [خبر كان (منصوب / الفتحة)] ← فعلي [خبر كان منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_054</td>
+            <td><strong>كَانُوا مُجْتَهِدِينَ</strong><div class="sub">مُجْتَهِدِينَ: متوقع [خبر كان (منصوب / الياء)] ← فعلي [خبر كان منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_055</td>
+            <td><strong>إنَّهُ مُجْتَهِدٌ</strong><div class="sub">مُجْتَهِدٌ: متوقع [خبر إن (مرفوع / الضمة)] ← فعلي [خبر إنّ مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_056</td>
+            <td><strong>لَيْتَنِي نَاجِحٌ</strong><div class="sub">نَاجِحٌ: متوقع [خبر إن (مرفوع / الضمة)] ← فعلي [خبر إنّ مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_057</td>
+            <td><strong>إنَّكَ صَادِقٌ</strong><div class="sub">صَادِقٌ: متوقع [خبر إن (مرفوع / الضمة)] ← فعلي [خبر إنّ مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_058</td>
+            <td><strong>إنَّ المعلمينَ مخلصونَ</strong><div class="sub">المعلمينَ: متوقع [اسم إن (منصوب / الياء)] ← فعلي [اسم إنّ منصوب]<br/>مخلصونَ: متوقع [خبر إن (مرفوع / الواو)] ← فعلي [خبر إنّ مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_059</td>
+            <td><strong>كانَ الطالبانِ مجتهدينِ</strong><div class="sub">الطالبانِ: متوقع [اسم كان (مرفوع / الألف)] ← فعلي [اسم كان مرفوع]<br/>مجتهدينِ: متوقع [خبر كان (منصوب / الياء)] ← فعلي [خبر كان منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_060</td>
+            <td><strong>إنَّ أخاكَ صادقٌ</strong><div class="sub">أخاكَ: متوقع [اسم إن (منصوب / الألف)] ← فعلي [اسم إنّ منصوب]<br/>صادقٌ: متوقع [خبر إن (مرفوع / الضمة)] ← فعلي [خبر إنّ مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_061</td>
+            <td><strong>خرجَ الطالبُ مبتسماً</strong><div class="sub">مبتسماً: متوقع [حال (منصوب / الفتحة)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_062</td>
+            <td><strong>خرجَ الطالبُ وهو مبتسمٌ</strong><div class="sub">مبتسمٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_063</td>
+            <td><strong>تنامُ البنتُ مطمئنةً</strong><div class="sub">مطمئنةً: متوقع [حال (منصوب / الفتحة)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_064</td>
+            <td><strong>أعيشُ سعيداً في وطني</strong><div class="sub">سعيداً: متوقع [حال (منصوب / الفتحة)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_065</td>
+            <td><strong>نعملُ مخلصينَ للوطنِ</strong><div class="sub">مخلصينَ: متوقع [حال (منصوب / الياء)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_066</td>
+            <td><strong>قرأَ الطالبُ الدرسَ قراءةً</strong><div class="sub">قراءةً: متوقع [مفعول مطلق (منصوب / الفتحة)] ← فعلي [مفعول مطلق منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="fail" data-review="verified" data-clusters="other_complements">
+            <td class="ltr">dev_067</td>
+            <td><strong>فهمَ الطالبُ الدرسَ فهماً</strong><div class="sub">فهماً: متوقع [مفعول مطلق (منصوب / الفتحة)] ← فعلي [ضمير منفصل]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">other_complements</td>
+            <td class="bad">FAIL</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_068</td>
+            <td><strong>سارَ الجيشُ سيراً سريعاً</strong><div class="sub">سيراً: متوقع [مفعول مطلق (منصوب / الفتحة)] ← فعلي [مفعول مطلق منصوب]<br/>سريعاً: متوقع [نعت (منصوب / الفتحة)] ← فعلي [نعت منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_069</td>
+            <td><strong>اجتهدَ الطالبُ حرصاً على التفوقِ</strong><div class="sub">حرصاً: متوقع [مفعول لأجله (منصوب / الفتحة)] ← فعلي [مفعول لأجله منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_070</td>
+            <td><strong>تصدّقَ الغنيُّ طمعاً في الأجرِ</strong><div class="sub">طمعاً: متوقع [مفعول لأجله (منصوب / الفتحة)] ← فعلي [مفعول لأجله منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_071</td>
+            <td><strong>ارسلتها صباحا</strong><div class="sub">صباحا: متوقع [ظرف زمان (منصوب / الفتحة)] ← فعلي [ظرف زمان]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_072</td>
+            <td><strong>جلسَ الطالبُ أمامَ المعلمِ</strong><div class="sub">أمامَ: متوقع [ظرف مكان (منصوب / الفتحة)] ← فعلي [ظرف مكان]<br/>المعلمِ: متوقع [مضاف إليه (مجرور / الكسرة)] ← فعلي [مضاف إليه مجرور]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_073</td>
+            <td><strong>طارتْ الطائرةُ فوقَ السحابِ</strong><div class="sub">فوقَ: متوقع [ظرف مكان (منصوب / الفتحة)] ← فعلي [ظرف مكان]<br/>السحابِ: متوقع [مضاف إليه (مجرور / الكسرة)] ← فعلي [مضاف إليه مجرور]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_074</td>
+            <td><strong>سافرَ أحمدُ غداً</strong><div class="sub">غداً: متوقع [ظرف زمان (منصوب / الفتحة)] ← فعلي [ظرف زمان]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_075</td>
+            <td><strong>يا طالبُ اجتهدْ</strong><div class="sub">طالبُ: متوقع [منادى (مبني / الضم)] ← فعلي [منادى مبني على الضم]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_076</td>
+            <td><strong>يا أحمدُ اكتبْ الدرسَ</strong><div class="sub">أحمدُ: متوقع [منادى (مبني / الضم)] ← فعلي [منادى علم مفرد]<br/>الدرسَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_077</td>
+            <td><strong>يا طالبَ العلمِ اجتهدْ</strong><div class="sub">طالبَ: متوقع [منادى (منصوب / الفتحة)] ← فعلي [منادى مضاف منصوب]<br/>العلمِ: متوقع [مضاف إليه (مجرور / الكسرة)] ← فعلي [مضاف إليه مجرور]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_078</td>
+            <td><strong>حضرَ الطلابُ إلّا طالباً</strong><div class="sub">طالباً: متوقع [مستثنى (منصوب / الفتحة)] ← فعلي [مستثنى منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="needs_review" data-clusters="">
+            <td class="ltr">dev_079</td>
+            <td><strong>ازدادَ الطالبُ علماً</strong><div class="sub">علماً: متوقع [تمييز (منصوب / الفتحة)] ← فعلي [تمييز منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="needs_review" data-clusters="">
+            <td class="ltr">dev_080</td>
+            <td><strong>امتلأَ الكوبُ ماءً</strong><div class="sub">ماءً: متوقع [تمييز (منصوب / الفتحة)] ← فعلي [تمييز منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_081</td>
+            <td><strong>في مكتبتها كتبٌ كثيرةٌ</strong><div class="sub">مكتبتها: متوقع [اسم مجرور (مجرور / الكسرة)] ← فعلي [اسم مجرور]</div></td>
+            <td class="ltr">low</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_082</td>
+            <td><strong>كتبَ الطالبُ بالقلمِ</strong><div class="sub">بالقلمِ: متوقع [اسم مجرور (مجرور / الكسرة)] ← فعلي [جار ومجرور]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_083</td>
+            <td><strong>قرأَ الطالبُ المجتهدُ الكتابَ</strong><div class="sub">المجتهدُ: متوقع [نعت (مرفوع / الضمة)] ← فعلي [نعت مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_084</td>
+            <td><strong>رأيتُ رجلاً كريماً</strong><div class="sub">رجلاً: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]<br/>كريماً: متوقع [نعت (منصوب / الفتحة)] ← فعلي [نعت منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_085</td>
+            <td><strong>سلمتُ على طالبٍ مجتهدٍ</strong><div class="sub">طالبٍ: متوقع [اسم مجرور (مجرور / الكسرة)] ← فعلي [اسم مجرور]<br/>مجتهدٍ: متوقع [نعت (مجرور / الكسرة)] ← فعلي [نعت مجرور]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_086</td>
+            <td><strong>حضرَ الطالبُ نفسُهُ</strong><div class="sub">نفسُهُ: متوقع [توكيد معنوي (مرفوع / الضمة)] ← فعلي [توكيد معنوي مرفوع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_087</td>
+            <td><strong>قرأتُ الكتابَ كلَّهُ</strong><div class="sub">كلَّهُ: متوقع [توكيد معنوي (منصوب / الفتحة)] ← فعلي [توكيد معنوي منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_088</td>
+            <td><strong>نجحَ الطالبانِ كلاهما</strong><div class="sub">كلاهما: متوقع [توكيد معنوي (مرفوع / الألف)] ← فعلي [توكيد معنوي مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_089</td>
+            <td><strong>في هذا البيتِ حديقةٌ</strong><div class="sub">البيتِ: متوقع [بدل مطابق (مجرور / الكسرة)] ← فعلي [بدل مطابق مجرور]</div></td>
+            <td class="ltr">low</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_090</td>
+            <td><strong>قرأتُ الكتابَ والصحيفةَ</strong><div class="sub">والصحيفةَ: متوقع [اسم معطوف (منصوب / الفتحة)] ← فعلي [اسم معطوف منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_091</td>
+            <td><strong>الطالبُ يكتبُ ويقرأُ</strong><div class="sub">الطالبُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>ويقرأُ: متوقع [فعل مضارع (مرفوع / الضمة)] ← فعلي [فعل مضارع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_092</td>
+            <td><strong>بابُ غرفةِ المديرِ مفتوحٌ</strong><div class="sub">غرفةِ: متوقع [مضاف إليه (مجرور / الكسرة)] ← فعلي [مضاف إليه مجرور]<br/>المديرِ: متوقع [مضاف إليه (مجرور / الكسرة)] ← فعلي [مضاف إليه مجرور]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="fail" data-review="verified" data-clusters="other_special_forms">
+            <td class="ltr">dev_093</td>
+            <td><strong>جاءَ أخو الطالبِ</strong><div class="sub">أخو: متوقع [فاعل (مرفوع / الواو)] ← فعلي [فاعل مرفوع]<br/>الطالبِ: متوقع [مضاف إليه (مجرور / الكسرة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">other_special_forms</td>
+            <td class="bad">FAIL</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_094</td>
+            <td><strong>رأيتُ أباكَ</strong><div class="sub">أباكَ: متوقع [مفعول به (منصوب / الألف)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_095</td>
+            <td><strong>سلمتُ على أبيكَ</strong><div class="sub">أبيكَ: متوقع [اسم مجرور (مجرور / الياء)] ← فعلي [اسم مجرور]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_096</td>
+            <td><strong>ذو العلمِ محبوبٌ</strong><div class="sub">ذو: متوقع [مبتدأ (مرفوع / الواو)] ← فعلي [مبتدأ مرفوع]<br/>محبوبٌ: متوقع [خبر (مرفوع / الضمة)] ← فعلي [اسم في الجملة]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_097</td>
+            <td><strong>سلمتُ على أحمدَ</strong><div class="sub">أحمدَ: متوقع [اسم مجرور (مجرور / الفتحة نيابة عن الكسرة)] ← فعلي [اسم مجرور]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="fail" data-review="verified" data-clusters="diptote_genitive_sign_missed">
+            <td class="ltr">dev_098</td>
+            <td><strong>مررتُ بحدائقَ جميلةٍ</strong><div class="sub">بحدائقَ: متوقع [اسم مجرور (مجرور / الفتحة نيابة عن الكسرة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">diptote_genitive_sign_missed</td>
+            <td class="bad">FAIL</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_099</td>
+            <td><strong>صليتُ في المساجدِ</strong><div class="sub">المساجدِ: متوقع [اسم مجرور (مجرور / الكسرة)] ← فعلي [اسم مجرور]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_100</td>
+            <td><strong>لم يكتبْ الطالبُ الدرسَ</strong><div class="sub">يكتبْ: متوقع [فعل مضارع (مجزوم / السكون)] ← فعلي [فعل مضارع مجزوم]<br/>الطالبُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_101</td>
+            <td><strong>لن ينجحَ المهملُ</strong><div class="sub">ينجحَ: متوقع [فعل مضارع (منصوب / الفتحة)] ← فعلي [فعل مضارع منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_102</td>
+            <td><strong>لم يمشِ الطفلُ وحده</strong><div class="sub">يمشِ: متوقع [فعل مضارع (مجزوم / حذف حرف العلة)] ← فعلي [فعل مضارع مجزوم]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_103</td>
+            <td><strong>إنْ تدرسْ تنجحْ</strong><div class="sub">تدرسْ: متوقع [فعل مضارع (مجزوم / السكون)] ← فعلي [فعل مضارع مجزوم]<br/>تنجحْ: متوقع [فعل مضارع (مجزوم / السكون)] ← فعلي [فعل مضارع مجزوم]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_104</td>
+            <td><strong>اخبرته كي لا يتاخر فانطلق</strong><div class="sub">اخبرته: متوقع [فعل ماض (مبني / السكون)] ← فعلي [فعل ماضٍ]<br/>لا: متوقع [لا النافية (مبني / السكون)] ← فعلي [لا النافية]<br/>يتاخر: متوقع [فعل مضارع (منصوب / الفتحة)] ← فعلي [فعل مضارع منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_105</td>
+            <td><strong>المعلمونَ يشرحونَ الدرسَ</strong><div class="sub">يشرحونَ: متوقع [فعل مضارع (مرفوع / ثبوت النون)] ← فعلي [فعل مضارع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_106</td>
+            <td><strong>الطلابُ لم يهملوا الواجبَ</strong><div class="sub">يهملوا: متوقع [فعل مضارع (مجزوم / حذف النون)] ← فعلي [فعل مضارع مجزوم]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_107</td>
+            <td><strong>الطلابُ لن يفشلوا</strong><div class="sub">يفشلوا: متوقع [فعل مضارع (منصوب / حذف النون)] ← فعلي [فعل مضارع منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="fail" data-review="verified" data-clusters="estimated_vowel_sign_missed">
+            <td class="ltr">dev_108</td>
+            <td><strong>جاءَ مصطفى إلى البيتِ</strong><div class="sub">مصطفى: متوقع [فاعل (مرفوع / الضمة المقدرة)] ← فعلي [فاعل مرفوع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">estimated_vowel_sign_missed</td>
+            <td class="bad">FAIL</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_109</td>
+            <td><strong>سلمتُ على المحامي</strong><div class="sub">المحامي: متوقع [اسم مجرور (مجرور / الكسرة المقدرة)] ← فعلي [اسم مجرور]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="fail" data-review="verified" data-clusters="other_special_forms">
+            <td class="ltr">dev_110</td>
+            <td><strong>قالَ المعلمُ العلمُ نورٌ</strong><div class="sub">المعلمُ: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>العلمُ: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">other_special_forms</td>
+            <td class="bad">FAIL</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_111</td>
+            <td><strong>يعودُ العاملُ من عملهِ منهكاً</strong><div class="sub">منهكاً: متوقع [حال (منصوب / الفتحة)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_112</td>
+            <td><strong>تتكلمُ المرأةُ واثقةً</strong><div class="sub">واثقةً: متوقع [حال (منصوب / الفتحة)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_113</td>
+            <td><strong>نمشي في الطريقِ هادئينَ</strong><div class="sub">هادئينَ: متوقع [حال (منصوب / الياء)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_114</td>
+            <td><strong>يكتب الطالب الدرس في الصف</strong><div class="sub">الطالب: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>الدرس: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_115</td>
+            <td><strong>شرب الطفل الحليب صباحا</strong><div class="sub">الطفل: متوقع [فاعل (مرفوع / الضمة)] ← فعلي [فاعل مرفوع]<br/>الحليب: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [مفعول به منصوب]<br/>صباحا: متوقع [ظرف زمان (منصوب / الفتحة)] ← فعلي [ظرف زمان]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="verified" data-clusters="">
+            <td class="ltr">dev_116</td>
+            <td><strong>الكتاب مفيد للطالب</strong><div class="sub">الكتاب: متوقع [مبتدأ (مرفوع / الضمة)] ← فعلي [مبتدأ مرفوع]<br/>مفيد: متوقع [خبر (مرفوع / الضمة)] ← فعلي [خبر مرفوع]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="fail" data-review="verified" data-clusters="other_followers">
+            <td class="ltr">dev_117</td>
+            <td><strong>أحبُّ القراءةَ والكتابةَ</strong><div class="sub">القراءةَ: متوقع [مفعول به (منصوب / الفتحة)] ← فعلي [فاعل مرفوع]<br/>والكتابةَ: متوقع [اسم معطوف (منصوب / الفتحة)] ← فعلي [اسم معطوف مرفوع]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">other_followers</td>
+            <td class="bad">FAIL</td>
+          </tr><tr data-pass="fail" data-review="needs_review" data-clusters="ditransitive_second_obj_missed">
+            <td class="ltr">dev_118</td>
+            <td><strong>جعلَ النجارُ الخشبَ باباً</strong><div class="sub">الخشبَ: متوقع [مفعول به أول (منصوب / الفتحة)] ← فعلي [مفعول به أول منصوب]<br/>باباً: متوقع [مفعول به ثان (منصوب / الفتحة)] ← فعلي [حال منصوبة]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">ditransitive_second_obj_missed</td>
+            <td class="bad">FAIL</td>
+          </tr><tr data-pass="pass" data-review="needs_review" data-clusters="">
+            <td class="ltr">dev_119</td>
+            <td><strong>كم كتاباً قرأتَ</strong><div class="sub">كتاباً: متوقع [تمييز (منصوب / الفتحة)] ← فعلي [تمييز منصوب]</div></td>
+            <td class="ltr">high</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr><tr data-pass="pass" data-review="needs_review" data-clusters="">
+            <td class="ltr">dev_120</td>
+            <td><strong>يدرسُ الطالبُ لينجحَ</strong><div class="sub">لينجحَ: متوقع [فعل مضارع (منصوب / الفتحة)] ← فعلي [فعل مضارع منصوب]</div></td>
+            <td class="ltr">medium</td>
+            <td class="ltr">—</td>
+            <td class="ok">PASS</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script>
+  const fS = document.getElementById('fStatus'), fR = document.getElementById('fReview'), fC = document.getElementById('fCluster');
+  function applyFilters() {
+    const s = fS.value, r = fR.value, c = fC.value;
+    document.querySelectorAll('#devTable tbody tr').forEach(tr => {
+      const okS = s === 'all' || tr.dataset.pass === s;
+      const okR = r === 'all' || tr.dataset.review === r;
+      const okC = c === 'all' || (tr.dataset.clusters || '').split(',').includes(c);
+      tr.style.display = (okS && okR && okC) ? '' : 'none';
+    });
+  }
+  fS.addEventListener('change', applyFilters);
+  fR.addEventListener('change', applyFilters);
+  fC.addEventListener('change', applyFilters);
+</script>
+</body>
+</html>

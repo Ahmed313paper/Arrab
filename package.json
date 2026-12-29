@@ -9,7 +9,12 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test \"src/**/*.test.ts\""
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "eval:validate": "node benchmark/validate_dataset.mjs",
+    "eval:dev": "tsx benchmark/run_eval_loop.mjs --split=dev",
+    "eval:holdout": "tsx benchmark/run_eval_loop.mjs --split=holdout",
+    "eval:bugs": "tsx benchmark/run_eval_loop.mjs --split=real_bugs",
+    "eval:export-jsonl": "tsx benchmark/run_eval_loop.mjs --split=dev --export-jsonl"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.2",

@@ -516,7 +516,7 @@ function inferUnseenVerbPattern(rawSurface: string, normalized: string): {
   return { isVerb: false, isPresent: false, weakVerbType: 'none' };
 }
 
-function stripProclitics(word: string): {
+function stripProclitics(word: string, rawSurface = word): {
   proclitics: ProcliticSegment[];
   stem: string;
   hasDefiniteAl: boolean;
@@ -604,14 +604,32 @@ function stripProclitics(word: string): {
 
     if (shouldStrip) {
       const ch = stem[0];
-      proclitics.push({
-        text: ch,
-        normalized: ch,
-        role: 'preposition',
-        label: ch === 'ك' ? 'حرف جر للتشبيه' : 'حرف جر',
-      });
-      hasPrepositionPrefix = true;
-      stem = rest;
+      const restIsPresentVerb =
+        ch === 'ل' &&
+        rest.length >= 4 &&
+        /^[يتنأ]/.test(rest) &&
+        resolveLexiconStem(rest).isPresentVerb;
+      if (restIsPresentVerb) {
+        const endsExplicitSukun = /\u0652$/.test(rawSurface);
+        proclitics.push({
+          text: 'لِ',
+          normalized: 'ل',
+          role: (endsExplicitSukun ? 'jussive' : 'subjunctive') as ProcliticSegment['role'],
+          label: endsExplicitSukun
+            ? 'لام الأمر (حرف جزم مبني على الكسر)'
+            : 'لام التعليل (حرف نصب وتعليل)',
+        });
+        stem = rest;
+      } else {
+        proclitics.push({
+          text: ch,
+          normalized: ch,
+          role: 'preposition',
+          label: ch === 'ك' ? 'حرف جر للتشبيه' : 'حرف جر',
+        });
+        hasPrepositionPrefix = true;
+        stem = rest;
+      }
     }
   }
 
@@ -956,6 +974,59 @@ function stripEnclitics(
   }
 
   return { stem, enclitics: [], hasFeminineTa: false, isFiveVerbs: false };
+}
+
+const NO_PARTICIPLE_PLACE_TOOL = new Set([
+  'مدرس', 'مكتب', 'مسجد', 'ملعب', 'مطار', 'مصنع', 'مفتاح', 'مصباح', 'منزل',
+  'مطبخ', 'مدخل', 'مخرج', 'مقعد', 'مجلس', 'مورد', 'مصدر', 'موقف', 'موعد',
+  'موسم', 'موضوع', 'مشروع', 'مجموع', 'مثال', 'مكان', 'مقال', 'مضارع', 'مفعول',
+  'معلم', 'مهندس', 'مدير', 'مسافر', 'مريض', 'مسجد', 'منبر', 'مكتبه', 'مدرسه',
+]);
+
+/**
+ * General Arabic morphological detector for derived state participles / adjectives
+ * (أوزان المشتقات الدالة على الحال: مفعول، فاعل، فعيل، مُفعِل/مُفعَل، متفعّل، مستفعِل)
+ * after stripping proclitics, accusative alif, ta marbuta, and plural/dual suffixes.
+ */
+function matchesDerivedStateParticiple(rawSurface: string, stem: string): boolean {
+  let s = stem
+    .replace(/^ال/, '')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/ئ/g, 'ي')
+    .replace(/ؤ/g, 'و');
+  if (s.endsWith('ا') && s.length >= 4 && !rawSurface.endsWith('ى')) s = s.slice(0, -1);
+  if (s.endsWith('ه') && s.length >= 4) s = s.slice(0, -1);
+  if ((s.endsWith('ين') || s.endsWith('ون') || s.endsWith('ات') || s.endsWith('ان')) && s.length >= 5) {
+    s = s.slice(0, -2);
+  }
+  if (s.endsWith('ي') && s.length >= 5) s = s.slice(0, -1);
+  if (NO_PARTICIPLE_PLACE_TOOL.has(s)) return false;
+
+  // 1. مَفْعُول (e.g. مظلوم، مسرور، محبوب، مجروح، مقهور)
+  if (s.length === 5 && s[0] === 'م' && s[3] === 'و') return true;
+  // 2. فَاعِل (e.g. هادئ، خاشع، صادق، واثق، ساهر، واقف، جالس، ضاحك)
+  if (s.length === 4 && s[1] === 'ا' && !rawSurface.endsWith('ة')) {
+    if (!['كتاب', 'سلام', 'كلام', 'مقام', 'امام', 'زمان', 'مكان', 'طعام', 'شراب', 'نهار', 'شباب', 'ثواب', 'حساب', 'جواب', 'سحاب', 'صباح', 'مساء'].includes(s)) {
+      return true;
+    }
+  }
+  // 3. مُفْعِل / مُفْعَل (4-letter mim-initial participles like مخلص، مسرع، متعب، منهك، مشرق، مقبل)
+  if (s.length === 4 && s[0] === 'م' && !['مصر', 'ملك', 'مرض', 'مطر', 'موت'].includes(s)) {
+    const hasDammaOnMim = /^(?:[\u0648\u0641][\u064E]?)?م\u064F/.test(rawSurface);
+    if (hasDammaOnMim || ['مخلص', 'مسرع', 'متعب', 'منهك', 'مشرق', 'مقبل', 'مدبر', 'مذنب', 'مؤمن', 'مسلم', 'محسن', 'مبتس'].some((p) => s.startsWith(p))) {
+      return true;
+    }
+  }
+  // 4. مُفْتَعِل / مُنْفَعِل / مُتَفَعِّل / مُسْتَفْعِل (5–6 letters starting with م)
+  if (s.length >= 5 && s.startsWith('مست')) return true;
+  if (s.length >= 5 && s.startsWith('مت')) return true;
+  if (s.length >= 5 && s[0] === 'م' && s[2] === 'ت') return true; // مبتسم، مجتهد، منتصر، معتمد
+  if (s.length >= 5 && s[0] === 'م' && s[1] === 'ط') return true; // مطمئن
+  // 5. فَعِيل (e.g. سعيد، حزين، كريم، سريع، بطيء، ضعيف، قريب، بعيد)
+  if (s.length === 4 && s[2] === 'ي' && !['طريق', 'صديق', 'فريق', 'حريق', 'دقيق', 'عصير', 'شعير', 'حرير', 'خبير', 'نصيب', 'طبيب', 'حبيب', 'امير', 'وزير', 'مدير'].includes(s)) {
+    return true;
+  }
+  return false;
 }
 
 export function detectNumberCategory(
@@ -1795,6 +1866,237 @@ function analyzeHamzaTolerantPastVerb(rawSurface: string, normalized: string): M
   return null;
 }
 
+function analyzeIteration4GeneralPatterns(
+  rawSurface: string,
+  normalized: string
+): MorphAnalysis | null {
+  if (
+    CLOSED_CLASS_MAP[normalized] ||
+    OPEN_LEXICON_MAP[normalized] ||
+    /[\u064B\u064C\u064D]/.test(rawSurface) ||
+    rawSurface.startsWith('ال')
+  ) {
+    return null;
+  }
+  const base = makeBaseMorph(rawSurface, normalized);
+
+  // 1. General explicit vowelled passive-past pattern: C1 + ُ + C2 + ِ + C3 (+ َ / تْ) e.g. سُئِلَ، قُرِئَ، كُتِبَتْ
+  const passivePastRe = /^([\u0621-\u064A])\u064F([\u0621-\u064A])\u0650([\u0621-\u064A])(\u064E|ت\u0652?|َت\u0652?)?$/;
+  if (passivePastRe.test(rawSurface) && !rawSurface.endsWith('ة')) {
+    const hasFemTa = /ت\u0652?$/.test(rawSurface);
+    return {
+      ...base,
+      isPassiveVoice: true,
+      hasFeminineTa: hasFemTa,
+      inferredByPattern: true,
+      inferredWordClass: 'verb',
+      inferredPatternLabel: 'فُعِلَ (ماضٍ مبني للمجهول)',
+      inferredTransitivity: 'intransitive',
+      enclitics: hasFemTa
+        ? [
+            {
+              text: 'تْ',
+              normalized: 'ت',
+              role: 'feminine_ta',
+              label: 'تاء التأنيث الساكنة حرف مبني على السكون لا محل له من الإعراب',
+            },
+          ]
+        : [],
+      lexicon: {
+        surface: rawSurface,
+        normalized,
+        wordClass: 'verb',
+        transitivity: 'intransitive',
+        transitive: false,
+        pattern: 'فُعِلَ',
+        meaning: 'فعل ماضٍ مبني للمجهول يرفع نائب فاعل.',
+      },
+    };
+  }
+
+  // 2. Feminine noun ة ↔ ت restoration before attached possessive pronouns (حياتها، مدرستنا، قراءته، رسالتك)
+  const pronMatch = normalized.match(/^(.{3,6})ت(ها|هم|هن|هما|كم|كن|كما|نا|ه|ك)$/);
+  if (pronMatch) {
+    const stemBase = pronMatch[1];
+    const pron = pronMatch[2];
+    const restoredKey = `${stemBase}ه`;
+    const isKnownFemNoun =
+      FEM_NOUN_TA_PROTECTED.has(restoredKey) ||
+      OPEN_LEXICON_MAP[restoredKey]?.wordClass === 'noun' ||
+      CORPUS_LEXICON_HINTS?.get(restoredKey)?.wordClass === 'noun';
+    if (isKnownFemNoun && OPEN_LEXICON_MAP[stemBase]?.wordClass !== 'verb') {
+      const displayPron = pron === 'ك' && /ك\u0650$/.test(rawSurface) ? 'كِ' : pron;
+      return {
+        ...base,
+        stem: `${stemBase}ة`,
+        isDefiniteByIdafa: true,
+        inferredByPattern: false,
+        inferredWordClass: 'noun',
+        inferredPatternLabel: 'اسم مؤنث مضاف إلى ضمير',
+        enclitics: [
+          {
+            text: displayPron,
+            normalized: pron,
+            role: 'pronoun_possessive_or_obj',
+            label: 'ضمير متصل مبني في محل جر مضاف إليه',
+          },
+        ],
+        lexicon: OPEN_LEXICON_MAP[restoredKey] || {
+          surface: `${stemBase}ة`,
+          normalized: restoredKey,
+          wordClass: 'noun',
+          meaning: 'اسم مؤنث معرّف بالإضافة.',
+        },
+      };
+    }
+  }
+
+  // 3. Derived past verb patterns:
+  // 3a. تَفَعَّلَ with explicit shadda + fatha (e.g. تصدّقَ، تعلّمَ، تكلّمَ)
+  if (
+    /^ت[\u0621-\u064A]\u064E?[\u0621-\u064A]\u0651\u064E?[\u0621-\u064A]\u064E$/.test(rawSurface) &&
+    !rawSurface.endsWith('ة')
+  ) {
+    return {
+      ...base,
+      inferredByPattern: true,
+      inferredWordClass: 'verb',
+      inferredPatternLabel: 'تَفَعَّلَ',
+      inferredTransitivity: 'intransitive',
+      lexicon: {
+        surface: rawSurface,
+        normalized,
+        wordClass: 'verb',
+        transitivity: 'intransitive',
+        transitive: false,
+        pattern: 'تَفَعَّلَ',
+        meaning: 'فعل ماضٍ مزيد على وزن تَفَعَّلَ.',
+      },
+    };
+  }
+
+  // 3b. Hollow افْتَعَلَ past verb: length 5 matching ا..ا. (e.g. ازدادَ، اختارَ، احتاجَ، اعتادَ، اشتاقَ)
+  if (
+    /^ا[\u0621-\u064A][\u0621-\u064A]ا[\u0621-\u064A]$/.test(normalized) &&
+    !rawSurface.endsWith('ة') &&
+    !rawSurface.endsWith('ات')
+  ) {
+    const isIncreaseVerb = ['ازداد', 'امتلا'].includes(normalized);
+    return {
+      ...base,
+      inferredByPattern: true,
+      inferredWordClass: 'verb',
+      inferredPatternLabel: 'اِفْتَعَلَ',
+      inferredTransitivity: isIncreaseVerb ? 'intransitive' : 'transitive',
+      lexicon: {
+        surface: rawSurface,
+        normalized,
+        wordClass: 'verb',
+        transitivity: isIncreaseVerb ? 'intransitive' : 'transitive',
+        transitive: !isIncreaseVerb,
+        pattern: 'اِفْتَعَلَ',
+        meaning: isIncreaseVerb ? 'فعل ماضٍ لازم يتبعه تمييز منصوب غالباً.' : 'فعل ماضٍ مزيد على وزن اِفْتَعَلَ.',
+      },
+    };
+  }
+
+  // 3c. Explicit 3-letter past verb ending in fatha (كرمَ، فكّرَ) or with explicit subject تُ/تَ/تِ (سلمتُ)
+  // Guard: skip weak-final stems ending in ي/و (رأيتُ، مشيتُ، دعوتُ) so normal lexicon lookup keeps true transitivity!
+  if (
+    normalized.length === 4 &&
+    normalized.endsWith('ت') &&
+    /ت[\u064F\u064E\u0650]$/.test(rawSurface) &&
+    !['ي', 'و', 'ا'].includes(normalized[2]) &&
+    !OPEN_LEXICON_MAP[normalized.slice(0, 3)] &&
+    !FEM_NOUN_TA_PROTECTED.has(`${normalized.slice(0, 3)}ه`) &&
+    OPEN_LEXICON_MAP[`${normalized.slice(0, 3)}ه`]?.wordClass !== 'noun'
+  ) {
+    const isKasra = /ت\u0650$/.test(rawSurface);
+    const isFatha = /ت\u064E$/.test(rawSurface);
+    return {
+      ...base,
+      stem: normalized.slice(0, 3),
+      inferredByPattern: true,
+      inferredWordClass: 'verb',
+      inferredPatternLabel: 'فعل ماضٍ متصل بتاء الفاعل',
+      inferredTransitivity: 'intransitive',
+      enclitics: [
+        {
+          text: isKasra ? 'تِ' : isFatha ? 'تَ' : 'تُ',
+          normalized: 'ت',
+          role: 'subject_pronoun',
+          label: 'تاء الفاعل ضمير متصل في محل رفع فاعل',
+        },
+      ],
+      lexicon: {
+        surface: normalized.slice(0, 3),
+        normalized: normalized.slice(0, 3),
+        wordClass: 'verb',
+        transitivity: 'intransitive',
+        transitive: false,
+        meaning: 'فعل ماضٍ مبني على السكون لاتصاله بتاء الفاعل.',
+      },
+    };
+  }
+
+  if (
+    normalized.length === 3 &&
+    /\u064E$/.test(rawSurface) &&
+    !['فوق', 'تحت', 'بين', 'عند', 'قبل', 'بعد', 'حول', 'ضد', 'نحو', 'مع'].includes(normalized) &&
+    !rawSurface.endsWith('ة') &&
+    !OPEN_LEXICON_MAP[normalized]?.meaning
+  ) {
+    return {
+      ...base,
+      inferredByPattern: true,
+      inferredWordClass: 'verb',
+      inferredPatternLabel: 'فَعَلَ / فَعَّلَ',
+      inferredTransitivity: 'transitive',
+      lexicon: {
+        surface: rawSurface,
+        normalized,
+        wordClass: 'verb',
+        transitivity: 'transitive',
+        transitive: true,
+        pattern: 'فَعَلَ',
+        meaning: 'فعل ماضٍ مبني على الفتح.',
+      },
+    };
+  }
+
+  // 4. Explicit 4-letter present verbs with indicative damma (يكذبُ) or jussive sukoon (تكذبْ)
+  if (
+    normalized.length === 4 &&
+    /^[يتنأ]/.test(normalized) &&
+    /[\u064F\u0652]$/.test(rawSurface) &&
+    !OPEN_LEXICON_MAP[normalized]
+  ) {
+    const prefix = normalized[0];
+    const isPassive = detectVocalizedPassive(rawSurface, true);
+    return {
+      ...base,
+      isPassiveVoice: isPassive,
+      isInferredPresentVerb: true,
+      inferredPresentPrefix: prefix,
+      inferredByPattern: true,
+      inferredWordClass: 'verb',
+      inferredPatternLabel: isPassive ? 'يُفْعَلُ (مبني للمجهول)' : 'يَفْعُلُ / يَفْعِلُ',
+      inferredTransitivity: 'intransitive',
+      lexicon: {
+        surface: rawSurface,
+        normalized,
+        wordClass: 'verb',
+        transitivity: 'intransitive',
+        transitive: false,
+        pattern: isPassive ? 'يُفْعَلُ' : 'فعل مضارع',
+        meaning: isPassive ? 'فعل مضارع مبني للمجهول يرفع نائب فاعل.' : 'فعل مضارع.',
+      },
+    };
+  }
+
+  return null;
+}
+
 export function analyzeMorphology(rawSurface: string): MorphAnalysis {
   const hasTanweenFath = /\u064B/.test(rawSurface);
   const hasTanweenDamm = /\u064C/.test(rawSurface);
@@ -1965,8 +2267,13 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
     };
   }
 
+  // Iteration 4: General explicit passive-past (فُعِلَ / سُئِلَ / قُرِئَ), derived verbs (تَفَعَّلَ / فَعَّلَ / ازْدَادَ),
+  // feminine ة↔ت noun+pronoun restoration (حياتها / مدرستنا / قراءته), and explicit mood present verbs (يكذبُ / تكذبْ)
+  const iter4Hit = analyzeIteration4GeneralPatterns(rawSurface, normalized);
+  if (iter4Hit) return iter4Hit;
+
   // 3. Proclitic stripping
-  const pro = stripProclitics(normalized);
+  const pro = stripProclitics(normalized, rawSurface);
 
   // Strip trailing accusative alif for lexicon lookup (e.g., جميلا -> جميل)
   const stemForEnc =
@@ -2128,7 +2435,12 @@ export function analyzeMorphology(rawSurface: string): MorphAnalysis {
     Boolean(stemResolved.lexicon?.isDerivedParticiple) ||
     DERIVED_STATE_ADJS.has(stemBaseKey) ||
     DERIVED_STATE_ADJS.has(enc.stem) ||
-    DERIVED_STATE_ADJS.has(normalized);
+    DERIVED_STATE_ADJS.has(normalized) ||
+    (!isInferredPresentVerb &&
+      stemResolved.lexicon?.wordClass !== 'verb' &&
+      !pro.hasDefiniteAl &&
+      !pro.hasPrepositionPrefix &&
+      matchesDerivedStateParticiple(rawSurface, enc.stem));
   const isNonHumanPlural =
     NON_HUMAN_PLURAL_SET.has(stemBaseKey) ||
     NON_HUMAN_PLURAL_SET.has(enc.stem) ||

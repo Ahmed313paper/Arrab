@@ -537,7 +537,7 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
   // Detect compound ما زال / لا يزال as a single kana_sister clause opener
   const isCompoundMaZala =
     morphs.length >= 2 &&
-    ((morphs[0].normalized === 'ما' && morphs[1].normalized === 'زال') ||
+    ((morphs[0].normalized === 'ما' && (morphs[1].normalized === 'زال' || morphs[1].normalized === 'دام')) ||
       (morphs[0].normalized === 'لا' && morphs[1].normalized === 'يزال'));
 
   const hasQuestionMark = rawText.includes('؟') || rawText.includes('?');
@@ -1031,6 +1031,52 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
           wordClassOverride: 'noun',
         });
         continue;
+      }
+
+      // Disambiguate لا النافية vs لا الناهية before a present verb (e.g. لا يكذبُ vs لا تكذبْ)
+      if (
+        m.normalized === 'لا' &&
+        i === 0 &&
+        next &&
+        (next.isInferredPresentVerb || next.lexicon?.wordClass === 'verb')
+      ) {
+        seenNegation = true;
+        const nextStartsYa = next.normalized.startsWith('ي');
+        const nextStartsTa = next.normalized.startsWith('ت');
+        const nextHasJussMarker =
+          /\u0652$/.test(next.rawSurface) || next.weakVerbType === 'jussive_apocopated';
+        if (nextStartsYa) {
+          tokens.push({
+            morph: m,
+            role: 'verb_particle',
+            shortTag: 'لا النافية',
+            examSummary: 'لا النافية: حرف نفي مبني على السكون لا محل له من الإعراب (لا تؤثّر في رفع المضارع).',
+            reasoning: 'دخلت على فعل مضارع مسند للغائب (يـ...) فهي نافية غير جازمة.',
+            isVerb: false,
+            isRecognized: true,
+            inferredByPattern: false,
+            contextMeaning: 'النفي.',
+            wordClassOverride: 'particle',
+          });
+          continue;
+        }
+        if (nextStartsTa && nextHasJussMarker) {
+          tokens.push({
+            morph: m,
+            role: 'verb_particle',
+            shortTag: 'لا الناهية',
+            examSummary: 'لا الناهية: حرف نهي وجزم مبني على السكون لا محل له من الإعراب.',
+            reasoning: 'دخلت على فعل مضارع للمخاطب (تـ...) مقترن بعلامة جزم صريحة فهي ناهية جازمة.',
+            isVerb: false,
+            isRecognized: true,
+            inferredByPattern: false,
+            contextMeaning: 'النهي وطلب الكفّ.',
+            wordClassOverride: 'particle',
+          });
+          continue;
+        }
+        // Unvowelled لا + تـ... remains genuinely ambiguous: keep medium / verify!
+        ambiguities.push('«لا» قبل الفعل المضارع للمخاطب بدون تشكيل صريح تحتمل النفي أو النهي.');
       }
 
       // Disambiguate لا النافية immediately after كي / لكي / أن / حتى (e.g., كي لا تفيض)
@@ -1619,11 +1665,53 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       seenObject = false;
       seenSecondObject = false;
 
+      const hasAttachedLamTalil = m.proclitics.some(
+        (p) => (p.role as string) === 'subjunctive' && p.normalized === 'ل'
+      );
+      const hasAttachedLamAmr = m.proclitics.some(
+        (p) => (p.role as string) === 'jussive' && p.normalized === 'ل'
+      );
       const prevSubjEffective =
         prev?.closedClass?.category === 'subjunctive'
           ? prev
           : prev?.normalized === 'لا' && i >= 2 && morphs[i - 2]?.closedClass?.category === 'subjunctive'
           ? morphs[i - 2]
+          : hasAttachedLamAmr
+          ? {
+              ...m,
+              rawSurface: 'لِ',
+              normalized: 'ل',
+              closedClass: {
+                surface: 'لِ',
+                normalized: 'ل',
+                category: 'jussive' as const,
+                shortTag: 'لام الأمر',
+                examSummary: 'لام الأمر: حرف جزم مبني على الكسر لا محل له من الإعراب.',
+                reasoning: 'تجزم الفعل المضارع وتفيد الطلب والأمر.',
+                meaning: 'الأمر والطلب.',
+                role: 'verb_particle' as const,
+                wordClass: 'particle' as const,
+                fixedBuildSign: 'الكسر',
+              },
+            }
+          : hasAttachedLamTalil
+          ? {
+              ...m,
+              rawSurface: 'لِ',
+              normalized: 'ل',
+              closedClass: {
+                surface: 'لِ',
+                normalized: 'ل',
+                category: 'subjunctive' as const,
+                shortTag: 'لام التعليل',
+                examSummary: 'لام التعليل: حرف نصب وتعليل مبني على الكسر لا محل له من الإعراب.',
+                reasoning: 'تنصب الفعل المضارع وتبيّن سبب وقوع ما قبلها.',
+                meaning: 'التعليل.',
+                role: 'verb_particle' as const,
+                wordClass: 'particle' as const,
+                fixedBuildSign: 'الكسر',
+              },
+            }
           : undefined;
 
       const desc = describeVerb(m, prevSubjEffective || prev, next, {
@@ -1833,11 +1921,65 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       continue;
     }
 
+    // Iteration 3: Five Verbs (الأفعال الخمسة) with dropped ن after jussive/subjunctive particle (e.g., لم يهملوا، لن يفشلوا)
+    if (
+      prev &&
+      (prev.closedClass?.category === 'jussive' || prev.closedClass?.category === 'subjunctive') &&
+      /^[يتنأ].{2,}وا$/.test(m.normalized) &&
+      !m.closedClass &&
+      m.lexicon?.wordClass !== 'noun'
+    ) {
+      const isJuss = prev.closedClass.category === 'jussive';
+      const moodLabel = isJuss ? 'مجزوم' : 'منصوب';
+      const caseWord = isJuss ? 'جزمه' : 'نصبه';
+      seenVerb = true;
+      currentVerbTransitive = true;
+      seenObject = false;
+      seenSecondObject = false;
+      tokens.push({
+        morph: m,
+        role: 'verb_particle',
+        shortTag: `فعل مضارع ${moodLabel}`,
+        examSummary: `فعل مضارع ${moodLabel} بـ «${prev.rawSurface}» وعلامة ${caseWord} حذف النون لأنه من الأفعال الخمسة؛ وواو الجماعة ضمير متصل مبني على السكون في محل رفع فاعل.`,
+        reasoning: `اتصلت به واو الجماعة وسُبق بأداة ${isJuss ? 'جزم' : 'نصب'} «${prev.rawSurface}» فحُذفت نونه.`,
+        isVerb: true,
+        isRecognized: true,
+        inferredByPattern: true,
+        wordClassOverride: 'verb',
+      });
+      seenSubject = true;
+      lastSubjectIsDefinite = true;
+      continue;
+    }
+
+    // Iteration 3: Present verb with attached لام التعليل (e.g., لينجحَ، ليكتبَ)
+    const hasLamTalil = m.proclitics.some((p) => (p.role as string) === 'subjunctive' && p.normalized === 'ل');
+    if (hasLamTalil && m.isInferredPresentVerb) {
+      const isFiveDrop = m.normalized.endsWith('وا') || m.normalized.endsWith('يا');
+      tokens.push({
+        morph: m,
+        role: 'verb_particle',
+        shortTag: 'فعل مضارع منصوب',
+        examSummary: isFiveDrop
+          ? 'فعل مضارع منصوب بلام التعليل وعلامة نصبه حذف النون لأنه من الأفعال الخمسة.'
+          : 'فعل مضارع منصوب بلام التعليل وعلامة نصبه الفتحة الظاهرة.',
+        reasoning: 'اتصلت به لام التعليل (حرف نصب وتعليل مبني على الكسر لا محل له من الإعراب) فنصبت المضارع بعدها.',
+        isVerb: true,
+        isRecognized: true,
+        inferredByPattern: m.inferredByPattern,
+        wordClassOverride: 'verb',
+      });
+      seenVerb = true;
+      seenSubject = true;
+      lastSubjectIsDefinite = true;
+      continue;
+    }
+
     // 7. Verbal sentence OR nested verbal predicate OR relative clause noun slots OR post-vocative verb
     if ((sentenceType === 'verbal' || inVerbalPredicate || inRelativeClause || firstIsVocative) && seenVerb) {
       if (inVerbalPredicate) verbalPredicateEndIdx = i + 1;
 
-      if (!seenSubject) {
+      if (!seenSubject && !m.hasTanweenFath) {
         // Animacy-aware V-S-O vs V-O-S lookahead
         if (currentVerbTransitive && next && isBareNounLike(next) && !seenObject) {
           const n1Inanimate = isInanimateLike(m);
@@ -1956,6 +2098,35 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         continue;
       }
 
+      // Tamyiz (تمييز ملحوظ منصوب) after verbs of increase/fullness (ازداد، امتلأ، فاض، كثر، طاب)
+      const isTamyizVerb = Boolean(
+        lastVerbInfo &&
+          ['ازداد', 'امتلا', 'فاض', 'كثر', 'قل', 'طاب', 'كبر', 'صغر'].some((v) =>
+            lastVerbInfo!.rawSurface.includes(v.slice(0, 3))
+          )
+      );
+      if (
+        isTamyizVerb &&
+        seenSubject &&
+        !isDefinite(m) &&
+        (m.hasTanweenFath || m.looksAccusativeTanweenAlif) &&
+        !m.isPurposeNoun
+      ) {
+        const { sign, shortNote } = getAccusativeSign(m);
+        tokens.push({
+          morph: m,
+          role: 'accusative',
+          shortTag: 'تمييز منصوب',
+          examSummary: `تمييز منصوب وعلامة نصبه ${sign}${shortNote}.`,
+          reasoning: 'اسم نكرة منصوب بعد فعل يدلّ على الزيادة أو الامتلاء فيُعرب تمييزاً منصوباً.',
+          isVerb: false,
+          isRecognized,
+          inferredByPattern: m.inferredByPattern,
+          contextMeaning: m.lexicon?.meaning,
+        });
+        continue;
+      }
+
       // Purpose Object (المفعول لأجله) — MUST precede الحال check!
       if (
         m.isPurposeNoun &&
@@ -2018,24 +2189,48 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
         (m.lexicon?.isAdjective || m.isDerivedParticiple) &&
         isDefinite(prev!) === isDefinite(m) &&
         agreesInGender(prev!, m);
-      if (
-        !followsModifiableAsAdj &&
-        !currentVerbTransitive &&
-        lastSubjectIsDefinite &&
+      const verbLooksHiddenSubject =
+        !seenSubject &&
+        Boolean(lastVerbInfo && /^[تنأ]/.test(lastVerbInfo.rawSurface));
+      const verbIsPluralHidden =
+        Boolean(lastVerbInfo && lastVerbInfo.rawSurface.replace(/^[وف]/, '').startsWith('ن'));
+      const isPluralParticipleHal =
+        verbIsPluralHidden &&
+        !seenObject &&
+        m.isDerivedParticiple &&
         !isDefinite(m) &&
+        m.enclitics.some((e) => e.normalized === 'ين');
+      const isAccusativeAfterIntrans =
+        !currentVerbTransitive &&
+        !isDefinite(m) &&
+        (lastSubjectIsDefinite || verbLooksHiddenSubject || seenSubject) &&
         (m.isDerivedParticiple ||
           m.lexicon?.isAdjective ||
           m.hasTanweenFath ||
           m.looksAccusativeTanweenAlif ||
-          (m.numberCategory === 'sound_masc_plural' && m.enclitics.some((e) => e.normalized === 'ين')))
-      ) {
-        const { sign, shortNote } = getAccusativeSign(m);
+          (m.numberCategory === 'sound_masc_plural' && m.enclitics.some((e) => e.normalized === 'ين')));
+      const isHalAfterPrevStateOrPP =
+        !inKanaClause &&
+        !inInnaClause &&
+        prev?.normalized !== 'كم' &&
+        !m.isPurposeNoun &&
+        !followsModifiableAsAdj &&
+        (isAccusativeAfterIntrans || isPluralParticipleHal);
+      if (isHalAfterPrevStateOrPP) {
+        const isSoundMascPluralHal =
+          m.numberCategory === 'sound_masc_plural' ||
+          (m.enclitics.some((e) => e.normalized === 'ين') && (verbIsPluralHidden || m.isDerivedParticiple));
+        const halSign = isSoundMascPluralHal
+          ? { sign: 'الياء لأنه جمع مذكر سالم', shortNote: '' }
+          : getAccusativeSign(m);
         tokens.push({
           morph: m,
           role: 'accusative',
           shortTag: 'حال منصوبة',
-          examSummary: `حال منصوبة وعلامة نصبها ${sign}${shortNote}.`,
-          reasoning: `بيّنت هيئة صاحب الحال المعرفة «${lastSubjectSurface || 'الفاعل'}» عند وقوع الفعل اللازم.`,
+          examSummary: `حال منصوبة وعلامة نصبها ${halSign.sign}${halSign.shortNote}.`,
+          reasoning: isPluralParticipleHal
+            ? 'مشتق نكرة منصوب بعد فعل بفاعل مستتر جمع (نحن) يبيّن هيئة الفاعل.'
+            : `بيّنت هيئة صاحب الحال «${lastSubjectSurface || 'الضمير المستتر'}» عند وقوع الفعل اللازم.`,
           isVerb: false,
           isRecognized,
           inferredByPattern: m.inferredByPattern,
@@ -2521,6 +2716,31 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
           hasPlace: !isIdha && hasFaAnswer,
         });
       }
+
+      // Iteration 3: Ensure جزم جواب الشرط on jussive conditional particles (إنْ / مَنْ)
+      if (!isIdha) {
+        const condTok = tokens[condStart];
+        const answerTok = tokens[answerStart];
+        if (
+          answerTok &&
+          answerTok.isVerb &&
+          answerTok.morph.isInferredPresentVerb &&
+          !answerTok.shortTag.includes('مجزوم') &&
+          !answerTok.shortTag.includes('منصوب') &&
+          (condTok?.shortTag.includes('مجزوم') || firstTok.morph.rawSurface.includes('\u0652'))
+        ) {
+          const isWeakApoc = answerTok.morph.weakVerbType === 'jussive_apocopated';
+          const isFiveDrop = answerTok.morph.isFiveVerbs;
+          const jussSign = isFiveDrop
+            ? 'حذف النون لأنه من الأفعال الخمسة'
+            : isWeakApoc
+            ? 'حذف حرف العلة لأنه معتل الآخر'
+            : 'السكون الظاهر';
+          answerTok.shortTag = 'فعل مضارع مجزوم';
+          answerTok.examSummary = `فعل مضارع مجزوم (جواب الشرط) وعلامة جزمه ${jussSign}.`;
+          answerTok.reasoning = `جاء جواباً لأداة الشرط الجازمة «${firstTok.morph.rawSurface}» فجُزم.`;
+        }
+      }
     }
   }
 
@@ -2604,6 +2824,93 @@ export function analyzeSentenceSyntax(rawText: string): SyntaxAnalysisResult {
       t.examSummary = `اسم مجرور بـ «${prevT.morph.rawSurface}» وعلامة جره ${sign}${shortNote}.`;
       t.reasoning = `صُحّح بالتراجع النحوي: سُبق بحرف الجر «${prevT.morph.rawSurface}» فيتعين جره.`;
     }
+    // General Morphological Sanity Guard (Iteration 1):
+    // 1. Explicit accusative tanween (اً / ً) on a non-indeclinable noun CANNOT be nominative or genitive.
+    const isIndecOrVerb = t.isVerb || t.role === 'indeclinable';
+    if (
+      !isIndecOrVerb &&
+      t.morph.hasTanweenFath &&
+      (t.role === 'nominative' || t.role === 'genitive')
+    ) {
+      const { sign, shortNote } = getAccusativeSign(t.morph);
+      // 1a. After كم (interrogative/exclamatory): explicit accusative indefinite noun is تمييز منصوب
+      if (prevT.morph.normalized === 'كم' && !isDefinite(t.morph)) {
+        t.role = 'accusative';
+        t.shortTag = 'تمييز منصوب';
+        t.examSummary = `تمييز منصوب وعلامة نصبه ${sign}${shortNote}.`;
+        t.reasoning = 'صُحّح بحارس الاتساق الصرفي: اسم نكرة منوّن بالنصب بعد «كم» فيُعرب تمييزاً منصوباً.';
+      } else {
+        // Check if preceded by a verb (anywhere earlier in clause)
+        let lastVerbTok: AnalyzedToken | undefined;
+        for (let k = idx - 1; k >= 0; k--) {
+          if (tokens[k].isVerb) {
+            lastVerbTok = tokens[k];
+            break;
+          }
+        }
+        if (lastVerbTok && !isDefinite(t.morph)) {
+          const verbIsIntrans =
+            lastVerbTok.morph.lexicon?.transitivity === 'intransitive' ||
+            lastVerbTok.morph.inferredTransitivity === 'intransitive';
+          const verbHasImpliedPronoun =
+            /^[تنأ]/.test(lastVerbTok.morph.normalized) &&
+            lastVerbTok.morph.isInferredPresentVerb;
+          if (t.morph.isPurposeNoun) {
+            t.role = 'accusative';
+            t.shortTag = 'مفعول لأجله منصوب';
+            t.examSummary = `مفعول لأجله منصوب وعلامة نصبه ${sign}${shortNote}.`;
+            t.reasoning = 'صُحّح بحارس الاتساق الصرفي: مصدر قلبي منوّن بالنصب يبيّن سبب وقوع الفعل.';
+          } else if (verbIsIntrans || verbHasImpliedPronoun) {
+            t.role = 'accusative';
+            t.shortTag = 'حال منصوبة';
+            t.examSummary = `حال منصوبة وعلامة نصبها ${sign}${shortNote}.`;
+            t.reasoning = 'صُحّح بحارس الاتساق الصرفي: اسم نكرة منوّن بتنوين الفتح الصريح بعد فعل لازم أو بفاعل مستتر، فيُعرب حالاً منصوبة ولا يجوز رفعه فاعلاً.';
+          } else {
+            t.role = 'accusative';
+            t.shortTag = 'حال منصوبة';
+            t.examSummary = `حال منصوبة وعلامة نصبها ${sign}${shortNote}.`;
+            t.reasoning = 'صُحّح بحارس الاتساق الصرفي: تنوين الفتح الصريح يمنع الرفع أو الجر، فيُرجّح نصبه حالاً (تحقّق من السياق).';
+            if (confidence === 'high') confidence = 'medium';
+            ambiguities.push(`تحقّق من محل «${t.morph.rawSurface}» المنصوب (حال أم مفعول به أم تمييز).`);
+          }
+        } else {
+          t.role = 'accusative';
+          t.shortTag = 'منصوب (للتحقّق)';
+          t.examSummary = `اسم منصوب وعلامة نصبه ${sign}${shortNote}.`;
+          t.reasoning = 'صُحّح بحارس الاتساق الصرفي: ينتهي بتنوين فتح صريح يمنع رفعه أو جره.';
+          if (confidence === 'high') confidence = 'medium';
+          ambiguities.push(`تنوين الفتح الصريح في «${t.morph.rawSurface}» يمنع رفعه؛ يُنصح بالتحقّق من محله.`);
+        }
+      }
+    }
+
+    // 2. Explicit nominative tanween (ٌ) on a non-indeclinable noun CANNOT be accusative.
+    if (!isIndecOrVerb && t.morph.hasTanweenDamm && t.role === 'accusative') {
+      const { sign, shortNote } = getNominativeSign(t.morph);
+      // After a nominative noun inside direct speech / nominal clause (e.g. قالَ المعلمُ العلمُ نورٌ)
+      const hasEarlierSpeechVerb = tokens
+        .slice(0, idx)
+        .some((tok) => tok.isVerb && ['قال', 'يقول', 'قيل', 'قالت', 'قالوا'].includes(tok.morph.normalized));
+      if (
+        hasEarlierSpeechVerb &&
+        prevT.shortTag.includes('مبتدأ') &&
+        !prevT.shortTag.includes('مؤخّر')
+      ) {
+        t.role = 'nominative';
+        t.shortTag = 'خبر مرفوع';
+        t.examSummary = `خبر مرفوع وعلامة رفعه ${sign}${shortNote}.`;
+        t.reasoning = 'صُحّح بحارس الاتساق الصرفي: تنوين الضم الصريح بعد مبتدأ في جملة مقول القول يوجب رفعه خبراً.';
+      } else {
+        t.role = 'nominative';
+        t.shortTag = 'مرفوع (للتحقّق)';
+        t.examSummary = `اسم مرفوع وعلامة رفعه ${sign}${shortNote}.`;
+        t.reasoning = 'صُحّح بحارس الاتساق الصرفي: ينتهي بتنوين ضم صريح يمنع نصبه.';
+        if (confidence === 'high') confidence = 'medium';
+        ambiguities.push(`تنوين الضم الصريح في «${t.morph.rawSurface}» يمنع نصبه؛ يُنصح بالتحقّق من محله.`);
+      }
+    }
+
+    // 3. Single-word circumstantial accusative (phase 7 backtracking)
     if (
       sentenceType === 'verbal' &&
       (t.shortTag === 'اسم في الجملة' || t.examSummary.includes('أو متمم')) &&

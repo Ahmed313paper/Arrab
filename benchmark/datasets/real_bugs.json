@@ -1,0 +1,89 @@
+[
+  {
+    "id": "bug_001",
+    "category": "complements_hal",
+    "difficulty": "exam_hard",
+    "sentence": "كم مرة تنام مظلوماً",
+    "targets": [
+      {
+        "wordIndex": 3,
+        "expectedRole": "حال",
+        "expectedCase": "منصوب",
+        "expectedSign": "الفتحة"
+      }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "bug_002",
+    "category": "prepositions_homograph",
+    "difficulty": "exam_hard",
+    "sentence": "حَيَّيْتُ سَفْحَكِ عَنْ بُعْدٍ فَحَيِّينِي",
+    "targets": [
+      {
+        "wordIndex": 3,
+        "expectedRole": "اسم مجرور",
+        "expectedCase": "مجرور",
+        "expectedSign": "الكسرة"
+      }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "bug_003",
+    "category": "subjunctive_kila",
+    "difficulty": "exam_hard",
+    "sentence": "اغمضتها كي لا تفيض فامطرت",
+    "targets": [
+      {
+        "wordIndex": 2,
+        "expectedRole": "لا النافية",
+        "expectedCase": "مبني",
+        "expectedSign": "السكون"
+      },
+      {
+        "wordIndex": 3,
+        "expectedRole": "فعل مضارع",
+        "expectedCase": "منصوب",
+        "expectedSign": "الفتحة"
+      }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "bug_004",
+    "category": "complements_hal",
+    "difficulty": "intermediate",
+    "sentence": "تعيش حراً أبياً",
+    "targets": [
+      {
+        "wordIndex": 1,
+        "expectedRole": "حال",
+        "expectedCase": "منصوب",
+        "expectedSign": "الفتحة"
+      }
+    ],
+    "reviewStatus": "verified"
+  },
+  {
+    "id": "bug_005",
+    "category": "nawasikh",
+    "difficulty": "intermediate",
+    "sentence": "أصبح الجو معتدلاً",
+    "targets": [
+      {
+        "wordIndex": 1,
+        "expectedRole": "اسم كان",
+        "expectedCase": "مرفوع",
+        "expectedSign": "الضمة"
+      },
+      {
+        "wordIndex": 2,
+        "expectedRole": "خبر كان",
+        "expectedCase": "منصوب",
+        "expectedSign": "الفتحة"
+      }
+    ],
+    "reviewStatus": "verified"
+  }
+]
