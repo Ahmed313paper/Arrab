@@ -2043,8 +2043,7 @@ function analyzeIteration4GeneralPatterns(
     normalized.length === 3 &&
     /\u064E$/.test(rawSurface) &&
     !['فوق', 'تحت', 'بين', 'عند', 'قبل', 'بعد', 'حول', 'ضد', 'نحو', 'مع'].includes(normalized) &&
-    !rawSurface.endsWith('ة') &&
-    !OPEN_LEXICON_MAP[normalized]?.meaning
+    !rawSurface.endsWith('ة')
   ) {
     return {
       ...base,
