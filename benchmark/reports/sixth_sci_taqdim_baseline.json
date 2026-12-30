@@ -1,0 +1,67 @@
+{
+  "timestamp": "2026-12-30T16:15:25.670Z",
+  "gitSha": "4577700",
+  "mode": "v7_baseline",
+  "splits": {
+    "dev": {
+      "metrics": {
+        "split": "dev",
+        "total": 26,
+        "overallPct": 0,
+        "typePct": 0,
+        "rulingPct": 0,
+        "reasonPct": 0,
+        "purposePct": 0,
+        "purposeTotal": 15,
+        "minimalPairsPassed": 0,
+        "minimalPairsTotal": 6,
+        "minimalPairsPct": 0,
+        "hardContradictions": 0,
+        "diacTotal": 16,
+        "diacPct": 0,
+        "strippedPct": 0,
+        "diacriticsGapPct": 0
+      }
+    },
+    "val": {
+      "metrics": {
+        "split": "val",
+        "total": 8,
+        "overallPct": 0,
+        "typePct": 0,
+        "rulingPct": 0,
+        "reasonPct": 0,
+        "purposePct": 0,
+        "purposeTotal": 5,
+        "minimalPairsPassed": 0,
+        "minimalPairsTotal": 0,
+        "minimalPairsPct": 0,
+        "hardContradictions": 0,
+        "diacTotal": 4,
+        "diacPct": 0,
+        "strippedPct": 0,
+        "diacriticsGapPct": 0
+      }
+    },
+    "holdout": {
+      "metrics": {
+        "split": "holdout",
+        "total": 8,
+        "overallPct": 0,
+        "typePct": 0,
+        "rulingPct": 0,
+        "reasonPct": 0,
+        "purposePct": 0,
+        "purposeTotal": 5,
+        "minimalPairsPassed": 0,
+        "minimalPairsTotal": 0,
+        "minimalPairsPct": 0,
+        "hardContradictions": 0,
+        "diacTotal": 4,
+        "diacPct": 0,
+        "strippedPct": 0,
+        "diacriticsGapPct": 0
+      }
+    }
+  }
+}

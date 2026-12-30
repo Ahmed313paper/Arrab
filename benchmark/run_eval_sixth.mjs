@@ -322,6 +322,230 @@ if (fs.existsSync(nafiModulePath)) {
   analyzeNafi = mod.analyzeNafi;
 }
 
+// Dynamically load Phase 8.3 Taqdim engine if present
+let analyzeTaqdim = null;
+const taqdimModulePath = path.join(__dirname, '..', 'src', 'lib', 'engine', 'sixth', 'taqdimEngine.ts');
+if (fs.existsSync(taqdimModulePath)) {
+  const mod = await import('../src/lib/engine/sixth/taqdimEngine.ts');
+  analyzeTaqdim = mod.analyzeTaqdim;
+}
+
+const TAQDIM_BASELINE_PATH = path.join(REPORTS_DIR, 'sixth_sci_taqdim_baseline.json');
+
+function matchesTaqdimType(goldType, gotType) {
+  const g = norm(goldType);
+  const a = norm(gotType || '');
+  if (!a) return false;
+  if (g.includes('مزدوج')) return a.includes('مزدوج');
+  if (g.includes('خطا نحوي')) return a.includes('خطا نحوي');
+  if (g.includes('لا تقديم')) return a.includes('لا تقديم');
+  if (g.includes('مفعول به')) return a.includes('مفعول به');
+  if (g.includes('خبر')) return a.includes('خبر');
+  return a.includes(g);
+}
+
+function matchesTaqdimRuling(goldRuling, gotRuling) {
+  const g = norm(goldRuling);
+  const a = norm(gotRuling || '');
+  if (!a) return false;
+  if (g.includes('مزدوج')) return a.includes('مزدوج');
+  if (g.includes('خطا نحوي')) return a.includes('خطا نحوي');
+  if (g.includes('لا تقديم')) return a.includes('لا تقديم');
+  if (g.includes('وجوب')) return a.includes('وجوب');
+  if (g.includes('جواز')) return a.includes('جواز');
+  return a.includes(g);
+}
+
+function matchesTaqdimReason(goldReason, gotReason) {
+  const g = norm(goldReason);
+  const a = norm(gotReason || '');
+  if (!a) return false;
+  const pairs = [
+    ['الصداره', 'صداره'],
+    ['ضمير يعود', 'ضمير'],
+    ['غير مخصصه', 'غير مخصص'],
+    ['مخصصه بالوصف', 'وصف'],
+    ['مخصصه بالاضافه', 'اضاف'],
+    ['مسبوقه بنفي', 'نفي'],
+    ['مسبوقه باستفهام', 'استفهام'],
+    ['بانما', 'انما'],
+    ['قصر الموصوف', 'موصوف'],
+    ['النفي والاستثناء', 'استثناء'],
+    ['المبتدا معرفة', 'معرفه'],
+    ['المبتدا معرفه', 'معرفه'],
+    ['متاخر لفظا ورتبه', 'متاخر'],
+    ['ضمير نصب منفصل', 'منفصل'],
+    ['اما الشرطيه', 'اما'],
+    ['مقترن بالفاء', 'فاء'],
+    ['ليس في الكلام ما يوجب', 'يوجب'],
+    ['من زائده', 'زائد'],
+  ];
+  for (const [gk, ak] of pairs) {
+    if (g.includes(gk) && a.includes(ak)) return true;
+  }
+  return a.includes(g.slice(0, Math.min(10, g.length)));
+}
+
+function matchesTaqdimPurpose(goldPurpose, gotPurpose) {
+  const g = norm(goldPurpose);
+  if (!g) return true; // no required purpose
+  const a = norm(gotPurpose || '');
+  if (!a) return false;
+  if (g.includes('العموم') && g.includes('التوكيد')) return a.includes('عموم') && a.includes('توكيد');
+  if (g.includes('العموم')) return a.includes('عموم');
+  if (g.includes('الاختصاص')) return a.includes('اختصاص');
+  if (g.includes('العنايه')) return a.includes('عنايه') || a.includes('اهتمام');
+  if (g.includes('التوكيد بالقصر')) return a.includes('توكيد') || a.includes('قصر');
+  if (g.includes('قصر الصفه')) return a.includes('قصر') || a.includes('صفه');
+  return a.includes(g);
+}
+
+function runTaqdimOne(sentence) {
+  if (analyzeTaqdim) {
+    const r = analyzeTaqdim(sentence);
+    return {
+      mode: 'taqdim_engine',
+      typeLabel: r.presentationType || '',
+      ruling: r.ruling || '',
+      reason: r.ministerialReason || '',
+      purpose: r.purpose || '',
+      hardContradiction: Boolean(
+        (r.ruling || '').includes('وجوب') && (r.ruling || '').includes('جواز') && !(r.presentationType || '').includes('مزدوج')
+      ),
+    };
+  }
+  // Baseline unmodified fallback (before taqdimEngine exists)
+  clearEngineCache();
+  const base = analyzeWithLocalEngine(sentence, 'prose');
+  const firstWord = base.entry.words[0];
+  return {
+    mode: 'v7_baseline',
+    typeLabel: firstWord?.shortTag || '',
+    ruling: '',
+    reason: firstWord?.reasoning || '',
+    purpose: '',
+    hardContradiction: false,
+  };
+}
+
+function evaluateTaqdimSplit(splitName, items) {
+  let overallHits = 0;
+  let typeHits = 0;
+  let rulingHits = 0;
+  let reasonHits = 0;
+  let purposeHits = 0;
+  let purposeTotal = 0;
+  let hardContradictions = 0;
+  let diacTotal = 0;
+  let diacHits = 0;
+  let strippedHits = 0;
+  const pairMap = new Map();
+  const details = [];
+
+  for (const item of items) {
+    const out = runTaqdimOne(item.sentence);
+    const tOk = matchesTaqdimType(item.goldType, out.typeLabel);
+    const ruOk = matchesTaqdimRuling(item.goldRuling, out.ruling);
+    const reOk = matchesTaqdimReason(item.reason, out.reason);
+    const hasGoldPurpose = Boolean(norm(item.purpose));
+    const pOk = matchesTaqdimPurpose(item.purpose, out.purpose);
+    const overallOk = tOk && ruOk;
+
+    if (tOk) typeHits++;
+    if (ruOk) rulingHits++;
+    if (reOk) reasonHits++;
+    if (hasGoldPurpose) {
+      purposeTotal++;
+      if (pOk) purposeHits++;
+    }
+    if (overallOk) overallHits++;
+    if (out.hardContradiction) hardContradictions++;
+
+    if (item.pairId) {
+      if (!pairMap.has(item.pairId)) pairMap.set(item.pairId, { total: 0, passed: 0 });
+      const p = pairMap.get(item.pairId);
+      p.total++;
+      if (overallOk) p.passed++;
+    }
+
+    if (item.diacritized) {
+      diacTotal++;
+      if (overallOk) diacHits++;
+      const sOut = runTaqdimOne(stripDiacritics(item.sentence));
+      if (matchesTaqdimType(item.goldType, sOut.typeLabel) && matchesTaqdimRuling(item.goldRuling, sOut.ruling)) {
+        strippedHits++;
+      }
+    }
+
+    details.push({
+      id: item.id,
+      pairId: item.pairId,
+      sentence: item.sentence,
+      goldType: item.goldType,
+      goldRuling: item.goldRuling,
+      goldPurpose: item.purpose,
+      gotType: out.typeLabel,
+      gotRuling: out.ruling,
+      gotPurpose: out.purpose,
+      tOk,
+      ruOk,
+      reOk,
+      pOk,
+      passed: overallOk,
+    });
+  }
+
+  const pct = (n, d) => (d > 0 ? Number(((n / d) * 100).toFixed(2)) : 0);
+  const pairsTotal = pairMap.size;
+  const pairsPassed = Array.from(pairMap.values()).filter((p) => p.passed === p.total).length;
+  const diacPct = pct(diacHits, diacTotal);
+  const strippedPct = pct(strippedHits, diacTotal);
+
+  return {
+    metrics: {
+      split: splitName,
+      total: items.length,
+      overallPct: pct(overallHits, items.length),
+      typePct: pct(typeHits, items.length),
+      rulingPct: pct(rulingHits, items.length),
+      reasonPct: pct(reasonHits, items.length),
+      purposePct: purposeTotal > 0 ? pct(purposeHits, purposeTotal) : 100,
+      purposeTotal,
+      minimalPairsPassed: pairsPassed,
+      minimalPairsTotal: pairsTotal,
+      minimalPairsPct: pct(pairsPassed, pairsTotal),
+      hardContradictions,
+      diacTotal,
+      diacPct,
+      strippedPct,
+      diacriticsGapPct: Number((diacPct - strippedPct).toFixed(2)),
+    },
+    details,
+  };
+}
+
+function printTaqdimSplit(title, res, hideSentences = false) {
+  const m = res.metrics;
+  console.log(`\n=== ${title} (${m.total} items) ===`);
+  console.log(
+    `  Overall: ${m.overallPct}% | Type: ${m.typePct}% | Ruling (وجوب/جواز): ${m.rulingPct}% | Reason: ${m.reasonPct}% | Purpose: ${m.purposePct}% (${m.purposeTotal})`
+  );
+  console.log(
+    `  Minimal Pairs: ${m.minimalPairsPassed}/${m.minimalPairsTotal} (${m.minimalPairsPct}%) | Hard Contradictions: ${m.hardContradictions}`
+  );
+  console.log(
+    `  Diacritics Gap: ${m.diacriticsGapPct}% (Diacritized ${m.diacPct}% vs Stripped ${m.strippedPct}% across ${m.diacTotal} items)`
+  );
+  if (!hideSentences && res.details.some((d) => !d.passed)) {
+    console.log('  Failing items:');
+    for (const d of res.details.filter((x) => !x.passed)) {
+      console.log(
+        `    [${d.id}] ${d.sentence} | gold=(${d.goldType} / ${d.goldRuling}) | got=(${d.gotType || '∅'} / ${d.gotRuling || '∅'}) | reason=${d.reOk ? 'OK' : 'MISS'} | purpose=${d.pOk ? 'OK' : 'MISS'}`
+      );
+    }
+  }
+}
+
 function evaluateNafiDev() {
   const nafiPath = path.join(DATASETS_DIR, 'sixth_sci_nafi_dev.json');
   if (!analyzeNafi || !fs.existsSync(nafiPath)) return null;
@@ -412,6 +636,36 @@ function main() {
     };
     fs.writeFileSync(BASELINE_PATH, JSON.stringify(snap, null, 2), 'utf8');
     console.log(`\n✔ Saved baseline snapshot to ${path.relative(process.cwd(), BASELINE_PATH)}`);
+  }
+
+  // Phase 8.3 — Taqdim evaluation
+  const taqdimDevPath = path.join(DATASETS_DIR, 'sixth_sci_taqdim_dev.json');
+  const taqdimValPath = path.join(DATASETS_DIR, 'sixth_sci_taqdim_val.json');
+  const taqdimHoldoutPath = path.join(DATASETS_DIR, 'sixth_sci_taqdim_holdout.json');
+  if (fs.existsSync(taqdimDevPath) && fs.existsSync(taqdimValPath) && fs.existsSync(taqdimHoldoutPath)) {
+    const tDev = evaluateTaqdimSplit('dev', JSON.parse(fs.readFileSync(taqdimDevPath, 'utf8')));
+    const tVal = evaluateTaqdimSplit('val', JSON.parse(fs.readFileSync(taqdimValPath, 'utf8')));
+    const tHoldout = evaluateTaqdimSplit('holdout', JSON.parse(fs.readFileSync(taqdimHoldoutPath, 'utf8')));
+    const tMode = analyzeTaqdim ? 'phase8.3_taqdim_engine' : 'v7_baseline';
+    console.log(`\n--- Phase 8.3 Taqdim | mode=${tMode} ---`);
+    printTaqdimSplit('SIXTH TAQDIM DEV', tDev, false);
+    printTaqdimSplit('SIXTH TAQDIM VAL (metrics only)', tVal, true);
+    printTaqdimSplit('SIXTH TAQDIM HOLDOUT (locked aggregate only)', tHoldout, true);
+
+    if (process.argv.includes('--save-taqdim-baseline')) {
+      const tSnap = {
+        timestamp: new Date().toISOString(),
+        gitSha: getGitSha(),
+        mode: tMode,
+        splits: {
+          dev: { metrics: tDev.metrics },
+          val: { metrics: tVal.metrics },
+          holdout: { metrics: tHoldout.metrics },
+        },
+      };
+      fs.writeFileSync(TAQDIM_BASELINE_PATH, JSON.stringify(tSnap, null, 2), 'utf8');
+      console.log(`\n✔ Saved taqdim baseline snapshot to ${path.relative(process.cwd(), TAQDIM_BASELINE_PATH)}`);
+    }
   }
 }
 
