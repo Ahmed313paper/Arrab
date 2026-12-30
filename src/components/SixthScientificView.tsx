@@ -23,9 +23,11 @@ import {
 import { analyzeIstifham, type IstifhamAnalysisResult } from '../lib/engine/sixth/istifhamEngine';
 import { analyzeNafi, hasNafiCue, type NafiAnalysisResult } from '../lib/engine/sixth/nafiEngine';
 import { analyzeTaqdim, hasTaqdimCue, type TaqdimAnalysisResult } from '../lib/engine/sixth/taqdimEngine';
+import { analyzeTawkid, hasTawkidCue, type TawkidAnalysisResult } from '../lib/engine/sixth/tawkidEngine';
 import istifhamBankRaw from '../data/sixth/istifhamBank.json';
 import nafiBankRaw from '../data/sixth/nafiBank.json';
 import taqdimBankRaw from '../data/sixth/taqdimBank.json';
+import tawkidBankRaw from '../data/sixth/tawkidBank.json';
 import { CURRICULUM_TOPICS_2026, TOPIC_DETAILS, type ActiveBankTopic } from '../data/sixth/curriculumContent';
 
 export const SIXTH_PORTAL_TITLE = 'بوابة السادس العلمي';
@@ -49,7 +51,8 @@ interface BankQuestion {
 const ISTIFHAM_QUESTIONS: BankQuestion[] = (istifhamBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'istifham' }));
 const NAFI_QUESTIONS: BankQuestion[] = (nafiBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'nafi' }));
 const TAQDIM_QUESTIONS: BankQuestion[] = (taqdimBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'taqdim' }));
-const ALL_BANK_QUESTIONS: BankQuestion[] = [...ISTIFHAM_QUESTIONS, ...NAFI_QUESTIONS, ...TAQDIM_QUESTIONS];
+const TAWKID_QUESTIONS: BankQuestion[] = (tawkidBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'tawkid' }));
+const ALL_BANK_QUESTIONS: BankQuestion[] = [...ISTIFHAM_QUESTIONS, ...NAFI_QUESTIONS, ...TAQDIM_QUESTIONS, ...TAWKID_QUESTIONS];
 const PAGE_SIZE = 20;
 
 function normalizeForSearch(s: string): string {
@@ -306,6 +309,61 @@ const MINIMAL_PAIRS: Array<{
     rightLabel: 'خبر مقدم وجوباً',
     rightReason: '«ظللٌ» نكرة غير مخصصة بعد شبه الجملة.',
   },
+  {
+    id: 'mp_tawkid_1',
+    topic: 'tawkid',
+    title: 'كلاهما مع خبر مفرد vs خبر مثنى',
+    leftText: 'الكتابان كلاهما مفيد',
+    leftLabel: 'ليس توكيداً (مبتدأ ثانٍ)',
+    leftReason: 'الخبر مفرد فلا يصح حذف «كلاهما».',
+    rightText: 'الكتابان كلاهما مفيدان',
+    rightLabel: 'توكيد معنوي مرفوع بالألف',
+    rightReason: 'الخبر مثنى ويصح حذف «كلاهما» مع الضمير العائد.',
+  },
+  {
+    id: 'mp_tawkid_2',
+    topic: 'tawkid',
+    title: 'مصدر مؤكد لفعله vs مضاف لبيان النوع',
+    leftText: 'فاز المتسابق فوزاً',
+    leftLabel: 'توكيد بالمصدر (مفعول مطلق)',
+    leftReason: 'غير موصوف وغير مضاف ولا دال على العدد.',
+    rightText: 'فاز المتسابق فوز الأبطال',
+    rightLabel: 'ليس توكيداً (بيان نوع)',
+    rightReason: 'المصدر مضاف لبيان النوع فلا يفيد التوكيد.',
+  },
+  {
+    id: 'mp_tawkid_3',
+    topic: 'tawkid',
+    title: 'لَتَنْصُرَنَّ (لام مفتوحة) vs لِتَنْصُرَنَّ (لام مكسورة)',
+    leftText: 'لَتَنْصُرَنَّ الحقَّ',
+    leftLabel: 'نون توكيد واجبة (لام القسم)',
+    leftReason: 'اللام مفتوحة وجواب قسم بلا فاصل مثبت مستقبل.',
+    rightText: 'لِتَنْصُرَنَّ الحقَّ',
+    rightLabel: 'نون توكيد جائزة (لام الأمر)',
+    rightReason: 'اللام مكسورة دالة على الطلب (الأمر).',
+  },
+  {
+    id: 'mp_tawkid_4',
+    topic: 'tawkid',
+    title: 'نون التوكيد: مبني على الفتح vs معرب',
+    leftText: 'فَلَا تَكُونَنَّ مِنَ الْمُمْتَرِينَ',
+    leftLabel: 'مبني على الفتح (اتصال مباشر)',
+    leftReason: 'اتصلت النون بالفعل مباشرة دون فاصل.',
+    rightText: 'فَلَا تَمُوتُنَّ إِلَّا وَأَنتُم مُّسْلِمُونَ',
+    rightLabel: 'معرب (وجود فاصل)',
+    rightReason: 'فُصل بواو الجماعة المحذوفة لالتقاء الساكنين.',
+  },
+  {
+    id: 'mp_tawkid_5',
+    topic: 'tawkid',
+    title: 'نفسه (توكيد معنوي) vs نفسه (فاعل)',
+    leftText: 'حضر المدير نفسه',
+    leftLabel: 'توكيد معنوي مرفوع',
+    leftReason: 'يصح حذفها وتوفرت شروط التوكيد المعنوي الثلاثة.',
+    rightText: 'فَطَوَّعَتْ لَهُ نَفْسُهُ',
+    rightLabel: 'ليس توكيداً (فاعل مرفوع)',
+    rightReason: 'ركن أساسي لا يصح حذفه من الجملة.',
+  },
 ];
 
 const ISTIFHAM_RECALL_TOPICS = [
@@ -344,6 +402,18 @@ const TAQDIM_RECALL_TOPICS = [
   'المفعول به جوازاً والجمع',
 ];
 
+const TAWKID_RECALL_TOPICS = [
+  'الكل',
+  'التوكيد المعنوي',
+  'التوكيد اللفظي',
+  'نون التوكيد',
+  'إنّ واللام وقد',
+  'التوكيد بالقصر',
+  'المصدر والنعت العددي',
+  'الحروف الزائدة',
+  'توكيدات جامعة',
+];
+
 interface SixthScientificViewProps {
   onExit: () => void;
   onCopy: (text: string) => void;
@@ -362,6 +432,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
   const [parsed, setParsed] = useState<IstifhamAnalysisResult | null>(null);
   const [parsedNafi, setParsedNafi] = useState<NafiAnalysisResult | null>(null);
   const [parsedTaqdim, setParsedTaqdim] = useState<TaqdimAnalysisResult | null>(null);
+  const [parsedTawkid, setParsedTawkid] = useState<TawkidAnalysisResult | null>(null);
 
   // Station 2 — Curriculum card grid & independent Topic Detail View
   const [selectedCurriculumTopic, setSelectedCurriculumTopic] = useState<BankTopic | null>(null);
@@ -414,12 +485,15 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
 
   const resolveParserTopic = (text: string, mode: ParserTopic): BankTopic => {
     if (mode !== 'auto') return mode;
+    const hasK = hasTawkidCue(text);
     const hasT = hasTaqdimCue(text);
     const hasQ = text.includes('؟') || /(^|\s)(هل|أ|كيف|متى|أين|أيان|أنى|ماذا|من ذا|أي)(\s|$)/.test(text);
     const hasN = hasNafiCue(text);
+    if (hasK && !hasQ) return 'tawkid';
     if (hasT && !hasN) return 'taqdim';
     if (hasN && !hasQ) return 'nafi';
     if (hasT) return 'taqdim';
+    if (hasK) return 'tawkid';
     return 'istifham';
   };
 
@@ -428,16 +502,24 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
     if (!target) return;
     if (overrideText !== undefined) setInputText(overrideText);
     const mode = resolveParserTopic(target, forceMode ?? parserTopic);
-    if (mode === 'taqdim') {
+    if (mode === 'tawkid') {
+      const kRes = analyzeTawkid(target);
+      setParsedTawkid(kRes);
+      setParsed(null);
+      setParsedNafi(null);
+      setParsedTaqdim(null);
+    } else if (mode === 'taqdim') {
       const tRes = analyzeTaqdim(target);
       setParsedTaqdim(tRes);
       setParsed(null);
       setParsedNafi(null);
+      setParsedTawkid(null);
     } else if (mode === 'nafi') {
       const nRes = analyzeNafi(target);
       setParsedNafi(nRes);
       setParsed(null);
       setParsedTaqdim(null);
+      setParsedTawkid(null);
     } else {
       const iRes = analyzeIstifham(target);
       if (hasNafiCue(target) && !iRes.overlappingStyles.includes('نفي')) {
@@ -446,6 +528,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
       setParsed(iRes);
       setParsedNafi(null);
       setParsedTaqdim(null);
+      setParsedTawkid(null);
     }
   };
 
@@ -458,13 +541,17 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
 
   const activeBank = onlyMistakesQuiz
     ? ALL_BANK_QUESTIONS
+    : bankTopic === 'tawkid'
+    ? TAWKID_QUESTIONS
     : bankTopic === 'taqdim'
     ? TAQDIM_QUESTIONS
     : bankTopic === 'nafi'
     ? NAFI_QUESTIONS
     : ISTIFHAM_QUESTIONS;
   const activeSubTopics =
-    bankTopic === 'taqdim'
+    bankTopic === 'tawkid'
+      ? TAWKID_RECALL_TOPICS
+      : bankTopic === 'taqdim'
       ? TAQDIM_RECALL_TOPICS
       : bankTopic === 'nafi'
       ? NAFI_RECALL_TOPICS
@@ -643,6 +730,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                       { id: 'istifham', label: 'استفهام' },
                       { id: 'nafi', label: 'نفي' },
                       { id: 'taqdim', label: 'تقديم' },
+                      { id: 'tawkid', label: 'توكيد' },
                     ] as Array<{ id: ParserTopic; label: string }>).map((m) => (
                       <button
                         key={m.id}
@@ -696,6 +784,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                         setParsed(null);
                         setParsedNafi(null);
                         setParsedTaqdim(null);
+                        setParsedTawkid(null);
                       }}
                       className="min-h-[44px] rounded-xl border px-4 py-2 text-xs font-semibold"
                       style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
@@ -707,7 +796,15 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
 
                 {/* Quick sample chips */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {(parserTopic === 'taqdim'
+                  {(parserTopic === 'tawkid'
+                    ? [
+                        'الكتابان كلاهما مفيدان',
+                        'فاز المتسابق فوزاً',
+                        'لَتَنْصُرَنَّ الحقَّ',
+                        'فَلَا تَكُونَنَّ مِنَ الْمُمْتَرِينَ',
+                        'لَيْسَ كَمِثْلِهِ شَيْءٌ',
+                      ]
+                    : parserTopic === 'taqdim'
                     ? [
                         'لِكُلِّ أُمَّةٍ حَضَارَتُهَا',
                         'فِي قُلُوبِهِمْ مَرَضٌ',
@@ -1177,6 +1274,119 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                   )}
                 </div>
               )}
+
+              {/* ── TAWKID ANALYSIS RESULT CARD ── */}
+              {parsedTawkid && (
+                <div className="space-y-4">
+                  {parsedTawkid.removedWrappers.length > 0 && (
+                    <div
+                      className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold"
+                      style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+                    >
+                      <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>تم تنظيف: {parsedTawkid.removedWrappers.join(' · ')}</span>
+                    </div>
+                  )}
+
+                  <div
+                    className="rounded-2xl border p-5 space-y-4"
+                    style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
+                      <div className="space-y-1">
+                        <div className="text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
+                          {parsedTawkid.methodLabel} · الموضع: <strong style={{ color: 'var(--accent-text)' }}>{parsedTawkid.targetItem || '—'}</strong>
+                        </div>
+                        <p className="font-reading text-2xl leading-relaxed">{parsedTawkid.cleanedText}</p>
+                      </div>
+                      <span
+                        className="rounded-full px-3 py-1 text-xs font-bold shrink-0"
+                        style={{
+                          backgroundColor: parsedTawkid.roleKey === 'lafzi_error' ? 'var(--danger-soft)' : 'var(--brand-soft)',
+                          color: parsedTawkid.roleKey === 'lafzi_error' ? 'var(--danger)' : 'var(--accent-text)',
+                        }}
+                      >
+                        {parsedTawkid.typeLabel}
+                      </span>
+                    </div>
+
+                    {(parsedTawkid.ruling || parsedTawkid.verbState) && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        {parsedTawkid.ruling && (
+                          <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg)' }}>
+                            <div className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>حكم التوكيد</div>
+                            <div className="text-sm font-bold mt-0.5">{parsedTawkid.ruling}</div>
+                          </div>
+                        )}
+                        {parsedTawkid.verbState && (
+                          <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg)' }}>
+                            <div className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>حالة الفعل</div>
+                            <div className="text-sm font-bold mt-0.5">{parsedTawkid.verbState}</div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="rounded-xl p-3.5 space-y-1" style={{ backgroundColor: 'var(--brand-soft)' }}>
+                      <div className="text-xs font-bold" style={{ color: 'var(--accent-text)' }}>
+                        السبب الوزاري المعتمد
+                      </div>
+                      <p className="text-sm font-semibold leading-relaxed">{parsedTawkid.ministerialReason}</p>
+                    </div>
+
+                    {parsedTawkid.conversionHint && (
+                      <div className="text-xs rounded-lg px-3 py-2" style={{ backgroundColor: 'var(--bg)', color: 'var(--ink-secondary)' }}>
+                        <strong style={{ color: 'var(--ok)' }}>التحويل والتصحيح: </strong>
+                        {parsedTawkid.conversionHint}
+                      </div>
+                    )}
+
+                    {parsedTawkid.overlappingStyles.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <AlertTriangle className="h-3.5 w-3.5" style={{ color: 'var(--warn)' }} aria-hidden="true" />
+                        <span style={{ color: 'var(--ink-secondary)' }}>تداخل أساليب:</span>
+                        {parsedTawkid.overlappingStyles.map((st) => (
+                          <span key={st} className="rounded-md px-2 py-0.5 font-semibold" style={{ backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }}>
+                            {st}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onCopy(
+                            `[بلاغ السادس العلمي - التوكيد]\nالسؤال: ${parsedTawkid.cleanedText}\nالطريقة: ${parsedTawkid.typeLabel}\nالسبب: ${parsedTawkid.ministerialReason}`
+                          )
+                        }
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:opacity-85"
+                        style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>نسخ بلاغ عن خطأ</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {parsedTawkid.minimalPairHint && (
+                    <div
+                      className="rounded-xl border p-4 space-y-1.5"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-bold" style={{ color: 'var(--accent-text)' }}>
+                        <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>التوأم الخادع</span>
+                      </div>
+                      <p className="font-reading text-lg font-bold">{parsedTawkid.minimalPairHint.twin}</p>
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                        {parsedTawkid.minimalPairHint.difference}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -1518,6 +1728,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                   { id: 'istifham', label: 'الاستفهام' },
                   { id: 'nafi', label: 'النفي' },
                   { id: 'taqdim', label: 'التقديم والتأخير' },
+                  { id: 'tawkid', label: 'التوكيد' },
                 ] as Array<{ id: 'all' | BankTopic; label: string }>).map((pf) => (
                   <button
                     key={pf.id}
@@ -1536,7 +1747,14 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
               </div>
               {MINIMAL_PAIRS.filter((mp) => pairsFilter === 'all' || mp.topic === pairsFilter || (pairsFilter === 'istifham' && !mp.topic)).map((mp) => {
                 const mpTopic: BankTopic = mp.topic ?? 'istifham';
-                const mpBadge = mpTopic === 'taqdim' ? 'تقديم وتأخير' : mpTopic === 'nafi' ? 'نفي' : 'استفهام';
+                const mpBadge =
+                  mpTopic === 'tawkid'
+                    ? 'توكيد'
+                    : mpTopic === 'taqdim'
+                    ? 'تقديم وتأخير'
+                    : mpTopic === 'nafi'
+                    ? 'نفي'
+                    : 'استفهام';
                 return (
                 <div
                   key={mp.id}
@@ -1593,9 +1811,9 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
           {/* ── STATION 4: Active Recall Ministerial Bank (Zero Spoilers!) ── */}
           {station === 'recall' && (
             <div className="space-y-4">
-              {/* Topic Switcher: الاستفهام / النفي / التقديم والتأخير */}
+              {/* Topic Switcher: الاستفهام / النفي / التقديم / التوكيد */}
               {!onlyMistakesQuiz && (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button
                     type="button"
                     aria-pressed={bankTopic === 'istifham'}
@@ -1646,6 +1864,23 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                     }}
                   >
                     التقديم ({TAQDIM_QUESTIONS.length})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={bankTopic === 'tawkid'}
+                    onClick={() => {
+                      setBankTopic('tawkid');
+                      setTopicFilter('الكل');
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    className="min-h-[40px] rounded-xl px-2 py-2 text-[11px] sm:text-xs font-bold transition-opacity"
+                    style={{
+                      backgroundColor: bankTopic === 'tawkid' ? 'var(--brand)' : 'var(--surface)',
+                      color: bankTopic === 'tawkid' ? '#FFFFFF' : 'var(--ink-secondary)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    التوكيد ({TAWKID_QUESTIONS.length})
                   </button>
                 </div>
               )}

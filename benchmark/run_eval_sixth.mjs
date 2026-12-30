@@ -330,6 +330,56 @@ if (fs.existsSync(taqdimModulePath)) {
   analyzeTaqdim = mod.analyzeTaqdim;
 }
 
+// Dynamically load Phase 8.4 Tawkid engine if present
+let analyzeTawkid = null;
+const tawkidModulePath = path.join(__dirname, '..', 'src', 'lib', 'engine', 'sixth', 'tawkidEngine.ts');
+if (fs.existsSync(tawkidModulePath)) {
+  const mod = await import('../src/lib/engine/sixth/tawkidEngine.ts');
+  analyzeTawkid = mod.analyzeTawkid;
+}
+
+function evaluateTawkidDev() {
+  const tawkidPath = path.join(DATASETS_DIR, 'sixth_sci_tawkid_dev.json');
+  if (!analyzeTawkid || !fs.existsSync(tawkidPath)) return null;
+  const items = JSON.parse(fs.readFileSync(tawkidPath, 'utf8'));
+  let overallHits = 0;
+  let typeHits = 0;
+  let hardContradictions = 0;
+  const pairMap = new Map();
+  const fails = [];
+
+  for (const item of items) {
+    const out = analyzeTawkid(item.sentence);
+    const ok = out.roleKey === item.goldRole;
+    if (ok) {
+      overallHits++;
+      typeHits++;
+    }
+    if (item.pairId) {
+      if (!pairMap.has(item.pairId)) pairMap.set(item.pairId, { total: 0, passed: 0 });
+      const p = pairMap.get(item.pairId);
+      p.total++;
+      if (ok) p.passed++;
+    }
+    if (!ok) {
+      fails.push({ id: item.id, sentence: item.sentence, gold: item.goldRole, got: out.roleKey });
+    }
+  }
+  const pct = (n, d) => (d > 0 ? Number(((n / d) * 100).toFixed(2)) : 0);
+  const pairsTotal = pairMap.size;
+  const pairsPassed = Array.from(pairMap.values()).filter((p) => p.passed === p.total).length;
+  return {
+    total: items.length,
+    overallPct: pct(overallHits, items.length),
+    typePct: pct(typeHits, items.length),
+    minimalPairsPassed: pairsPassed,
+    minimalPairsTotal: pairsTotal,
+    minimalPairsPct: pct(pairsPassed, pairsTotal),
+    hardContradictions,
+    fails,
+  };
+}
+
 const TAQDIM_BASELINE_PATH = path.join(REPORTS_DIR, 'sixth_sci_taqdim_baseline.json');
 
 function matchesTaqdimType(goldType, gotType) {
@@ -665,6 +715,22 @@ function main() {
       };
       fs.writeFileSync(TAQDIM_BASELINE_PATH, JSON.stringify(tSnap, null, 2), 'utf8');
       console.log(`\n✔ Saved taqdim baseline snapshot to ${path.relative(process.cwd(), TAQDIM_BASELINE_PATH)}`);
+    }
+  }
+
+  // Phase 8.4 — Tawkid evaluation
+  const tawkidRes = evaluateTawkidDev();
+  if (tawkidRes) {
+    console.log(`\n--- Phase 8.4 Tawkid | mode=phase8.4_tawkid_engine ---`);
+    console.log(`\n=== SIXTH TAWKID DEV (${tawkidRes.total} items) ===`);
+    console.log(
+      `  Overall: ${tawkidRes.overallPct}% | Type: ${tawkidRes.typePct}% | Minimal Pairs: ${tawkidRes.minimalPairsPassed}/${tawkidRes.minimalPairsTotal} (${tawkidRes.minimalPairsPct}%) | Hard Contradictions: ${tawkidRes.hardContradictions}`
+    );
+    if (tawkidRes.fails.length > 0) {
+      console.log('  Failing items:');
+      for (const f of tawkidRes.fails) {
+        console.log(`    [${f.id}] ${f.sentence} | gold=${f.gold} | got=${f.got}`);
+      }
     }
   }
 }
