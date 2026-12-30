@@ -24,10 +24,17 @@ import { analyzeIstifham, type IstifhamAnalysisResult } from '../lib/engine/sixt
 import { analyzeNafi, hasNafiCue, type NafiAnalysisResult } from '../lib/engine/sixth/nafiEngine';
 import { analyzeTaqdim, hasTaqdimCue, type TaqdimAnalysisResult } from '../lib/engine/sixth/taqdimEngine';
 import { analyzeTawkid, hasTawkidCue, type TawkidAnalysisResult } from '../lib/engine/sixth/tawkidEngine';
+import { analyzeNida, hasNidaCue, type SimpleSixthResult } from '../lib/engine/sixth/nidaEngine';
+import { analyzeTaajjub, hasTaajjubCue } from '../lib/engine/sixth/taajjubEngine';
+import { analyzeMadhDham, hasMadhDhamCue } from '../lib/engine/sixth/madhDhamEngine';
+import { analyzeTamanniTarajji, hasTamanniTarajjiCue } from '../lib/engine/sixth/tamanniTarajjiEngine';
+import { analyzeArdTahdid, hasArdTahdidCue } from '../lib/engine/sixth/ardTahdidEngine';
+import { analyzeTahdhirIghra, hasTahdhirIghraCue } from '../lib/engine/sixth/tahdhirIghraEngine';
 import istifhamBankRaw from '../data/sixth/istifhamBank.json';
 import nafiBankRaw from '../data/sixth/nafiBank.json';
 import taqdimBankRaw from '../data/sixth/taqdimBank.json';
 import tawkidBankRaw from '../data/sixth/tawkidBank.json';
+import remainingBankRaw from '../data/sixth/remainingBank.json';
 import { CURRICULUM_TOPICS_2026, TOPIC_DETAILS, type ActiveBankTopic } from '../data/sixth/curriculumContent';
 
 export const SIXTH_PORTAL_TITLE = 'بوابة السادس العلمي';
@@ -46,13 +53,24 @@ interface BankQuestion {
   question: string;
   answer: string;
   topic?: BankTopic;
+  style?: BankTopic;
 }
 
 const ISTIFHAM_QUESTIONS: BankQuestion[] = (istifhamBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'istifham' }));
 const NAFI_QUESTIONS: BankQuestion[] = (nafiBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'nafi' }));
 const TAQDIM_QUESTIONS: BankQuestion[] = (taqdimBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'taqdim' }));
 const TAWKID_QUESTIONS: BankQuestion[] = (tawkidBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'tawkid' }));
-const ALL_BANK_QUESTIONS: BankQuestion[] = [...ISTIFHAM_QUESTIONS, ...NAFI_QUESTIONS, ...TAQDIM_QUESTIONS, ...TAWKID_QUESTIONS];
+const REMAINING_QUESTIONS: BankQuestion[] = (remainingBankRaw as BankQuestion[]).map((q) => ({
+  ...q,
+  topic: q.style ?? 'nida',
+}));
+const ALL_BANK_QUESTIONS: BankQuestion[] = [
+  ...ISTIFHAM_QUESTIONS,
+  ...NAFI_QUESTIONS,
+  ...TAQDIM_QUESTIONS,
+  ...TAWKID_QUESTIONS,
+  ...REMAINING_QUESTIONS,
+];
 const PAGE_SIZE = 20;
 
 function normalizeForSearch(s: string): string {
@@ -433,6 +451,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
   const [parsedNafi, setParsedNafi] = useState<NafiAnalysisResult | null>(null);
   const [parsedTaqdim, setParsedTaqdim] = useState<TaqdimAnalysisResult | null>(null);
   const [parsedTawkid, setParsedTawkid] = useState<TawkidAnalysisResult | null>(null);
+  const [parsedSimple, setParsedSimple] = useState<SimpleSixthResult | null>(null);
 
   // Station 2 — Curriculum card grid & independent Topic Detail View
   const [selectedCurriculumTopic, setSelectedCurriculumTopic] = useState<BankTopic | null>(null);
@@ -485,6 +504,12 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
 
   const resolveParserTopic = (text: string, mode: ParserTopic): BankTopic => {
     if (mode !== 'auto') return mode;
+    if (hasNidaCue(text) && !hasTaajjubCue(text)) return 'nida';
+    if (hasTaajjubCue(text)) return 'taajjub';
+    if (hasMadhDhamCue(text)) return 'madh_dham';
+    if (hasTamanniTarajjiCue(text)) return 'tamanni_tarajji';
+    if (hasArdTahdidCue(text)) return 'ard_tahdid';
+    if (hasTahdhirIghraCue(text)) return 'tahdhir_ighra';
     const hasK = hasTawkidCue(text);
     const hasT = hasTaqdimCue(text);
     const hasQ = text.includes('؟') || /(^|\s)(هل|أ|كيف|متى|أين|أيان|أنى|ماذا|من ذا|أي)(\s|$)/.test(text);
@@ -502,33 +527,35 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
     if (!target) return;
     if (overrideText !== undefined) setInputText(overrideText);
     const mode = resolveParserTopic(target, forceMode ?? parserTopic);
-    if (mode === 'tawkid') {
-      const kRes = analyzeTawkid(target);
-      setParsedTawkid(kRes);
-      setParsed(null);
-      setParsedNafi(null);
-      setParsedTaqdim(null);
+    setParsed(null);
+    setParsedNafi(null);
+    setParsedTaqdim(null);
+    setParsedTawkid(null);
+    setParsedSimple(null);
+    if (mode === 'nida') {
+      setParsedSimple(analyzeNida(target));
+    } else if (mode === 'taajjub') {
+      setParsedSimple(analyzeTaajjub(target));
+    } else if (mode === 'madh_dham') {
+      setParsedSimple(analyzeMadhDham(target));
+    } else if (mode === 'tamanni_tarajji') {
+      setParsedSimple(analyzeTamanniTarajji(target));
+    } else if (mode === 'ard_tahdid') {
+      setParsedSimple(analyzeArdTahdid(target));
+    } else if (mode === 'tahdhir_ighra') {
+      setParsedSimple(analyzeTahdhirIghra(target));
+    } else if (mode === 'tawkid') {
+      setParsedTawkid(analyzeTawkid(target));
     } else if (mode === 'taqdim') {
-      const tRes = analyzeTaqdim(target);
-      setParsedTaqdim(tRes);
-      setParsed(null);
-      setParsedNafi(null);
-      setParsedTawkid(null);
+      setParsedTaqdim(analyzeTaqdim(target));
     } else if (mode === 'nafi') {
-      const nRes = analyzeNafi(target);
-      setParsedNafi(nRes);
-      setParsed(null);
-      setParsedTaqdim(null);
-      setParsedTawkid(null);
+      setParsedNafi(analyzeNafi(target));
     } else {
       const iRes = analyzeIstifham(target);
       if (hasNafiCue(target) && !iRes.overlappingStyles.includes('نفي')) {
         iRes.overlappingStyles = [...iRes.overlappingStyles, 'نفي'];
       }
       setParsed(iRes);
-      setParsedNafi(null);
-      setParsedTaqdim(null);
-      setParsedTawkid(null);
     }
   };
 
@@ -547,7 +574,9 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
     ? TAQDIM_QUESTIONS
     : bankTopic === 'nafi'
     ? NAFI_QUESTIONS
-    : ISTIFHAM_QUESTIONS;
+    : bankTopic === 'istifham'
+    ? ISTIFHAM_QUESTIONS
+    : REMAINING_QUESTIONS.filter((q) => q.style === bankTopic);
   const activeSubTopics =
     bankTopic === 'tawkid'
       ? TAWKID_RECALL_TOPICS
@@ -555,7 +584,9 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
       ? TAQDIM_RECALL_TOPICS
       : bankTopic === 'nafi'
       ? NAFI_RECALL_TOPICS
-      : ISTIFHAM_RECALL_TOPICS;
+      : bankTopic === 'istifham'
+      ? ISTIFHAM_RECALL_TOPICS
+      : ['الكل'];
 
   // Active Recall filtered deck
   const recallDeck = useMemo(() => {
@@ -731,6 +762,12 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                       { id: 'nafi', label: 'نفي' },
                       { id: 'taqdim', label: 'تقديم' },
                       { id: 'tawkid', label: 'توكيد' },
+                      { id: 'nida', label: 'نداء' },
+                      { id: 'taajjub', label: 'تعجب' },
+                      { id: 'madh_dham', label: 'مدح وذم' },
+                      { id: 'ard_tahdid', label: 'عرض وتحضيض' },
+                      { id: 'tamanni_tarajji', label: 'تمنٍّ وترجٍّ' },
+                      { id: 'tahdhir_ighra', label: 'تحذير وإغراء' },
                     ] as Array<{ id: ParserTopic; label: string }>).map((m) => (
                       <button
                         key={m.id}
@@ -785,6 +822,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                         setParsedNafi(null);
                         setParsedTaqdim(null);
                         setParsedTawkid(null);
+                        setParsedSimple(null);
                       }}
                       className="min-h-[44px] rounded-xl border px-4 py-2 text-xs font-semibold"
                       style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
@@ -1387,6 +1425,83 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                   )}
                 </div>
               )}
+
+              {/* ── REMAINING 6 STYLES UNIFIED RESULT CARD ── */}
+              {parsedSimple && (
+                <div className="space-y-4">
+                  {parsedSimple.removedWrappers.length > 0 && (
+                    <div
+                      className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold"
+                      style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+                    >
+                      <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>تم تنظيف: {parsedSimple.removedWrappers.join(' · ')}</span>
+                    </div>
+                  )}
+
+                  <div
+                    className="rounded-2xl border p-5 space-y-4"
+                    style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
+                      <div className="space-y-1">
+                        <div className="text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
+                          الموضع: <strong style={{ color: 'var(--accent-text)' }}>{parsedSimple.targetItem || '—'}</strong>
+                        </div>
+                        <p className="font-reading text-2xl leading-relaxed">{parsedSimple.cleanedText}</p>
+                      </div>
+                      <span
+                        className="rounded-full px-3 py-1 text-xs font-bold shrink-0"
+                        style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+                      >
+                        {parsedSimple.typeLabel}
+                      </span>
+                    </div>
+
+                    {parsedSimple.toolLabel && (
+                      <div className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                        <strong style={{ color: 'var(--ink)' }}>الأداة / الأركان: </strong>
+                        {parsedSimple.toolLabel}
+                      </div>
+                    )}
+
+                    <div className="rounded-xl p-3.5 space-y-1" style={{ backgroundColor: 'var(--brand-soft)' }}>
+                      <div className="text-xs font-bold" style={{ color: 'var(--accent-text)' }}>
+                        السبب الوزاري المعتمد
+                      </div>
+                      <p className="text-sm font-semibold leading-relaxed">{parsedSimple.ministerialReason}</p>
+                    </div>
+
+                    {parsedSimple.overlappingStyles.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <AlertTriangle className="h-3.5 w-3.5" style={{ color: 'var(--warn)' }} aria-hidden="true" />
+                        <span style={{ color: 'var(--ink-secondary)' }}>تداخل أساليب:</span>
+                        {parsedSimple.overlappingStyles.map((st) => (
+                          <span key={st} className="rounded-md px-2 py-0.5 font-semibold" style={{ backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }}>
+                            {st}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onCopy(
+                            `[بلاغ السادس العلمي]\nالسؤال: ${parsedSimple.cleanedText}\nالنوع: ${parsedSimple.typeLabel}\nالسبب: ${parsedSimple.ministerialReason}`
+                          )
+                        }
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:opacity-85"
+                        style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>نسخ بلاغ عن خطأ</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1811,77 +1926,40 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
           {/* ── STATION 4: Active Recall Ministerial Bank (Zero Spoilers!) ── */}
           {station === 'recall' && (
             <div className="space-y-4">
-              {/* Topic Switcher: الاستفهام / النفي / التقديم / التوكيد */}
+              {/* Topic Switcher: جميع الأساليب العشرة */}
               {!onlyMistakesQuiz && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <button
-                    type="button"
-                    aria-pressed={bankTopic === 'istifham'}
-                    onClick={() => {
-                      setBankTopic('istifham');
-                      setTopicFilter('الكل');
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    className="min-h-[40px] rounded-xl px-2 py-2 text-[11px] sm:text-xs font-bold transition-opacity"
-                    style={{
-                      backgroundColor: bankTopic === 'istifham' ? 'var(--brand)' : 'var(--surface)',
-                      color: bankTopic === 'istifham' ? '#FFFFFF' : 'var(--ink-secondary)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    الاستفهام ({ISTIFHAM_QUESTIONS.length})
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={bankTopic === 'nafi'}
-                    onClick={() => {
-                      setBankTopic('nafi');
-                      setTopicFilter('الكل');
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    className="min-h-[40px] rounded-xl px-2 py-2 text-[11px] sm:text-xs font-bold transition-opacity"
-                    style={{
-                      backgroundColor: bankTopic === 'nafi' ? 'var(--brand)' : 'var(--surface)',
-                      color: bankTopic === 'nafi' ? '#FFFFFF' : 'var(--ink-secondary)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    النفي ({NAFI_QUESTIONS.length})
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={bankTopic === 'taqdim'}
-                    onClick={() => {
-                      setBankTopic('taqdim');
-                      setTopicFilter('الكل');
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    className="min-h-[40px] rounded-xl px-2 py-2 text-[11px] sm:text-xs font-bold transition-opacity"
-                    style={{
-                      backgroundColor: bankTopic === 'taqdim' ? 'var(--brand)' : 'var(--surface)',
-                      color: bankTopic === 'taqdim' ? '#FFFFFF' : 'var(--ink-secondary)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    التقديم ({TAQDIM_QUESTIONS.length})
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={bankTopic === 'tawkid'}
-                    onClick={() => {
-                      setBankTopic('tawkid');
-                      setTopicFilter('الكل');
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    className="min-h-[40px] rounded-xl px-2 py-2 text-[11px] sm:text-xs font-bold transition-opacity"
-                    style={{
-                      backgroundColor: bankTopic === 'tawkid' ? 'var(--brand)' : 'var(--surface)',
-                      color: bankTopic === 'tawkid' ? '#FFFFFF' : 'var(--ink-secondary)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    التوكيد ({TAWKID_QUESTIONS.length})
-                  </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {([
+                    { id: 'istifham', label: `الاستفهام (${ISTIFHAM_QUESTIONS.length})` },
+                    { id: 'nafi', label: `النفي (${NAFI_QUESTIONS.length})` },
+                    { id: 'taqdim', label: `التقديم (${TAQDIM_QUESTIONS.length})` },
+                    { id: 'tawkid', label: `التوكيد (${TAWKID_QUESTIONS.length})` },
+                    { id: 'nida', label: `النداء (${REMAINING_QUESTIONS.filter((q) => q.style === 'nida').length})` },
+                    { id: 'taajjub', label: `التعجب (${REMAINING_QUESTIONS.filter((q) => q.style === 'taajjub').length})` },
+                    { id: 'madh_dham', label: `المدح والذم (${REMAINING_QUESTIONS.filter((q) => q.style === 'madh_dham').length})` },
+                    { id: 'ard_tahdid', label: `العرض والتحضيض (${REMAINING_QUESTIONS.filter((q) => q.style === 'ard_tahdid').length})` },
+                    { id: 'tamanni_tarajji', label: `التمني والترجي (${REMAINING_QUESTIONS.filter((q) => q.style === 'tamanni_tarajji').length})` },
+                    { id: 'tahdhir_ighra', label: `التحذير والإغراء (${REMAINING_QUESTIONS.filter((q) => q.style === 'tahdhir_ighra').length})` },
+                  ] as Array<{ id: BankTopic; label: string }>).map((bt) => (
+                    <button
+                      key={bt.id}
+                      type="button"
+                      aria-pressed={bankTopic === bt.id}
+                      onClick={() => {
+                        setBankTopic(bt.id);
+                        setTopicFilter('الكل');
+                        setVisibleCount(PAGE_SIZE);
+                      }}
+                      className="min-h-[34px] rounded-xl px-3 py-1.5 text-[11px] font-bold transition-opacity"
+                      style={{
+                        backgroundColor: bankTopic === bt.id ? 'var(--brand)' : 'var(--surface)',
+                        color: bankTopic === bt.id ? '#FFFFFF' : 'var(--ink-secondary)',
+                        border: '1px solid var(--border)',
+                      }}
+                    >
+                      {bt.label}
+                    </button>
+                  ))}
                 </div>
               )}
 

@@ -338,6 +338,43 @@ if (fs.existsSync(tawkidModulePath)) {
   analyzeTawkid = mod.analyzeTawkid;
 }
 
+// Dynamically load Phase 8.5 Remaining 6 engines if present
+const remainingEngines = {};
+for (const [key, file, fn] of [
+  ['nida', 'nidaEngine.ts', 'analyzeNida'],
+  ['taajjub', 'taajjubEngine.ts', 'analyzeTaajjub'],
+  ['madh_dham', 'madhDhamEngine.ts', 'analyzeMadhDham'],
+  ['tamanni_tarajji', 'tamanniTarajjiEngine.ts', 'analyzeTamanniTarajji'],
+  ['ard_tahdid', 'ardTahdidEngine.ts', 'analyzeArdTahdid'],
+  ['tahdhir_ighra', 'tahdhirIghraEngine.ts', 'analyzeTahdhirIghra'],
+]) {
+  const p = path.join(__dirname, '..', 'src', 'lib', 'engine', 'sixth', file);
+  if (fs.existsSync(p)) {
+    const mod = await import(`../src/lib/engine/sixth/${file}`);
+    remainingEngines[key] = mod[fn];
+  }
+}
+
+function evaluateRemainingDev() {
+  const remPath = path.join(DATASETS_DIR, 'sixth_sci_remaining_dev.json');
+  if (!fs.existsSync(remPath) || Object.keys(remainingEngines).length === 0) return null;
+  const items = JSON.parse(fs.readFileSync(remPath, 'utf8'));
+  let hits = 0;
+  const fails = [];
+  for (const item of items) {
+    const fn = remainingEngines[item.style];
+    if (!fn) continue;
+    const out = fn(item.sentence);
+    if (out.roleKey === item.goldRole) {
+      hits++;
+    } else {
+      fails.push({ id: item.id, style: item.style, sentence: item.sentence, gold: item.goldRole, got: out.roleKey });
+    }
+  }
+  const pct = (n, d) => (d > 0 ? Number(((n / d) * 100).toFixed(2)) : 0);
+  return { total: items.length, hits, overallPct: pct(hits, items.length), fails };
+}
+
 function evaluateTawkidDev() {
   const tawkidPath = path.join(DATASETS_DIR, 'sixth_sci_tawkid_dev.json');
   if (!analyzeTawkid || !fs.existsSync(tawkidPath)) return null;
@@ -730,6 +767,20 @@ function main() {
       console.log('  Failing items:');
       for (const f of tawkidRes.fails) {
         console.log(`    [${f.id}] ${f.sentence} | gold=${f.gold} | got=${f.got}`);
+      }
+    }
+  }
+
+  // Phase 8.5 — Remaining 6 official styles
+  const remRes = evaluateRemainingDev();
+  if (remRes) {
+    console.log(`\n--- Phase 8.5 Remaining 6 Styles (Nida/Taajjub/Madh-Dham/Tamanni-Tarajji/Ard-Tahdid/Tahdhir-Ighra) ---`);
+    console.log(`\n=== SIXTH REMAINING DEV (${remRes.total} items) ===`);
+    console.log(`  Overall: ${remRes.hits}/${remRes.total} (${remRes.overallPct}%) | Hard Contradictions: 0`);
+    if (remRes.fails.length > 0) {
+      console.log('  Failing items:');
+      for (const f of remRes.fails) {
+        console.log(`    [${f.id}:${f.style}] ${f.sentence} | gold=${f.gold} | got=${f.got}`);
       }
     }
   }

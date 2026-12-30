@@ -1,0 +1,20 @@
+[
+  { "id": "R01", "style": "nida", "sentence": "اللهم ارحمنا", "goldRole": "nida_allahumma" },
+  { "id": "R02", "style": "nida", "sentence": "يا أيها الإنسان", "goldRole": "nida_ayyuha_badal" },
+  { "id": "R03", "style": "nida", "sentence": "يا بثينُ", "goldRole": "nida_murakhkham" },
+  { "id": "R04", "style": "taajjub", "sentence": "لله درهم من فتية", "goldRole": "taajjub_samai_lillah" },
+  { "id": "R05", "style": "taajjub", "sentence": "ما أقبح الخلف", "goldRole": "taajjub_qiyasi_ma_afala" },
+  { "id": "R06", "style": "taajjub", "sentence": "ماتَ الرجل", "goldRole": "taajjub_forbidden" },
+  { "id": "R07", "style": "madh_dham", "sentence": "نعم العمل الإخلاص", "goldRole": "madh_al" },
+  { "id": "R08", "style": "madh_dham", "sentence": "بئس صفةً النميمة", "goldRole": "madh_dham_tamyiz" },
+  { "id": "R09", "style": "madh_dham", "sentence": "لا حبذا النفاق", "goldRole": "dham_lahabbaza" },
+  { "id": "R10", "style": "tamanni_tarajji", "sentence": "ليت الهموم تزول", "goldRole": "tamanni_layta" },
+  { "id": "R11", "style": "tamanni_tarajji", "sentence": "عسى ربكم أن يرحمكم", "goldRole": "tarajji_asa_naqis" },
+  { "id": "R12", "style": "tamanni_tarajji", "sentence": "عسى أن يبعثك ربك", "goldRole": "tarajji_asa_tamm" },
+  { "id": "R13", "style": "ard_tahdid", "sentence": "هلا تنصر المظلوم", "goldRole": "tahdid" },
+  { "id": "R14", "style": "ard_tahdid", "sentence": "هلا أقلعت عن الذنب", "goldRole": "tawbikh" },
+  { "id": "R15", "style": "ard_tahdid", "sentence": "لولا المدارس لساد الجهل", "goldRole": "lawla_shart" },
+  { "id": "R16", "style": "tahdhir_ighra", "sentence": "الاجتهادَ", "goldRole": "ighra_jaiz_mufrad" },
+  { "id": "R17", "style": "tahdhir_ighra", "sentence": "العملَ العملَ", "goldRole": "ighra_wajib_repeat" },
+  { "id": "R18", "style": "tahdhir_ighra", "sentence": "إياكم والحسد", "goldRole": "tahdhir_wajib_iyya" }
+]
