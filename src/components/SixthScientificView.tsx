@@ -8,15 +8,14 @@ import {
   Brain,
   ClipboardList,
   Copy,
-  Eye,
-  CheckCircle2,
-  XCircle,
   Star,
   ChevronLeft,
   ChevronDown,
+  ChevronUp,
   AlertTriangle,
   Wand2,
   Search,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { ExamSimulator, type ExamQuestion, type ExamStyleOption } from './sixth/ExamSimulator';
@@ -435,15 +434,18 @@ const TAWKID_RECALL_TOPICS = [
 interface SixthScientificViewProps {
   onExit: () => void;
   onCopy: (text: string) => void;
+  onRegisterBackHandler?: (fn: () => boolean) => void;
 }
 
 export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
   onExit,
   onCopy,
+  onRegisterBackHandler,
 }) => {
   const [station, setStation] = useState<SixthStation>('parser');
   const [showHalo, setShowHalo] = useState(true);
   const [examCanvasActive, setExamCanvasActive] = useState(false);
+  const examBackHandlerRef = React.useRef<(() => boolean) | null>(null);
 
   // Station 1 — Instant Parser state
   const [inputText, setInputText] = useState('');
@@ -462,10 +464,12 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
   const [pairsFilter, setPairsFilter] = useState<'all' | BankTopic>('all');
 
   // Station 4/5 — Active Recall & Mistakes state
-  const [bankTopic, setBankTopic] = useState<BankTopic>('istifham');
+  const [bankTopic, setBankTopic] = useState<'all' | BankTopic>('istifham');
   const [recall, setRecall] = useState<RecallState>(() => loadRecallState());
   const [topicFilter, setTopicFilter] = useState<string>('الكل');
   const [recallSearch, setRecallSearch] = useState<string>('');
+  const [recallOnlyStarred, setRecallOnlyStarred] = useState<boolean>(false);
+  const [recallFilterOpen, setRecallFilterOpen] = useState<boolean>(false);
   const [onlyMistakesQuiz, setOnlyMistakesQuiz] = useState(false);
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
@@ -476,19 +480,41 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
     return () => window.clearTimeout(t);
   }, []);
 
-  // Back-button / Escape handling: return from Topic Detail View to 10-card grid first
+  // Unified live back handler registered with App.tsx (highest priority: Exam Canvas -> Filter Sheet -> Curriculum Detail)
+  const sixthBackRef = React.useRef<() => boolean>(() => false);
+  sixthBackRef.current = () => {
+    if (recallFilterOpen) {
+      setRecallFilterOpen(false);
+      return true;
+    }
+    if (station === 'exam' && examBackHandlerRef.current && examBackHandlerRef.current()) {
+      return true;
+    }
+    if (station === 'curriculum' && selectedCurriculumTopic) {
+      setSelectedCurriculumTopic(null);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => sixthBackRef.current());
+    return () => onRegisterBackHandler(() => false);
+  }, [onRegisterBackHandler]);
+
+  // Back-button / Escape handling (desktop web fallback)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (station === 'curriculum' && selectedCurriculumTopic) {
+        if (sixthBackRef.current()) {
           e.preventDefault();
-          setSelectedCurriculumTopic(null);
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [station, selectedCurriculumTopic]);
+  }, []);
 
   const handleHeaderBack = () => {
     if (station === 'curriculum' && selectedCurriculumTopic) {
@@ -567,17 +593,18 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
     runParse(example, mode ?? parserTopic);
   };
 
-  const activeBank = onlyMistakesQuiz
-    ? ALL_BANK_QUESTIONS
-    : bankTopic === 'tawkid'
-    ? TAWKID_QUESTIONS
-    : bankTopic === 'taqdim'
-    ? TAQDIM_QUESTIONS
-    : bankTopic === 'nafi'
-    ? NAFI_QUESTIONS
-    : bankTopic === 'istifham'
-    ? ISTIFHAM_QUESTIONS
-    : REMAINING_QUESTIONS.filter((q) => q.style === bankTopic);
+  const activeBank =
+    onlyMistakesQuiz || bankTopic === 'all'
+      ? ALL_BANK_QUESTIONS
+      : bankTopic === 'tawkid'
+      ? TAWKID_QUESTIONS
+      : bankTopic === 'taqdim'
+      ? TAQDIM_QUESTIONS
+      : bankTopic === 'nafi'
+      ? NAFI_QUESTIONS
+      : bankTopic === 'istifham'
+      ? ISTIFHAM_QUESTIONS
+      : REMAINING_QUESTIONS.filter((q) => q.style === bankTopic);
   const activeSubTopics =
     bankTopic === 'tawkid'
       ? TAWKID_RECALL_TOPICS
@@ -589,10 +616,11 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
       ? ISTIFHAM_RECALL_TOPICS
       : ['الكل'];
 
-  // Active Recall filtered deck
+  // Active Recall / Ministerial Browser filtered deck
   const recallDeck = useMemo(() => {
     const qNorm = normalizeForSearch(recallSearch.trim());
     return activeBank.filter((q) => {
+      if (recallOnlyStarred && !recall.starredIds.includes(q.id)) return false;
       if (onlyMistakesQuiz && !recall.wrongIds.includes(q.id) && !recall.starredIds.includes(q.id)) {
         return false;
       }
@@ -603,7 +631,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
       }
       return true;
     });
-  }, [activeBank, onlyMistakesQuiz, recall.starredIds, recall.wrongIds, recallSearch, topicFilter]);
+  }, [activeBank, onlyMistakesQuiz, recall.starredIds, recall.wrongIds, recallOnlyStarred, recallSearch, topicFilter]);
 
   const visibleDeck = useMemo(() => recallDeck.slice(0, visibleCount), [recallDeck, visibleCount]);
 
@@ -1535,12 +1563,9 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
           {station === 'curriculum' && !selectedCurriculumTopic && (
             <div className="space-y-4">
               <div className="space-y-1">
-                <h2 className="text-base font-bold">فهرس منهج القواعد — السادس الإعدادي 2026</h2>
-                <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                  اختر أي أسلوب مُفعّل لفتح صفحة الشرح الكاملة وخريطة القرار والأمثلة الحيّة.
-                </p>
+                <h2 className="text-base sm:text-lg font-bold">فهرس منهج القواعد – السادس الإعدادي</h2>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 {CURRICULUM_TOPICS_2026.map((topic) => (
                   <button
                     key={topic.id}
@@ -1552,15 +1577,15 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                         setOpenSection('all');
                       }
                     }}
-                    className="group flex items-start justify-between gap-3 rounded-2xl border p-4 text-start transition-opacity disabled:opacity-65 hover:opacity-90"
+                    className="group flex min-h-[92px] items-center justify-between gap-4 rounded-2xl border px-5 py-5 text-start transition-opacity disabled:opacity-65 hover:opacity-90"
                     style={{
                       backgroundColor: 'var(--surface)',
                       borderColor: topic.active ? 'var(--brand-soft-border)' : 'var(--border)',
                     }}
                   >
-                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
                       <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold tabular-nums"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-bold tabular-nums"
                         style={{
                           backgroundColor: topic.active ? 'var(--brand-soft)' : 'var(--surface-subtle)',
                           color: topic.active ? 'var(--accent-text)' : 'var(--ink-muted)',
@@ -1569,31 +1594,17 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                         {topic.num}
                       </span>
                       <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold" style={{ color: 'var(--ink)' }}>
-                            {topic.title}
-                          </span>
-                          <span
-                            className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                            style={{
-                              backgroundColor: topic.active ? 'var(--brand-soft)' : 'var(--surface-subtle)',
-                              color: topic.active ? 'var(--accent-text)' : 'var(--ink-muted)',
-                            }}
-                          >
-                            {topic.active ? 'مُفعّل' : 'قريباً'}
-                          </span>
+                        <div className="text-lg font-bold leading-snug" style={{ color: 'var(--ink)' }}>
+                          {topic.title}
                         </div>
-                        <div className="text-[11px] font-semibold" style={{ color: 'var(--accent-text)' }}>
+                        <div className="text-xs font-semibold" style={{ color: 'var(--accent-text)' }}>
                           الوزن الوزاري: {topic.weight}
                         </div>
-                        <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                          {topic.summary}
-                        </p>
                       </div>
                     </div>
                     {topic.active && (
                       <ChevronLeft
-                        className="h-5 w-5 shrink-0 self-center transition-transform group-hover:-translate-x-0.5"
+                        className="h-6 w-6 shrink-0 transition-transform group-hover:-translate-x-0.5"
                         style={{ color: 'var(--accent-text)' }}
                         aria-hidden="true"
                       />
@@ -1949,276 +1960,453 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
             </div>
           )}
 
-          {/* ── STATION 4: Active Recall Ministerial Bank (Zero Spoilers!) ── */}
-          {station === 'recall' && (
-            <div className="space-y-4">
-              {/* Topic Switcher: جميع الأساليب العشرة */}
-              {!onlyMistakesQuiz && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {([
-                    { id: 'istifham', label: `الاستفهام (${ISTIFHAM_QUESTIONS.length})` },
-                    { id: 'nafi', label: `النفي (${NAFI_QUESTIONS.length})` },
-                    { id: 'taqdim', label: `التقديم (${TAQDIM_QUESTIONS.length})` },
-                    { id: 'tawkid', label: `التوكيد (${TAWKID_QUESTIONS.length})` },
-                    { id: 'nida', label: `النداء (${REMAINING_QUESTIONS.filter((q) => q.style === 'nida').length})` },
-                    { id: 'taajjub', label: `التعجب (${REMAINING_QUESTIONS.filter((q) => q.style === 'taajjub').length})` },
-                    { id: 'madh_dham', label: `المدح والذم (${REMAINING_QUESTIONS.filter((q) => q.style === 'madh_dham').length})` },
-                    { id: 'ard_tahdid', label: `العرض والتحضيض (${REMAINING_QUESTIONS.filter((q) => q.style === 'ard_tahdid').length})` },
-                    { id: 'tamanni_tarajji', label: `التمني والترجي (${REMAINING_QUESTIONS.filter((q) => q.style === 'tamanni_tarajji').length})` },
-                    { id: 'tahdhir_ighra', label: `التحذير والإغراء (${REMAINING_QUESTIONS.filter((q) => q.style === 'tahdhir_ighra').length})` },
-                  ] as Array<{ id: BankTopic; label: string }>).map((bt) => (
-                    <button
-                      key={bt.id}
-                      type="button"
-                      aria-pressed={bankTopic === bt.id}
-                      onClick={() => {
-                        setBankTopic(bt.id);
-                        setTopicFilter('الكل');
+          {/* ── STATION 4: Clean Ministerial Browser (Search, Filter Sheet & Star — No Exam Clutter) ── */}
+          {station === 'recall' && (() => {
+            const styleOptionsList: Array<{ id: 'all' | BankTopic; label: string; count: number }> = [
+              { id: 'all', label: 'الكل', count: ALL_BANK_QUESTIONS.length },
+              { id: 'istifham', label: 'الاستفهام', count: ISTIFHAM_QUESTIONS.length },
+              { id: 'nafi', label: 'النفي', count: NAFI_QUESTIONS.length },
+              { id: 'taqdim', label: 'التقديم والتأخير', count: TAQDIM_QUESTIONS.length },
+              { id: 'tawkid', label: 'التوكيد', count: TAWKID_QUESTIONS.length },
+              { id: 'nida', label: 'النداء', count: REMAINING_QUESTIONS.filter((q) => q.style === 'nida').length },
+              { id: 'taajjub', label: 'التعجب', count: REMAINING_QUESTIONS.filter((q) => q.style === 'taajjub').length },
+              { id: 'madh_dham', label: 'المدح والذم', count: REMAINING_QUESTIONS.filter((q) => q.style === 'madh_dham').length },
+              { id: 'ard_tahdid', label: 'العرض والتحضيض', count: REMAINING_QUESTIONS.filter((q) => q.style === 'ard_tahdid').length },
+              { id: 'tamanni_tarajji', label: 'التمني والترجي', count: REMAINING_QUESTIONS.filter((q) => q.style === 'tamanni_tarajji').length },
+              { id: 'tahdhir_ighra', label: 'التحذير والإغراء', count: REMAINING_QUESTIONS.filter((q) => q.style === 'tahdhir_ighra').length },
+            ];
+            const currentStyleLabel =
+              styleOptionsList.find((o) => o.id === bankTopic)?.label || 'الكل';
+            const activeFilterCount =
+              (topicFilter !== 'الكل' ? 1 : 0) + (recallOnlyStarred ? 1 : 0) + (bankTopic !== 'all' ? 1 : 0);
+            const allVisibleRevealed =
+              visibleDeck.length > 0 && visibleDeck.every((q) => Boolean(revealedIds[q.id]));
+
+            const toggleRevealAll = () => {
+              if (allVisibleRevealed) {
+                setRevealedIds((prev) => {
+                  const next = { ...prev };
+                  for (const q of visibleDeck) delete next[q.id];
+                  return next;
+                });
+              } else {
+                setRevealedIds((prev) => {
+                  const next = { ...prev };
+                  for (const q of visibleDeck) next[q.id] = true;
+                  return next;
+                });
+              }
+            };
+
+            return (
+              <div className="space-y-3.5">
+                {/* Clean Single-Row Top Bar: Search + Filter Button */}
+                <div className="flex items-center gap-2">
+                  <div
+                    className="flex flex-1 min-w-0 items-center gap-2 rounded-xl border px-3 min-h-[44px]"
+                    style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                  >
+                    <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
+                    <input
+                      type="text"
+                      value={recallSearch}
+                      onChange={(e) => {
+                        setRecallSearch(e.target.value);
                         setVisibleCount(PAGE_SIZE);
                       }}
-                      className="min-h-[34px] rounded-xl px-3 py-1.5 text-[11px] font-bold transition-opacity"
-                      style={{
-                        backgroundColor: bankTopic === bt.id ? 'var(--brand)' : 'var(--surface)',
-                        color: bankTopic === bt.id ? '#FFFFFF' : 'var(--ink-secondary)',
-                        border: '1px solid var(--border)',
-                      }}
-                    >
-                      {bt.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Quick Search Bar */}
-              <div
-                className="flex items-center gap-2 rounded-xl border px-3 min-h-[44px]"
-                style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-              >
-                <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
-                <input
-                  type="text"
-                  value={recallSearch}
-                  onChange={(e) => {
-                    setRecallSearch(e.target.value);
-                    setVisibleCount(PAGE_SIZE);
-                  }}
-                  placeholder="ابحث في النص أو السنة أو الأداة (مثال: 2024 أو أين أو أم)..."
-                  aria-label="بحث في بنك الوزاريات"
-                  className="flex-1 min-w-0 bg-transparent py-2 text-sm focus:outline-none selectable-text"
-                  style={{ color: 'var(--ink)' }}
-                />
-                {recallSearch && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRecallSearch('');
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    aria-label="مسح البحث"
-                    className="flex h-7 w-7 items-center justify-center rounded-full hover:opacity-80"
-                    style={{ color: 'var(--ink-muted)' }}
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              {/* Sub-category filter chips */}
-              {!onlyMistakesQuiz && (
-                <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                  {activeSubTopics.map((tp) => {
-                    const active = topicFilter === tp;
-                    return (
+                      placeholder="ابحث في النص أو السنة أو الأداة..."
+                      aria-label="بحث في بنك الوزاريات"
+                      className="flex-1 min-w-0 bg-transparent py-2 text-sm focus:outline-none selectable-text"
+                      style={{ color: 'var(--ink)' }}
+                    />
+                    {recallSearch && (
                       <button
-                        key={tp}
                         type="button"
-                        aria-pressed={active}
                         onClick={() => {
-                          setTopicFilter(tp);
+                          setRecallSearch('');
                           setVisibleCount(PAGE_SIZE);
                         }}
-                        className="min-h-[34px] rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
-                        style={{
-                          backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
-                          color: active ? '#FFFFFF' : 'var(--ink-secondary)',
-                        }}
+                        aria-label="مسح البحث"
+                        className="flex h-7 w-7 items-center justify-center rounded-full hover:opacity-80"
+                        style={{ color: 'var(--ink-muted)' }}
                       >
-                        {tp}
+                        <X className="h-4 w-4" aria-hidden="true" />
                       </button>
-                    );
-                  })}
-                </div>
-              )}
+                    )}
+                  </div>
 
-              {/* Count + Progress Summary */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
-                <span>
-                  عرض <strong style={{ color: 'var(--ink)' }}>{visibleDeck.length}</strong> من أصل{' '}
-                  <strong style={{ color: 'var(--ink)' }}>{recallDeck.length}</strong> سؤالاً
-                  {recallDeck.length !== activeBank.length ? ` (الإجمالي: ${activeBank.length})` : ''}
-                </span>
-                <div className="flex items-center gap-3">
-                  <span>أصبتُ: <strong style={{ color: 'var(--ok)' }}>{recall.correctIds.length}</strong></span>
-                  <span>أخطأتُ: <strong style={{ color: 'var(--danger)' }}>{recall.wrongIds.length}</strong></span>
-                  <span>★ <strong>{recall.starredIds.length}</strong></span>
-                </div>
-              </div>
-
-              {onlyMistakesQuiz && (
-                <div className="flex items-center justify-between rounded-xl px-3.5 py-2 text-xs font-semibold" style={{ backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }}>
-                  <span>وضع الاختبار في أخطائي والمميّزة بنجمة فقط</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setOnlyMistakesQuiz(false);
-                      setVisibleCount(PAGE_SIZE);
+                    onClick={() => setRecallFilterOpen(true)}
+                    className="relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition-opacity hover:opacity-85"
+                    style={{
+                      backgroundColor: activeFilterCount > 0 ? 'var(--brand-soft)' : 'var(--surface)',
+                      borderColor: activeFilterCount > 0 ? 'var(--brand-soft-border)' : 'var(--border)',
+                      color: activeFilterCount > 0 ? 'var(--accent-text)' : 'var(--ink)',
                     }}
-                    className="underline"
                   >
-                    عرض الكل
+                    <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                    <span>تصفية</span>
+                    {activeFilterCount > 0 && (
+                      <span
+                        className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white tabular-nums"
+                        style={{ backgroundColor: 'var(--brand)' }}
+                      >
+                        {activeFilterCount}
+                      </span>
+                    )}
                   </button>
                 </div>
-              )}
 
-              {visibleDeck.length > 0 ? (
-                <div className="space-y-3.5">
-                  {visibleDeck.map((q) => {
-                    const isRevealed = Boolean(revealedIds[q.id]);
-                    const isCorrect = recall.correctIds.includes(q.id);
-                    const isWrong = recall.wrongIds.includes(q.id);
-                    const isStarred = recall.starredIds.includes(q.id);
-                    return (
-                      <div
-                        key={q.id}
-                        className="rounded-2xl border p-4 sm:p-5 space-y-3.5"
-                        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                {/* Quiet Status Row: RIGHT count + removable chips | LEFT Saved ★ & Reveal/Hide All */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0" style={{ color: 'var(--ink-secondary)' }}>
+                    <span className="font-semibold tabular-nums">
+                      {currentStyleLabel} • {recallDeck.length} سؤالاً
+                    </span>
+                    {topicFilter !== 'الكل' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTopicFilter('الكل');
+                          setVisibleCount(PAGE_SIZE);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
                       >
-                        {/* Meta bar: Years + Category + Star */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span
-                              className="rounded-full px-2.5 py-0.5 font-semibold"
-                              style={{ backgroundColor: 'var(--surface-subtle)', color: 'var(--ink-secondary)' }}
-                            >
-                              {q.category}
-                            </span>
-                            {q.years.map((yr) => (
-                              <span
-                                key={yr}
-                                className="rounded-full px-2 py-0.5 font-semibold tabular-nums"
-                                style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
-                              >
-                                {yr}
-                              </span>
-                            ))}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => toggleStar(q.id)}
-                            aria-label="حفظ في دفتر أخطائي"
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
-                            style={{ borderColor: 'var(--border)' }}
-                          >
-                            <Star
-                              className="h-4 w-4"
-                              style={{
-                                color: isStarred ? '#F59E0B' : 'var(--ink-muted)',
-                                fill: isStarred ? '#F59E0B' : 'none',
-                              }}
-                              aria-hidden="true"
-                            />
-                          </button>
-                        </div>
+                        <span>{topicFilter}</span>
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                    {recallOnlyStarred && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRecallOnlyStarred(false);
+                          setVisibleCount(PAGE_SIZE);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        style={{ backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }}
+                      >
+                        <span>المحفوظة ★</span>
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
 
-                        {/* Verse / Poetry / Sentence */}
-                        <p className="font-reading text-xl sm:text-2xl leading-[1.85] selectable-text">
-                          {q.text}
-                        </p>
-
-                        {/* Ministerial Question (only if distinct from text) */}
-                        {q.question !== q.text && (
-                          <div className="text-sm font-semibold" style={{ color: 'var(--accent-text)' }}>
-                            س: {q.question}
-                          </div>
-                        )}
-
-                        {/* Active Recall Reveal Button (Zero Spoilers!) */}
-                        {!isRevealed ? (
-                          <button
-                            type="button"
-                            onClick={() => setRevealedIds((prev) => ({ ...prev, [q.id]: true }))}
-                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-                            style={{ backgroundColor: 'var(--brand)' }}
-                          >
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                            <span>عرض الجواب والسبب الوزاري</span>
-                          </button>
-                        ) : (
-                          <div className="space-y-3 border-t pt-3.5" style={{ borderColor: 'var(--border)' }}>
-                            <div className="rounded-xl p-3.5 space-y-1" style={{ backgroundColor: 'var(--brand-soft)' }}>
-                              <div className="text-xs font-bold" style={{ color: 'var(--accent-text)' }}>
-                                الجواب والسبب الوزاري
-                              </div>
-                              <p className="text-sm font-semibold leading-relaxed selectable-text">{q.answer}</p>
-                            </div>
-
-                            {/* Self-rating buttons */}
-                            <div className="grid grid-cols-2 gap-2.5">
-                              <button
-                                type="button"
-                                onClick={() => markAnswer(q.id, true)}
-                                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition-opacity"
-                                style={{
-                                  borderColor: 'var(--ok)',
-                                  backgroundColor: isCorrect ? 'var(--ok)' : 'var(--ok-soft)',
-                                  color: isCorrect ? '#FFFFFF' : 'var(--ok)',
-                                }}
-                              >
-                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                <span>أصبتُ</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => markAnswer(q.id, false)}
-                                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition-opacity"
-                                style={{
-                                  borderColor: 'var(--danger)',
-                                  backgroundColor: isWrong ? 'var(--danger)' : 'var(--danger-soft)',
-                                  color: isWrong ? '#FFFFFF' : 'var(--danger)',
-                                }}
-                              >
-                                <XCircle className="h-4 w-4" aria-hidden="true" />
-                                <span>أخطأتُ</span>
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  {recallDeck.length > visibleCount && (
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                      className="min-h-[44px] w-full rounded-xl border px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-85"
+                      onClick={() => {
+                        setRecallOnlyStarred((v) => !v);
+                        setVisibleCount(PAGE_SIZE);
+                      }}
+                      className="rounded-lg px-2 py-1 text-[11px] font-semibold transition-opacity"
                       style={{
-                        borderColor: 'var(--border)',
-                        backgroundColor: 'var(--surface)',
-                        color: 'var(--accent-text)',
+                        backgroundColor: recallOnlyStarred ? 'var(--brand-soft)' : 'transparent',
+                        color: recallOnlyStarred ? 'var(--accent-text)' : 'var(--ink-secondary)',
                       }}
                     >
-                      تحميل المزيد ({Math.min(PAGE_SIZE, recallDeck.length - visibleCount)} من أصل {recallDeck.length - visibleCount} متبقٍ)
+                      المحفوظة ★ ({recall.starredIds.length})
                     </button>
-                  )}
+                    {visibleDeck.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={toggleRevealAll}
+                        className="rounded-lg px-2 py-1 text-[11px] font-semibold hover:opacity-80"
+                        style={{ color: 'var(--accent-text)' }}
+                      >
+                        {allVisibleRevealed ? 'إخفاء الكل' : 'إظهار الكل'}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              ) : (
-                <div className="rounded-xl border p-6 text-center text-sm" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--ink-secondary)' }}>
-                  لا توجد أسئلة مطابقة لهذا البحث أو القسم حالياً.
-                </div>
-              )}
-            </div>
-          )}
+
+                {/* Calm Reference Cards */}
+                {visibleDeck.length > 0 ? (
+                  <div className="space-y-3">
+                    {visibleDeck.map((q) => {
+                      const isRevealed = Boolean(revealedIds[q.id]);
+                      const isStarred = recall.starredIds.includes(q.id);
+                      return (
+                        <div
+                          key={q.id}
+                          className="rounded-2xl border p-4 sm:p-5 space-y-3"
+                          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                        >
+                          {/* Meta Bar: Quiet Category + Years + Star */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <span
+                                className="rounded-full px-2.5 py-0.5 font-semibold"
+                                style={{ backgroundColor: 'var(--surface-subtle)', color: 'var(--ink-secondary)' }}
+                              >
+                                {q.category}
+                              </span>
+                              {q.years.map((yr) => (
+                                <span
+                                  key={yr}
+                                  className="rounded-full px-2 py-0.5 font-medium tabular-nums"
+                                  style={{ backgroundColor: 'var(--bg)', color: 'var(--ink-muted)' }}
+                                >
+                                  {yr}
+                                </span>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => toggleStar(q.id)}
+                              aria-label="حفظ السؤال"
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
+                              style={{ borderColor: 'var(--border)' }}
+                            >
+                              <Star
+                                className="h-4 w-4"
+                                style={{
+                                  color: isStarred ? '#F59E0B' : 'var(--ink-muted)',
+                                  fill: isStarred ? '#F59E0B' : 'none',
+                                }}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </div>
+
+                          {/* Verse / Poetry / Sentence */}
+                          <p
+                            className="font-reading text-xl sm:text-2xl leading-[1.88] selectable-text"
+                            style={{ color: 'var(--ink)' }}
+                          >
+                            {q.text}
+                          </p>
+
+                          {/* Ministerial Question in warm gold */}
+                          {q.question !== q.text && (
+                            <div className="text-sm font-semibold" style={{ color: '#E6B85C' }}>
+                              س: {q.question}
+                            </div>
+                          )}
+
+                          {/* Calm Subtle Toggle Row */}
+                          <button
+                            type="button"
+                            onClick={() => setRevealedIds((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
+                            className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-85"
+                            style={{
+                              borderColor: 'var(--border)',
+                              backgroundColor: 'var(--bg)',
+                              color: isRevealed ? 'var(--accent-text)' : 'var(--ink-secondary)',
+                            }}
+                          >
+                            <span>{isRevealed ? 'إخفاء الجواب' : 'عرض الجواب'}</span>
+                            {isRevealed ? (
+                              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+
+                          {isRevealed && (
+                            <div className="space-y-2.5 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
+                              <div className="rounded-xl p-3.5 space-y-1" style={{ backgroundColor: 'var(--brand-soft)' }}>
+                                <div className="text-[11px] font-bold" style={{ color: 'var(--accent-text)' }}>
+                                  الجواب والسبب الوزاري
+                                </div>
+                                <p className="text-sm font-semibold leading-relaxed selectable-text">{q.answer}</p>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onCopy(`${q.text}\nس: ${q.question}\nج: ${q.answer}`)
+                                  }
+                                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold hover:opacity-85"
+                                  style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
+                                >
+                                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>نسخ</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openInParser(q.text, q.topic ?? q.style ?? 'istifham')
+                                  }
+                                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold hover:opacity-85"
+                                  style={{ borderColor: 'var(--brand-soft-border)', color: 'var(--accent-text)' }}
+                                >
+                                  <FileSearch className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>تحليل في المحلّل</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {recallDeck.length > visibleCount && (
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                        className="min-h-[44px] w-full rounded-xl border px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-85"
+                        style={{
+                          borderColor: 'var(--border)',
+                          backgroundColor: 'var(--surface)',
+                          color: 'var(--accent-text)',
+                        }}
+                      >
+                        تحميل المزيد ({Math.min(PAGE_SIZE, recallDeck.length - visibleCount)} من أصل {recallDeck.length - visibleCount} متبقٍ)
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border p-6 text-center text-sm" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--ink-secondary)' }}>
+                    لا توجد أسئلة مطابقة لهذا البحث أو التصفية حالياً.
+                  </div>
+                )}
+
+                {/* Bottom Filter Sheet / Drawer */}
+                {recallFilterOpen && (
+                  <div
+                    className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center"
+                    style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
+                    onClick={() => setRecallFilterOpen(false)}
+                  >
+                    <div
+                      className="w-full sm:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border p-5 space-y-5"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--border)',
+                        paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))',
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-base font-bold">تصفية بنك الوزاريات</h3>
+                        <button
+                          type="button"
+                          aria-label="إغلاق التصفية"
+                          onClick={() => setRecallFilterOpen(false)}
+                          className="flex h-9 w-9 items-center justify-center rounded-full border"
+                          style={{ borderColor: 'var(--border)' }}
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      {/* Style Picker (grid-cols-2, zero clipping) */}
+                      <div className="space-y-2">
+                        <div className="text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                          الأسلوب
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {styleOptionsList.map((opt) => {
+                            const selected = bankTopic === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => {
+                                  setBankTopic(opt.id);
+                                  setTopicFilter('الكل');
+                                  setVisibleCount(PAGE_SIZE);
+                                }}
+                                className="flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-semibold"
+                                style={{
+                                  borderColor: selected ? 'var(--brand)' : 'var(--border)',
+                                  backgroundColor: selected ? 'var(--brand)' : 'var(--bg)',
+                                  color: selected ? '#FFFFFF' : 'var(--ink)',
+                                }}
+                              >
+                                <span className="truncate">{opt.label}</span>
+                                <span className="tabular-nums opacity-80">{opt.count}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Sub-topics (flex-wrap, no horizontal clipping) */}
+                      {activeSubTopics.length > 1 && (
+                        <div className="space-y-2 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
+                          <div className="text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                            المحور الفرعي
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {activeSubTopics.map((tp) => {
+                              const active = topicFilter === tp;
+                              return (
+                                <button
+                                  key={tp}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() => {
+                                    setTopicFilter(tp);
+                                    setVisibleCount(PAGE_SIZE);
+                                  }}
+                                  className="min-h-[34px] rounded-lg px-3 py-1 text-xs font-semibold"
+                                  style={{
+                                    backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
+                                    color: active ? '#FFFFFF' : 'var(--ink-secondary)',
+                                  }}
+                                >
+                                  {tp}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Saved Only Toggle */}
+                      <label
+                        className="flex items-center justify-between gap-4 border-t pt-4 cursor-pointer"
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        <span className="text-sm font-semibold">المحفوظة فقط ★ ({recall.starredIds.length})</span>
+                        <input
+                          type="checkbox"
+                          checked={recallOnlyStarred}
+                          onChange={(e) => {
+                            setRecallOnlyStarred(e.target.checked);
+                            setVisibleCount(PAGE_SIZE);
+                          }}
+                          className="h-5 w-5 accent-[#9D174D]"
+                        />
+                      </label>
+
+                      {/* Action Buttons */}
+                      <div className="grid grid-cols-2 gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBankTopic('all');
+                            setTopicFilter('الكل');
+                            setRecallOnlyStarred(false);
+                            setRecallSearch('');
+                            setVisibleCount(PAGE_SIZE);
+                          }}
+                          className="min-h-[44px] rounded-xl border text-xs font-bold"
+                          style={{ borderColor: 'var(--border)', color: 'var(--ink)' }}
+                        >
+                          إعادة ضبط
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRecallFilterOpen(false)}
+                          className="min-h-[44px] rounded-xl text-xs font-bold text-white"
+                          style={{ backgroundColor: 'var(--brand)' }}
+                        >
+                          عرض النتائج ({recallDeck.length})
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* ── STATION 5: Full Exam Simulator (امتحان) ── */}
           {station === 'exam' && (
@@ -2229,6 +2417,9 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
               onRecordAnswer={markAnswer}
               onRemoveWrongId={removeWrongId}
               onExamActiveChange={setExamCanvasActive}
+              onRegisterBackHandler={(fn) => {
+                examBackHandlerRef.current = fn;
+              }}
             />
           )}
         </div>

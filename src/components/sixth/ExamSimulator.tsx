@@ -65,9 +65,11 @@ interface CompletedExamRound {
 
 const PROGRESS_KEY = 'arrab_sixth_exam_progress_v1';
 const HISTORY_KEY = 'arrab_sixth_exam_history_v1';
-const SWIPE_HINT_KEY = 'arrab_sixth_exam_swipe_hint_done_v1';
+const SCROLL_HINT_KEY = 'arrab_exam_scroll_hint_seen';
 const MAX_HISTORY = 40;
 const EDGE_DEAD_ZONE_PX = 28;
+const TRANSITION_MS = 320;
+const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 function extractFirstYear(q: ExamQuestion): number {
   const joined = (q.years || []).join(' ');
@@ -140,6 +142,7 @@ interface ExamSimulatorProps {
   onRecordAnswer: (id: string, isCorrect: boolean) => void;
   onRemoveWrongId: (id: string) => void;
   onExamActiveChange: (active: boolean) => void;
+  onRegisterBackHandler?: (fn: () => boolean) => void;
 }
 
 type ScreenMode = 'hub' | 'single_picker' | 'multi_picker' | 'mistakes_drawer' | 'setup' | 'running' | 'summary';
@@ -151,6 +154,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
   onRecordAnswer,
   onRemoveWrongId,
   onExamActiveChange,
+  onRegisterBackHandler,
 }) => {
   const questionMap = useMemo(() => {
     const m = new Map<string, ExamQuestion>();
@@ -186,20 +190,19 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
   const [timerPaused, setTimerPaused] = useState<boolean>(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState<boolean>(false);
   const [pulseState, setPulseState] = useState<'none' | 'correct' | 'wrong'>('none');
-  const [showSwipeHint, setShowSwipeHint] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(SWIPE_HINT_KEY) !== '1';
-    } catch {
-      return true;
-    }
-  });
 
-  // Single-step swipe/wheel animation state
-  const [dragOffset, setDragOffset] = useState<number>(0);
-  const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
-  const [slideDir, setSlideDir] = useState<'none' | 'next' | 'prev'>('none');
-  const cardRef = useRef<HTMLDivElement | null>(null);
+  // Interactive drag-following card stack + peek hint state
+  const [dragY, setDragY] = useState<number>(0);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [isAnimating, setIsAnimating] = useState<boolean>(false);
+  const [animTarget, setAnimTarget] = useState<'none' | 'next' | 'prev' | 'reset'>('none');
+  const [peekActive, setPeekActive] = useState<boolean>(false);
+  const [peekBadgeVisible, setPeekBadgeVisible] = useState<boolean>(false);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const solutionScrollRef = useRef<HTMLDivElement | null>(null);
+  const wheelLockRef = useRef<number>(0);
+  const peekTimersRef = useRef<number[]>([]);
   const touchStartRef = useRef<{ x: number; y: number; time: number; inSolution: boolean; ignored: boolean } | null>(null);
 
   // Summary state
@@ -227,11 +230,74 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     return allQuestions.filter((q) => set.has(q.topic)).length;
   }, [allQuestions, selectedStyles]);
 
+  const clearPeekTimers = useCallback(() => {
+    for (const id of peekTimersRef.current) window.clearTimeout(id);
+    peekTimersRef.current = [];
+  }, []);
+
+  const cancelPeekImmediately = useCallback(() => {
+    clearPeekTimers();
+    setPeekActive(false);
+    setPeekBadgeVisible(false);
+  }, [clearPeekTimers]);
+
+  // Unified live back handler registered with SixthScientificView / App.tsx
+  const backHandlerRef = useRef<() => boolean>(() => false);
+  backHandlerRef.current = () => {
+    if (exitConfirmOpen) {
+      setExitConfirmOpen(false);
+      setTimerPaused(false);
+      return true;
+    }
+    if (mode === 'running') {
+      cancelPeekImmediately();
+      setTimerPaused(true);
+      setExitConfirmOpen(true);
+      return true;
+    }
+    if (
+      mode === 'single_picker' ||
+      mode === 'multi_picker' ||
+      mode === 'mistakes_drawer' ||
+      mode === 'setup' ||
+      mode === 'summary'
+    ) {
+      setMode('hub');
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => backHandlerRef.current());
+    return () => onRegisterBackHandler(() => false);
+  }, [onRegisterBackHandler]);
+
   // Notify parent to hide bottom/top bars during Full-Focus Exam Canvas
   useEffect(() => {
     onExamActiveChange(mode === 'running');
     return () => onExamActiveChange(false);
   }, [mode, onExamActiveChange]);
+
+  // Browser popstate guard while exam is running (prevents silent exit on WebView swipe)
+  useEffect(() => {
+    if (mode !== 'running') return;
+    window.history.pushState({ arrabExamGuard: true }, '');
+    const onPopState = () => {
+      if (exitConfirmOpen) {
+        setExitConfirmOpen(false);
+        setTimerPaused(false);
+      } else {
+        cancelPeekImmediately();
+        setTimerPaused(true);
+        setExitConfirmOpen(true);
+      }
+      window.history.pushState({ arrabExamGuard: true }, '');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [cancelPeekImmediately, exitConfirmOpen, mode]);
 
   // Ascending timer with visibilitychange auto-pause
   useEffect(() => {
@@ -250,6 +316,34 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [exitConfirmOpen]);
+
+  // First-entry Peek / Lift Hint Animation (64px upward, pause 300ms, spring back)
+  useEffect(() => {
+    if (mode !== 'running' || deck.length <= 1) return;
+    try {
+      if (localStorage.getItem(SCROLL_HINT_KEY) === '1') return;
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        localStorage.setItem(SCROLL_HINT_KEY, '1');
+        return;
+      }
+      localStorage.setItem(SCROLL_HINT_KEY, '1');
+    } catch {
+      return;
+    }
+
+    const t1 = window.setTimeout(() => {
+      setPeekActive(true);
+      setPeekBadgeVisible(true);
+    }, 350);
+    const t2 = window.setTimeout(() => {
+      setPeekActive(false);
+    }, 980);
+    const t3 = window.setTimeout(() => {
+      setPeekBadgeVisible(false);
+    }, 1900);
+    peekTimersRef.current = [t1, t2, t3];
+    return () => clearPeekTimers();
+  }, [clearPeekTimers, deck.length, mode]);
 
   // Build ordered deck from setup choices
   const buildDeck = useCallback(
@@ -294,6 +388,9 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     setElapsedSeconds(0);
     setTimerPaused(false);
     setExitConfirmOpen(false);
+    setDragY(0);
+    setAnimTarget('none');
+    setIsAnimating(false);
     setSetupScopeLabel(scopeLabel);
     setSelectedStyles(styles);
     setCustomIdsOverride(overrideIds);
@@ -320,10 +417,14 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     setSelectedStyles(savedProgress.styleIds || []);
     setTimerPaused(false);
     setExitConfirmOpen(false);
+    setDragY(0);
+    setAnimTarget('none');
+    setIsAnimating(false);
     setMode('running');
   };
 
   const finishRound = useCallback(() => {
+    cancelPeekImmediately();
     let correct = 0;
     let wrong = 0;
     let skipped = 0;
@@ -389,68 +490,59 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     setHistory(nextHist);
     saveHistory(nextHist);
 
-    // Clear saved progress on completion
     saveProgress(null);
     setSavedProgress(null);
     setExitConfirmOpen(false);
     setMode('summary');
-  }, [deck, elapsedSeconds, history, ratings, setupScopeLabel, styleLabelMap]);
+  }, [cancelPeekImmediately, deck, elapsedSeconds, history, ratings, setupScopeLabel, styleLabelMap]);
 
-  const dismissSwipeHint = useCallback(() => {
-    if (!showSwipeHint) return;
-    setShowSwipeHint(false);
-    try {
-      localStorage.setItem(SWIPE_HINT_KEY, '1');
-    } catch {
-      // non-fatal
-    }
-  }, [showSwipeHint]);
-
-  const goStep = useCallback(
+  const commitTransition = useCallback(
     (dir: 'next' | 'prev') => {
-      if (isTransitioning || exitConfirmOpen) return;
+      if (isAnimating || exitConfirmOpen) return;
       if (dir === 'next' && currentIndex >= deck.length - 1) return;
       if (dir === 'prev' && currentIndex <= 0) return;
 
-      dismissSwipeHint();
-      setIsTransitioning(true);
-      setSlideDir(dir);
-      setDragOffset(0);
+      cancelPeekImmediately();
+      setIsDragging(false);
+      setIsAnimating(true);
+      setAnimTarget(dir);
+      try {
+        navigator.vibrate?.(10);
+      } catch {
+        // ignore
+      }
 
       const prefersReduced =
         typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const ms = prefersReduced ? 40 : 280;
+      const ms = prefersReduced ? 40 : TRANSITION_MS;
 
       window.setTimeout(() => {
         setCurrentIndex((idx) => (dir === 'next' ? Math.min(deck.length - 1, idx + 1) : Math.max(0, idx - 1)));
-        setSlideDir('none');
+        setAnimTarget('none');
+        setDragY(0);
         setPulseState('none');
         if (solutionScrollRef.current) solutionScrollRef.current.scrollTop = 0;
-        window.setTimeout(() => setIsTransitioning(false), 30);
+        setIsAnimating(false);
       }, ms);
     },
-    [currentIndex, deck.length, dismissSwipeHint, exitConfirmOpen, isTransitioning]
+    [cancelPeekImmediately, currentIndex, deck.length, exitConfirmOpen, isAnimating]
   );
 
-  // Keyboard navigation (ArrowDown / ArrowUp / Escape)
+  // Keyboard navigation (ArrowDown / ArrowUp)
   useEffect(() => {
     if (mode !== 'running') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setTimerPaused(true);
-        setExitConfirmOpen(true);
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        goStep('next');
+        commitTransition('next');
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        goStep('prev');
+        commitTransition('prev');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [goStep, mode]);
+  }, [commitTransition, mode]);
 
   const handleSaveAndExit = () => {
     const snap: SavedExamProgress = {
@@ -482,26 +574,33 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     window.setTimeout(() => setPulseState('none'), 550);
   };
 
-  // Touch swipe handlers with 28px Edge Dead-Zone, 22% threshold, and inner solution scroll priority
+  // Interactive Touch Handlers (28px Edge Dead-Zone, 14% / 70px / flick 0.32 px/ms, inner scroll priority)
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (isTransitioning || exitConfirmOpen) return;
+    if (isAnimating || exitConfirmOpen) return;
     const t = e.touches[0];
     if (!t) return;
     const vw = window.innerWidth || 360;
     const ignored = t.clientX < EDGE_DEAD_ZONE_PX || t.clientX > vw - EDGE_DEAD_ZONE_PX;
+    if (ignored) {
+      touchStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now(), inSolution: false, ignored: true };
+      return;
+    }
+    cancelPeekImmediately();
     const target = e.target as HTMLElement | null;
     const inSolution = Boolean(target?.closest('[data-solution-scroll="true"]'));
-    touchStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now(), inSolution, ignored };
+    touchStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now(), inSolution, ignored: false };
+    setIsDragging(true);
+    setAnimTarget('none');
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
     const start = touchStartRef.current;
-    if (!start || start.ignored || isTransitioning || exitConfirmOpen) return;
+    if (!start || start.ignored || isAnimating || exitConfirmOpen) return;
     const t = e.touches[0];
     if (!t) return;
     const dy = t.clientY - start.y;
     const dx = Math.abs(t.clientX - start.x);
-    if (dx > Math.abs(dy) * 1.2) return;
+    if (dx > Math.abs(dy) * 1.25) return;
 
     if (start.inSolution && solutionScrollRef.current) {
       const el = solutionScrollRef.current;
@@ -510,38 +609,42 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
       if ((dy > 0 && !atTop) || (dy < 0 && !atBottom)) return;
     }
 
-    // Clamp resistance at first/last card
     if ((dy > 0 && currentIndex === 0) || (dy < 0 && currentIndex === deck.length - 1)) {
-      setDragOffset(dy * 0.2);
+      setDragY(dy * 0.2);
       return;
     }
-    setDragOffset(dy);
+    setDragY(dy);
   };
 
   const handleTouchEnd = () => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start || start.ignored || isTransitioning || exitConfirmOpen) {
-      setDragOffset(0);
+    setIsDragging(false);
+    if (!start || start.ignored || isAnimating || exitConfirmOpen) {
+      setDragY(0);
       return;
     }
-    const cardH = cardRef.current?.clientHeight || 420;
-    const threshold = Math.min(130, cardH * 0.22);
+    const stageH = stageRef.current?.clientHeight || 520;
+    const threshold = Math.min(90, Math.max(70, stageH * 0.14));
     const dt = Math.max(1, Date.now() - start.time);
-    const velocity = Math.abs(dragOffset) / dt;
-    const isFlick = velocity > 0.45 && Math.abs(dragOffset) > 36;
+    const velocity = Math.abs(dragY) / dt;
+    const isFlick = velocity >= 0.32 && Math.abs(dragY) >= 28;
 
-    if (dragOffset < -threshold || (dragOffset < 0 && isFlick)) {
-      goStep('next');
-    } else if (dragOffset > threshold || (dragOffset > 0 && isFlick)) {
-      goStep('prev');
+    if ((dragY <= -threshold || (dragY < 0 && isFlick)) && currentIndex < deck.length - 1) {
+      commitTransition('next');
+    } else if ((dragY >= threshold || (dragY > 0 && isFlick)) && currentIndex > 0) {
+      commitTransition('prev');
     } else {
-      setDragOffset(0);
+      setAnimTarget('reset');
+      setDragY(0);
+      window.setTimeout(() => setAnimTarget('none'), 240);
     }
   };
 
   const handleWheel = (e: React.WheelEvent) => {
-    if (isTransitioning || exitConfirmOpen) return;
+    if (isAnimating || exitConfirmOpen) return;
+    const now = Date.now();
+    if (now - wheelLockRef.current < 420) return;
     const target = e.target as HTMLElement | null;
     const inSolution = Boolean(target?.closest('[data-solution-scroll="true"]'));
     if (inSolution && solutionScrollRef.current) {
@@ -550,25 +653,68 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
       const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
       if ((e.deltaY < 0 && !atTop) || (e.deltaY > 0 && !atBottom)) return;
     }
-    if (Math.abs(e.deltaY) > 45) {
-      if (e.deltaY > 0) goStep('next');
-      else goStep('prev');
+    if (Math.abs(e.deltaY) > 40) {
+      wheelLockRef.current = now;
+      if (e.deltaY > 0) commitTransition('next');
+      else commitTransition('prev');
     }
   };
 
   // ── FULL-FOCUS EXAM CANVAS ──
   if (mode === 'running' && deck[currentIndex]) {
     const q = deck[currentIndex];
+    const nextQ = currentIndex < deck.length - 1 ? deck[currentIndex + 1] : null;
+    const prevQ = currentIndex > 0 ? deck[currentIndex - 1] : null;
     const isOpen = Boolean(revealed[q.id]);
     const myRating = ratings[q.id];
     const pct = ((currentIndex + 1) / deck.length) * 100;
-    const slideTransform =
-      slideDir === 'next'
-        ? 'translateY(-36px)'
-        : slideDir === 'prev'
-        ? 'translateY(36px)'
-        : `translateY(${dragOffset}px)`;
-    const slideOpacity = slideDir !== 'none' ? 0 : 1;
+    const stageH = stageRef.current?.clientHeight || 520;
+
+    // Active card transform/scale/opacity
+    const activeDy =
+      animTarget === 'next'
+        ? -stageH * 0.92
+        : animTarget === 'prev'
+        ? stageH * 0.92
+        : peekActive
+        ? -64
+        : dragY;
+    const progressRatio = Math.min(1, Math.abs(activeDy) / Math.max(1, stageH * 0.65));
+    const activeScale = 1 - progressRatio * 0.05;
+    const activeOpacity = animTarget === 'next' || animTarget === 'prev' ? 0 : 1 - progressRatio * 0.35;
+    const transitionCss = isDragging ? 'none' : `transform ${TRANSITION_MS}ms ${EASING}, opacity ${TRANSITION_MS}ms ${EASING}`;
+
+    // Adjacent card peeking from underneath / above
+    const showNextLayer = Boolean(nextQ && (dragY < 0 || animTarget === 'next' || peekActive));
+    const showPrevLayer = Boolean(prevQ && (dragY > 0 || animTarget === 'prev'));
+    const nextProgress = animTarget === 'next' ? 1 : peekActive ? 0.25 : dragY < 0 ? Math.min(1, Math.abs(dragY) / Math.max(1, stageH * 0.5)) : 0;
+    const prevProgress = animTarget === 'prev' ? 1 : dragY > 0 ? Math.min(1, dragY / Math.max(1, stageH * 0.5)) : 0;
+
+    const renderPreviewCard = (pq: ExamQuestion, offsetPx: number, scale: number, opacity: number) => (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-1/2 w-full max-w-2xl mx-auto rounded-3xl border p-5 sm:p-7 space-y-3"
+        style={{
+          backgroundColor: '#191116',
+          borderColor: 'rgba(255,255,255,0.08)',
+          transform: `translate3d(0, calc(-50% + ${offsetPx}px), 0) scale(${scale})`,
+          opacity,
+          transition: transitionCss,
+        }}
+      >
+        <div className="flex items-center gap-2 text-[11px]">
+          <span
+            className="rounded-full px-2.5 py-0.5 font-bold"
+            style={{ backgroundColor: 'rgba(157,23,77,0.22)', color: 'rgba(249,168,212,0.8)' }}
+          >
+            {styleLabelMap.get(pq.topic) || pq.category}
+          </span>
+        </div>
+        <p className="font-reading text-xl sm:text-2xl leading-[1.8] line-clamp-2" style={{ color: 'rgba(245,240,230,0.72)' }}>
+          {pq.text}
+        </p>
+      </div>
+    );
 
     return (
       <div
@@ -580,57 +726,91 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
         onTouchEnd={handleTouchEnd}
         onWheel={handleWheel}
       >
-        {/* Fixed RTL Header: امتحان RIGHT | Timer CENTER | ✕ LEFT */}
+        {/* Fixed RTL Header matching App.tsx / SixthScientificView.tsx safe-area architecture */}
         <header
-          className="shrink-0 flex items-center justify-between px-4 sm:px-6 h-14 border-b"
+          className="shrink-0 border-b"
           style={{
             backgroundColor: '#1A1217',
             borderColor: 'rgba(255,255,255,0.08)',
-            paddingTop: 'env(safe-area-inset-top)',
+            paddingTop: 'max(env(safe-area-inset-top), 2.25rem)',
           }}
         >
-          <span className="text-base font-bold" style={{ color: '#E6B85C' }}>
-            امتحان
-          </span>
-          <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-mono font-bold tabular-nums" style={{ backgroundColor: 'rgba(255,255,255,0.07)', color: '#F5F0E6' }}>
-            <Clock className="h-3.5 w-3.5" style={{ color: '#E6B85C' }} />
-            <span>{formatTimer(elapsedSeconds)}</span>
+          <div className="flex items-center justify-between px-4 sm:px-6 h-14">
+            <span className="text-base font-bold" style={{ color: '#E6B85C' }}>
+              امتحان
+            </span>
+            <div
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-mono font-bold tabular-nums"
+              style={{ backgroundColor: 'rgba(255,255,255,0.07)', color: '#F5F0E6' }}
+            >
+              <Clock className="h-3.5 w-3.5" style={{ color: '#E6B85C' }} />
+              <span>{formatTimer(elapsedSeconds)}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="خروج من الامتحان"
+              onClick={() => {
+                cancelPeekImmediately();
+                setTimerPaused(true);
+                setExitConfirmOpen(true);
+              }}
+              className="flex h-10 w-10 items-center justify-center rounded-full border transition-opacity hover:opacity-80"
+              style={{ borderColor: 'rgba(255,255,255,0.14)', color: '#F5F0E6' }}
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-label="خروج من الامتحان"
-            onClick={() => {
-              setTimerPaused(true);
-              setExitConfirmOpen(true);
-            }}
-            className="flex h-10 w-10 items-center justify-center rounded-full border transition-opacity hover:opacity-80"
-            style={{ borderColor: 'rgba(255,255,255,0.14)', color: '#F5F0E6' }}
-          >
-            <X className="h-4 w-4" />
-          </button>
         </header>
 
-        {/* Thin 3px Progress Bar + Quiet Counter */}
-        <div className="shrink-0 px-4 sm:px-6 pt-2.5 pb-1 space-y-1.5">
-          <div className="h-[3px] w-full rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}>
+        {/* Progress Bar with breathing space + Large LTR Question Counter (1 / 20) */}
+        <div className="shrink-0 px-4 sm:px-6 pt-3.5 pb-2 space-y-2">
+          <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}>
             <div
-              className="h-full transition-all duration-300"
+              className="h-full rounded-full transition-all duration-300"
               style={{ width: `${pct}%`, backgroundColor: '#9D174D' }}
             />
           </div>
-          <div className="flex items-center justify-between text-[11px] tabular-nums" style={{ color: 'rgba(245,240,230,0.65)' }}>
-            <span>
+          <div className="flex items-center justify-between gap-2">
+            <span
+              dir="ltr"
+              className="text-base font-bold tabular-nums tracking-wide"
+              style={{ color: '#F5F0E6' }}
+            >
               {currentIndex + 1} / {deck.length}
             </span>
-            <span>{setupScopeLabel}</span>
+            <span className="text-sm font-medium truncate" style={{ color: 'rgba(245,240,230,0.72)' }}>
+              {styleLabelMap.get(q.topic) || setupScopeLabel}
+            </span>
           </div>
         </div>
 
-        {/* Centered Pure Question Card */}
-        <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 sm:px-6 py-4">
+        {/* Interactive Drag-Following Card Stack (Swipe Vertical Only) */}
+        <div
+          ref={stageRef}
+          className="relative flex-1 min-h-0 flex items-center justify-center px-4 sm:px-6 overflow-hidden"
+          style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
+        >
+          {/* Adjacent Preview Layers */}
+          {showNextLayer &&
+            nextQ &&
+            renderPreviewCard(
+              nextQ,
+              (1 - nextProgress) * 90,
+              0.92 + nextProgress * 0.08,
+              0.3 + nextProgress * 0.7
+            )}
+          {showPrevLayer &&
+            prevQ &&
+            renderPreviewCard(
+              prevQ,
+              -(1 - prevProgress) * 90,
+              0.92 + prevProgress * 0.08,
+              0.3 + prevProgress * 0.7
+            )}
+
+          {/* Active Interactive Question Card */}
           <div
-            ref={cardRef}
-            className="w-full max-w-2xl max-h-full flex flex-col rounded-3xl border p-5 sm:p-7 space-y-4 transition-all duration-300"
+            className="relative z-10 w-full max-w-2xl max-h-full flex flex-col rounded-3xl border p-5 sm:p-7 space-y-4"
             style={{
               backgroundColor: '#1E151B',
               borderColor:
@@ -645,8 +825,10 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
                   : pulseState === 'wrong'
                   ? '0 0 0 3px rgba(239,68,68,0.22)'
                   : '0 20px 50px rgba(0,0,0,0.45)',
-              transform: slideTransform,
-              opacity: slideOpacity,
+              transform: `translate3d(0, ${activeDy}px, 0) scale(${activeScale})`,
+              opacity: activeOpacity,
+              transition: transitionCss,
+              willChange: 'transform, opacity',
             }}
           >
             {/* Style + Year/Round Badge */}
@@ -697,7 +879,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
             <button
               type="button"
               onClick={() => setRevealed((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
-              className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-bold transition-opacity hover:opacity-90"
+              className="mt-1 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-bold transition-opacity hover:opacity-90"
               style={{
                 borderColor: 'rgba(230,184,92,0.35)',
                 backgroundColor: isOpen ? 'rgba(230,184,92,0.12)' : '#9D174D',
@@ -757,49 +939,38 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
               </div>
             )}
           </div>
-        </div>
 
-        {/* Bottom Quiet Controls / One-Time Swipe Hint */}
-        <div
-          className="shrink-0 flex flex-col items-center gap-2 px-4 pb-5 pt-1"
-          style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
-        >
-          {showSwipeHint && (
-            <div className="text-[11px]" style={{ color: 'rgba(245,240,230,0.45)' }}>
-              اسحب للأعلى أو للأسفل للتنقل بين الأسئلة
+          {/* Translucent First-Entry Scroll Hint Pill */}
+          {peekBadgeVisible && (
+            <div
+              className="pointer-events-none absolute bottom-8 left-1/2 -translate-x-1/2 z-20 rounded-full px-4 py-1.5 text-xs font-semibold backdrop-blur-md transition-opacity duration-300 whitespace-nowrap"
+              style={{
+                backgroundColor: 'rgba(26,18,23,0.85)',
+                color: '#F5F0E6',
+                border: '1px solid rgba(230,184,92,0.35)',
+              }}
+            >
+              اسحب للأعلى للتنقل بين الأسئلة
             </div>
           )}
-          <div className="flex items-center gap-3 w-full max-w-2xl">
+        </div>
+
+        {/* Finish Round bar shown ONLY on the very last question */}
+        {currentIndex === deck.length - 1 && (
+          <div
+            className="shrink-0 px-4 sm:px-6 pt-1"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
+          >
             <button
               type="button"
-              disabled={currentIndex === 0}
-              onClick={() => goStep('prev')}
-              className="flex-1 min-h-[40px] rounded-xl border text-xs font-semibold disabled:opacity-35"
-              style={{ borderColor: 'rgba(255,255,255,0.14)', color: '#F5F0E6' }}
+              onClick={finishRound}
+              className="min-h-[46px] w-full max-w-2xl mx-auto block rounded-2xl text-sm font-bold text-white"
+              style={{ backgroundColor: '#16A34A' }}
             >
-              السابق
+              إنهاء وعرض النتيجة
             </button>
-            {currentIndex < deck.length - 1 ? (
-              <button
-                type="button"
-                onClick={() => goStep('next')}
-                className="flex-1 min-h-[40px] rounded-xl text-xs font-bold text-white"
-                style={{ backgroundColor: '#9D174D' }}
-              >
-                التالي
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={finishRound}
-                className="flex-1 min-h-[40px] rounded-xl text-xs font-bold text-white"
-                style={{ backgroundColor: '#16A34A' }}
-              >
-                إنهاء وعرض النتيجة
-              </button>
-            )}
           </div>
-        </div>
+        )}
 
         {/* 3-Button Exit Confirmation Modal */}
         {exitConfirmOpen && (
@@ -1133,7 +1304,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
               )
             }
             className="min-h-[44px] w-full rounded-xl text-sm font-bold text-white"
-            style={{ backgroundColor: '#DC2626' }}
+            style={{ backgroundColor: '#9D174D' }}
           >
             بدء امتحان أخطائي فقط
           </button>
@@ -1196,7 +1367,6 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
         </div>
 
         <div className="rounded-2xl border p-5 space-y-5" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
-          {/* Year Order */}
           <div className="space-y-2">
             <div className="text-sm font-bold">تسلسل السنين</div>
             <div className="grid grid-cols-1 gap-2">
@@ -1223,7 +1393,6 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
             </div>
           </div>
 
-          {/* Style Order (only when >1 style) */}
           {selectedStyles.length > 1 && (
             <div className="space-y-2 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
               <div className="text-sm font-bold">ترتيب الأساليب</div>
@@ -1251,7 +1420,6 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
             </div>
           )}
 
-          {/* Round Size */}
           <div className="space-y-2 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
             <div className="text-sm font-bold">حجم الجولة</div>
             <div className="grid grid-cols-4 gap-2">
@@ -1274,7 +1442,6 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
             </div>
           </div>
 
-          {/* Hide Year/Round Toggle */}
           <label className="flex items-center justify-between gap-4 border-t pt-4 cursor-pointer" style={{ borderColor: 'var(--border)' }}>
             <span className="text-sm font-semibold">إخفاء السنة والدور (للاختبار الأعمى)</span>
             <input
@@ -1340,8 +1507,38 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
         </div>
       )}
 
-      {/* 3 Primary Big Cards */}
+      {/* 4 Equal-Sized Primary Cards — Burgundy Mistakes Card PINNED FIRST at the top! */}
       <div className="space-y-3">
+        <button
+          type="button"
+          onClick={() => setMode('mistakes_drawer')}
+          className="w-full flex items-center gap-4 rounded-2xl p-5 text-start transition-opacity hover:opacity-92"
+          style={{ backgroundColor: '#9D174D', color: '#FFFFFF' }}
+        >
+          <span
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+            style={{ backgroundColor: 'rgba(255,255,255,0.16)', color: '#FFFFFF' }}
+          >
+            <RotateCcw className="h-6 w-6" />
+          </span>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-base font-bold">امتحان أخطائي السابقة</span>
+              <span
+                className="rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums shrink-0"
+                style={{ backgroundColor: 'rgba(255,255,255,0.2)', color: '#FFFFFF' }}
+              >
+                {mistakeQuestions.length}
+              </span>
+            </div>
+            <p className="text-xs" style={{ color: 'rgba(255,255,255,0.84)' }}>
+              {mistakeQuestions.length > 0
+                ? 'اضغط لمراجعة أخطائك أو بدء جولة تركيز عليها فوراً.'
+                : 'لا توجد أخطاء مسجّلة حالياً'}
+            </p>
+          </div>
+        </button>
+
         <button
           type="button"
           onClick={() => setMode('single_picker')}
@@ -1395,11 +1592,11 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
             setMode('setup');
           }}
           className="w-full flex items-center gap-4 rounded-2xl border p-5 text-start transition-opacity hover:opacity-90"
-          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--brand-soft-border)' }}
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
           <span
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white"
-            style={{ backgroundColor: 'var(--brand)' }}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+            style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
           >
             <Layers className="h-6 w-6" />
           </span>
@@ -1411,22 +1608,6 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
           </div>
         </button>
       </div>
-
-      {/* Compact 4th Card: Previous Mistakes */}
-      <button
-        type="button"
-        onClick={() => setMode('mistakes_drawer')}
-        className="w-full flex items-center justify-between rounded-2xl border px-4 py-3.5 text-start transition-opacity hover:opacity-90"
-        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
-        <span className="inline-flex items-center gap-2.5 text-sm font-bold">
-          <RotateCcw className="h-4 w-4" style={{ color: 'var(--danger)' }} />
-          <span>امتحان أخطائي السابقة ({mistakeQuestions.length} سؤالاً)</span>
-        </span>
-        <span className="text-xs font-semibold" style={{ color: 'var(--accent-text)' }}>
-          فتح
-        </span>
-      </button>
 
       {/* Local Round History */}
       {history.length > 0 && (

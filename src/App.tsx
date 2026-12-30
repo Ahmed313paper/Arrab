@@ -172,6 +172,7 @@ export default function App() {
   const lastBackPress = useRef<number>(0);
   const mainRef = useRef<HTMLElement | null>(null);
   const startQuizNextRef = useRef(false);
+  const sixthBackHandlerRef = useRef<(() => boolean) | null>(null);
 
   // Reset scroll position and ensure body overflow never gets stuck on tab/overlay change
   useEffect(() => {
@@ -587,6 +588,11 @@ export default function App() {
 
   // Hierarchical Back Guard (MIRVA Rule 3 & v2.0 back-stack)
   const handleHierarchicalBack = useCallback((): boolean => {
+    // Priority 1: Live ref back-handler for Sixth Scientific Portal (Exam Canvas exit modal, Filter Sheet, Curriculum detail)
+    if (tab === 'sixth' && sixthBackHandlerRef.current && sixthBackHandlerRef.current()) {
+      return true;
+    }
+
     const action = resolveBackStep({
       hasConfirm: Boolean(confirmAction),
       hasDownload: downloadOpen,
@@ -1446,6 +1452,9 @@ export default function App() {
           <SixthScientificView
             onExit={() => setTab('home')}
             onCopy={(t) => void handleCopy(t)}
+            onRegisterBackHandler={(fn) => {
+              sixthBackHandlerRef.current = fn;
+            }}
           />
         ) : (
           <LexiconView
