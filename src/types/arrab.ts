@@ -21,7 +21,39 @@ export type ThemeMode = 'system' | 'light' | 'dark' | 'oled';
 export type LangMode = 'ar' | 'en';
 export type ReadingFont = 'amiri' | 'naskh' | 'sans';
 export type CardDepth = 'concise' | 'full';
-export type RootTab = 'home' | 'library' | 'grammar' | 'lexicon';
+export type RootTab = 'home' | 'library' | 'grammar' | 'lexicon' | 'sixth';
+
+export type SixthStyleType =
+  | 'istifham'
+  | 'nafi'
+  | 'taqdim'
+  | 'tawkid'
+  | 'nida'
+  | 'taajjub'
+  | 'madh_dham'
+  | 'ard_tahdid'
+  | 'tamanni_tarajji'
+  | 'tahdhir_ighra'
+  | 'general';
+
+export type HamzaProperty =
+  | 'tasawwur_am'
+  | 'negation'
+  | 'precedes_atf'
+  | 'omitted_takhfif'
+  | 'condition'
+  | 'inna';
+
+export interface AmbiguityChoice {
+  label: string;
+  voweledForm: string;
+  hint: string;
+}
+
+export interface MinimalPairHint {
+  twin: string;
+  difference: string;
+}
 export type SettingsSubPage =
   | 'root'
   | 'general'
@@ -104,6 +136,16 @@ export interface GrammarEntry {
   sentences: SentenceAnalysis[];
   dependencies?: DependencyLink[];
   alternateAnalysis?: AlternativeAnalysis;
+  // Phase 8.0 optional Sixth Scientific extensions (strictly backwards-compatible)
+  styleType?: SixthStyleType;
+  subStyle?: 'tasdiq' | 'tasawwur' | 'majazi_nafi' | 'majazi_taajjub' | string;
+  hamzaProperties?: HamzaProperty[];
+  dualCase?: string;
+  ministerialReason?: string;
+  validAlternatives?: string[];
+  ambiguityChoices?: AmbiguityChoice[];
+  minimalPairHint?: MinimalPairHint;
+  overlappingStyles?: string[];
   createdAt: string;
   updatedAt: string;
 }

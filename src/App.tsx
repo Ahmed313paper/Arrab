@@ -5,6 +5,7 @@ import {
   Library,
   GraduationCap,
   BookA,
+  Sparkles,
   Settings,
   WifiOff,
   ArrowLeft,
@@ -78,6 +79,7 @@ import { SingleWordPanel } from './components/SingleWordPanel';
 import { LibraryView, type LibrarySubView } from './components/LibraryView';
 import { GrammarView } from './components/GrammarView';
 import { LexiconView } from './components/LexiconView';
+import { SixthScientificView, SIXTH_TAB_LABEL } from './components/SixthScientificView';
 import { SettingsView } from './components/SettingsView';
 import { GRAMMAR_LESSON_MAP } from './data/grammarGuide';
 import { resolveBackStep } from './lib/navigationBack';
@@ -969,6 +971,7 @@ export default function App() {
     { id: 'library', label: s.nav.library, icon: Library },
     { id: 'grammar', label: s.nav.grammar, icon: GraduationCap },
     { id: 'lexicon', label: s.nav.lexicon, icon: BookA },
+    { id: 'sixth', label: lang === 'ar' ? SIXTH_TAB_LABEL : s.nav.sixth, icon: Sparkles },
   ];
 
   const settingsSubTitles: Record<Exclude<SettingsSubPage, 'root'>, string> = {
@@ -1021,6 +1024,7 @@ export default function App() {
     keyboardOpen ||
     mobileSheetOpen ||
     settingsOpen ||
+    tab === 'sixth' ||
     Boolean(focusedHeader) ||
     overlay.type !== 'none';
 
@@ -1421,6 +1425,11 @@ export default function App() {
               startQuizNextRef.current = Boolean(startQuiz);
               handleAnalyze(sentence, 'prose');
             }}
+          />
+        ) : tab === 'sixth' ? (
+          <SixthScientificView
+            onExit={() => setTab('home')}
+            onCopy={(t) => void handleCopy(t)}
           />
         ) : (
           <LexiconView

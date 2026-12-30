@@ -14,7 +14,8 @@
     "eval:dev": "tsx benchmark/run_eval_loop.mjs --split=dev",
     "eval:holdout": "tsx benchmark/run_eval_loop.mjs --split=holdout",
     "eval:bugs": "tsx benchmark/run_eval_loop.mjs --split=real_bugs",
-    "eval:export-jsonl": "tsx benchmark/run_eval_loop.mjs --split=dev --export-jsonl"
+    "eval:export-jsonl": "tsx benchmark/run_eval_loop.mjs --split=dev --export-jsonl",
+    "eval:sixth": "tsx benchmark/run_eval_sixth.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.2",

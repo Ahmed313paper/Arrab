@@ -1,0 +1,12 @@
+[
+  { "id": "H01", "pairId": null, "diacritized": true, "sentence": "أَلَمْ نَشْرَحْ لَكَ صَدْرَكَ", "target": "أ", "goldType": "تصديق", "goldRole": "تصديق", "reason": "خصيصة: دخول الهمزة على الجملة المنفية", "notes": "لا يجوز هل" },
+  { "id": "H02", "pairId": null, "diacritized": false, "sentence": "طربت وما شوقا إلى البيض أطرب ولا لعبا مني وذو الشيب يلعب", "target": "(أ) محذوفة", "goldType": "تصديق", "goldRole": "تصديق", "reason": "خصيصة: حذفت الهمزة للتخفيف ولا يجوز هل", "notes": "أذو الشيب" },
+  { "id": "H03", "pairId": null, "diacritized": true, "sentence": "وَمَا تِلْكَ بِيَمِينِكَ يَا مُوسَى", "target": "مَا", "goldType": "تصور", "goldRole": "مبتدأ أو خبر مقدم جوازاً", "reason": "تلاه اسم معرفة", "notes": "تلك اسم إشارة" },
+  { "id": "H04", "pairId": null, "diacritized": false, "sentence": "قل من رب السماوات والأرض", "target": "من", "goldType": "تصور", "goldRole": "مبتدأ أو خبر مقدم جوازاً", "reason": "تلاه اسم معرفة (معرف بالإضافة)", "notes": "رب السماوات" },
+  { "id": "H05", "pairId": null, "diacritized": false, "sentence": "رأي من ناقشت", "target": "من", "goldType": "تصور", "goldRole": "مضاف إليه مجرور", "reason": "سبق باسم نكرة مضاف", "notes": "في محل جر بالإضافة" },
+  { "id": "H06", "pairId": null, "diacritized": false, "sentence": "إلى أين مرمى قصدها وسراها", "target": "أين", "goldType": "تصور", "goldRole": "مجرور بحرف الجر", "reason": "سبق بحرف الجر إلى", "notes": "في محل جر" },
+  { "id": "H07", "pairId": null, "diacritized": true, "sentence": "قَالَ رَبِّ أَنَّى يَكُونُ لِي غُلَامٌ", "target": "أنَّى", "goldType": "تصور", "goldRole": "حال", "reason": "دلالة حال + تلاه فعل ناقص استوفى خبره", "notes": "في محل نصب" },
+  { "id": "H08", "pairId": null, "diacritized": false, "sentence": "فكم سعيا سعيت وأنت كفء", "target": "كم", "goldType": "تصور", "goldRole": "مفعول مطلق نائب عن المصدر", "reason": "كم استفهامية تمييزها مصدر من لفظ الفعل", "notes": "دلالة حدث" },
+  { "id": "H09", "pairId": null, "diacritized": true, "sentence": "لَعَلِمْتَ أَيُّ دَمٍ بِحُبِّكَ يُهْدَرُ", "target": "أيُّ", "goldType": "تصور", "goldRole": "مبتدأ", "reason": "تلاه فعل مبني للمجهول", "notes": "معرب بالضمة" },
+  { "id": "H10", "pairId": null, "diacritized": false, "sentence": "عجبا كيف بات يرضيه فتات الطريق", "target": "كيف", "goldType": "مجازي", "goldRole": "حال", "reason": "تلاه فعل ناقص استوفى خبره", "notes": "مجازي: تعجب" }
+]

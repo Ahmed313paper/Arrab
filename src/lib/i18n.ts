@@ -9,6 +9,7 @@ const AR = {
     library: 'المكتبة',
     grammar: 'القواعد',
     lexicon: 'المُعجَم',
+    sixth: 'السادس',
     settings: 'الإعدادات',
   },
   home: {
@@ -246,6 +247,7 @@ const EN: typeof AR = {
     library: 'Library',
     grammar: 'Grammar',
     lexicon: 'Lexicon',
+    sixth: '6th Sci',
     settings: 'Settings',
   },
   home: {

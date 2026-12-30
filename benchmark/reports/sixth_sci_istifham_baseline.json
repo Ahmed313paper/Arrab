@@ -1,0 +1,76 @@
+{
+  "timestamp": "2026-12-30T13:50:20.637Z",
+  "gitSha": "61a9d8f",
+  "mode": "v7_baseline",
+  "splits": {
+    "dev": {
+      "metrics": {
+        "split": "dev",
+        "total": 36,
+        "overallPct": 0,
+        "rolePct": 0,
+        "caseSignPct": 0,
+        "reasonPct": 0,
+        "typePct": 0,
+        "minimalPairsPassed": 0,
+        "minimalPairsTotal": 7,
+        "minimalPairsPct": 0,
+        "hardContradictions": 0,
+        "highConfPrecisionPct": 0,
+        "highConfTotal": 1,
+        "diacTotal": 24,
+        "diacPct": 0,
+        "strippedPct": 0,
+        "diacriticsGapPct": 0
+      },
+      "clusters": [
+        {
+          "cluster": "missing_sixth_engine",
+          "count": 36
+        }
+      ]
+    },
+    "val": {
+      "metrics": {
+        "split": "val",
+        "total": 10,
+        "overallPct": 0,
+        "rolePct": 10,
+        "caseSignPct": 10,
+        "reasonPct": 0,
+        "typePct": 0,
+        "minimalPairsPassed": 0,
+        "minimalPairsTotal": 0,
+        "minimalPairsPct": 0,
+        "hardContradictions": 0,
+        "highConfPrecisionPct": 0,
+        "highConfTotal": 0,
+        "diacTotal": 5,
+        "diacPct": 0,
+        "strippedPct": 0,
+        "diacriticsGapPct": 0
+      }
+    },
+    "holdout": {
+      "metrics": {
+        "split": "holdout",
+        "total": 10,
+        "overallPct": 0,
+        "rolePct": 0,
+        "caseSignPct": 0,
+        "reasonPct": 0,
+        "typePct": 0,
+        "minimalPairsPassed": 0,
+        "minimalPairsTotal": 0,
+        "minimalPairsPct": 0,
+        "hardContradictions": 0,
+        "highConfPrecisionPct": 0,
+        "highConfTotal": 1,
+        "diacTotal": 4,
+        "diacPct": 0,
+        "strippedPct": 0,
+        "diacriticsGapPct": 0
+      }
+    }
+  }
+}

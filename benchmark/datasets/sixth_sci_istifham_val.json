@@ -1,0 +1,12 @@
+[
+  { "id": "V01", "pairId": null, "diacritized": true, "sentence": "أَتَدْرُونَ مَنْ خَيْرُكُمْ عِندَ اللَّهِ", "target": "أ / مَنْ", "goldType": "تصديق", "goldRole": "مبتدأ أو خبر مقدم جوازاً", "reason": "تلاه اسم معرفة", "notes": "تصديق (أ) + تصور (مَن)" },
+  { "id": "V02", "pairId": null, "diacritized": true, "sentence": "أَيَدْرِي الرَّبْعُ أَيَّ دَمٍ أَرَاقَا", "target": "أ / أيَّ", "goldType": "تصديق", "goldRole": "مفعول به مقدم وجوباً", "reason": "تلاه فعل متعدٍ لم يستوفِ مفعوله", "notes": "تصديق (أ) + تصور (أيّ)" },
+  { "id": "V03", "pairId": null, "diacritized": true, "sentence": "وَلَئِنْ سَأَلْتَهُمْ مَنْ خَلَقَهُمْ", "target": "مَنْ", "goldType": "تصور", "goldRole": "مبتدأ", "reason": "تلاه فعل متعدٍ استوفى مفعوله", "notes": "ضمير متصل مفعول به" },
+  { "id": "V04", "pairId": null, "diacritized": false, "sentence": "ما لي لا أرى الهدهد", "target": "ما", "goldType": "تصور", "goldRole": "مبتدأ", "reason": "تلاه شبه جملة", "notes": "في محل رفع" },
+  { "id": "V05", "pairId": null, "diacritized": false, "sentence": "حتام لا نلتقي على دعة", "target": "ما (حتام)", "goldType": "تصور", "goldRole": "مجرور بحرف الجر", "reason": "سبق بحرف الجر حتى وحذفت ألفه للتخفيف", "notes": "في محل جر" },
+  { "id": "V06", "pairId": null, "diacritized": false, "sentence": "تسائل أين صارت دار ليلى", "target": "أين", "goldType": "تصور", "goldRole": "خبر مقدم للفعل الناقص", "reason": "تلاه فعل ناقص لم يستوفِ خبره", "notes": "في محل نصب" },
+  { "id": "V07", "pairId": null, "diacritized": false, "sentence": "سل الربع أنى يممت أم سالم", "target": "أنى", "goldType": "تصور", "goldRole": "مفعول فيه ظرف مكان", "reason": "دلالة مكان + تلاه فعل تام", "notes": "في محل نصب" },
+  { "id": "V08", "pairId": null, "diacritized": true, "sentence": "فَأَيُّ يَدٍ فِي المَحْلِ مُدَّتْ", "target": "أيُّ", "goldType": "تصور", "goldRole": "مبتدأ", "reason": "تلاه فعل مبني للمجهول", "notes": "مضاعف مبني للمجهول" },
+  { "id": "V09", "pairId": null, "diacritized": true, "sentence": "أَيُّ الْفَرِيقَيْنِ خَيْرٌ مَّقَامًا وَكَمْ أَهْلَكْنَا قَبْلَهُم مِّن قَرْنٍ", "target": "أيُّ / كَمْ", "goldType": "تصور", "goldRole": "مبتدأ", "reason": "تلاه اسم نكرة", "notes": "أيّ مبتدأ؛ كم خبرية مفعول به" },
+  { "id": "V10", "pairId": null, "diacritized": false, "sentence": "هل يشفي من الموت الدواء", "target": "هل", "goldType": "مجازي", "goldRole": "مجازي (نفي ضمني)", "reason": "خرج لغرض النفي الضمني (يصح وضع لا)", "notes": "يصح وضع لا" }
+]
