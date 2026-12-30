@@ -30,8 +30,10 @@ import { resolveBackStep } from './navigationBack';
 import { routeInput } from './router';
 import { VERIFIED_CORPUS_SEED } from '../data/corpusSeed';
 
-test('v2.6: APP_VERSION is 2.6.0 and distinct verb vs particle visual roles work', () => {
-  assert.equal(APP_VERSION, '2.6.0');
+import { compareSemver, isUpdateNewer } from './updateCheck';
+
+test('v2.6.1: APP_VERSION is 2.6.1 and distinct verb vs particle visual roles work', () => {
+  assert.equal(APP_VERSION, '2.6.1');
   const res = analyzeWithLocalEngine('اغمضتها كي لا تفيض فامطرت');
   const [w1, w2, w3, w4, w5] = res.entry.words;
   assert.equal(resolveVisualRole(w1), 'verb');
@@ -218,4 +220,15 @@ test('v2.0: Hierarchical back-stack unwinds Settings, Grammar Lesson, Surah, and
     resolveBackStep({ ...base, tab: 'lexicon', hasActiveLexiconDetail: true }),
     'close_lexicon_detail'
   );
+});
+
+test('v2.6.1: update semver comparison detects newer releases and clears stale updates', () => {
+  assert.equal(compareSemver('2.7.0', '2.6.1') > 0, true);
+  assert.equal(isUpdateNewer('2.7.0', '2.6.1'), true);
+  assert.equal(isUpdateNewer('2.6.1', '2.6.1'), false);
+  assert.equal(isUpdateNewer('2.6.0', '2.6.1'), false);
+  // Simulate clearing stale availableUpdate once installed version catches up
+  const stale = { version: '2.6.1' };
+  const cleared = isUpdateNewer(stale.version, '2.6.1') ? stale : null;
+  assert.equal(cleared, null);
 });

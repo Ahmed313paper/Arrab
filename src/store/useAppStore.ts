@@ -7,6 +7,7 @@ import type {
   ReadingFont,
   ThemeMode,
 } from '../types/arrab';
+import { isUpdateNewer, type AvailableUpdateInfo } from '../lib/updateCheck';
 
 interface PreferencesState {
   theme: ThemeMode;
@@ -19,6 +20,10 @@ interface PreferencesState {
   showSixthPortal: boolean;
   examHapticEnabled: boolean;
   examToneEnabled: boolean;
+  autoCheckUpdates: boolean;
+  availableUpdate: AvailableUpdateInfo | null;
+  dismissedUpdateVersion: string | null;
+  lastUpdateCheckAt: number | null;
   byok: ByokConfig;
   setTheme: (theme: ThemeMode) => void;
   setLang: (lang: LangMode) => void;
@@ -30,6 +35,11 @@ interface PreferencesState {
   setShowSixthPortal: (show: boolean) => void;
   setExamHapticEnabled: (enabled: boolean) => void;
   setExamToneEnabled: (enabled: boolean) => void;
+  setAutoCheckUpdates: (enabled: boolean) => void;
+  setAvailableUpdate: (info: AvailableUpdateInfo | null) => void;
+  dismissUpdate: (version: string) => void;
+  setLastUpdateCheckAt: (ts: number) => void;
+  clearStaleUpdate: (currentVersion: string) => void;
   updateByok: (patch: Partial<ByokConfig>) => void;
   clearByokKey: () => void;
 }
@@ -55,6 +65,10 @@ export const usePrefsStore = create<PreferencesState>()(
       showSixthPortal: true,
       examHapticEnabled: true,
       examToneEnabled: true,
+      autoCheckUpdates: true,
+      availableUpdate: null,
+      dismissedUpdateVersion: null,
+      lastUpdateCheckAt: null,
       byok: DEFAULT_BYOK,
       setTheme: (theme) => set({ theme }),
       setLang: (lang) => set({ lang }),
@@ -66,6 +80,17 @@ export const usePrefsStore = create<PreferencesState>()(
       setShowSixthPortal: (showSixthPortal) => set({ showSixthPortal }),
       setExamHapticEnabled: (examHapticEnabled) => set({ examHapticEnabled }),
       setExamToneEnabled: (examToneEnabled) => set({ examToneEnabled }),
+      setAutoCheckUpdates: (autoCheckUpdates) => set({ autoCheckUpdates }),
+      setAvailableUpdate: (availableUpdate) => set({ availableUpdate }),
+      dismissUpdate: (version) => set({ dismissedUpdateVersion: version }),
+      setLastUpdateCheckAt: (lastUpdateCheckAt) => set({ lastUpdateCheckAt }),
+      clearStaleUpdate: (currentVersion) =>
+        set((state) => {
+          if (state.availableUpdate && !isUpdateNewer(state.availableUpdate.version, currentVersion)) {
+            return { availableUpdate: null, dismissedUpdateVersion: null };
+          }
+          return state;
+        }),
       updateByok: (patch) =>
         set((state) => ({ byok: { ...state.byok, ...patch } })),
       clearByokKey: () =>

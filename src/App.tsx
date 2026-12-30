@@ -10,7 +10,10 @@ import {
   WifiOff,
   ArrowLeft,
   ArrowRight,
+  X,
 } from 'lucide-react';
+import { App as CapApp } from '@capacitor/app';
+import { checkForUpdates, UPDATE_COOLDOWN_MS } from './lib/updateCheck';
 import type {
   Bookmark,
   CorpusPackMeta,
@@ -65,7 +68,7 @@ import { useBackGuard } from './hooks/useBackGuard';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useStrings } from './lib/i18n';
-import { APP_AR, APP_EN, BRAND_AR, BRAND_EN } from './lib/constants';
+import { APP_AR, APP_EN, APP_VERSION, BRAND_AR, BRAND_EN } from './lib/constants';
 import { ArrabEmblem } from './components/ArrabEmblem';
 import { SplashOverlay } from './components/SplashOverlay';
 import { BottomNav } from './components/BottomNav';
@@ -118,6 +121,10 @@ export default function App() {
     showSixthPortal,
     examHapticEnabled,
     examToneEnabled,
+    autoCheckUpdates,
+    availableUpdate,
+    dismissedUpdateVersion,
+    lastUpdateCheckAt,
     byok,
     setTheme,
     setLang,
@@ -129,6 +136,10 @@ export default function App() {
     setShowSixthPortal,
     setExamHapticEnabled,
     setExamToneEnabled,
+    setAvailableUpdate,
+    dismissUpdate,
+    setLastUpdateCheckAt,
+    clearStaleUpdate,
     updateByok,
     clearByokKey,
   } = usePrefsStore();
@@ -265,6 +276,58 @@ export default function App() {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  // Auto-clear stale update notice after installing a new version + silent background auto-check
+  useEffect(() => {
+    clearStaleUpdate(APP_VERSION);
+  }, [clearStaleUpdate]);
+
+  const runSilentUpdateCheck = useCallback(async () => {
+    const state = usePrefsStore.getState();
+    if (!state.autoCheckUpdates) return;
+    const now = Date.now();
+    if (state.lastUpdateCheckAt && now - state.lastUpdateCheckAt < UPDATE_COOLDOWN_MS) {
+      return;
+    }
+    const res = await checkForUpdates(false);
+    if (res.error) return; // Completely silent offline/failure
+    setLastUpdateCheckAt(res.checkedAt);
+    if (res.hasUpdate && res.latestVersion) {
+      setAvailableUpdate({
+        version: res.latestVersion,
+        tagName: res.tagName || `arrab-v${res.latestVersion}`,
+        downloadUrl: res.downloadUrl || null,
+        releaseUrl: res.releaseUrl || null,
+        releaseNotes: res.releaseNotes || null,
+        checkedAt: res.checkedAt,
+      });
+    } else {
+      setAvailableUpdate(null);
+    }
+  }, [setAvailableUpdate, setLastUpdateCheckAt]);
+
+  useEffect(() => {
+    void runSilentUpdateCheck();
+    const onVis = () => {
+      if (!document.hidden) void runSilentUpdateCheck();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    let removeCap: (() => void) | undefined;
+    if (isNativePlatform()) {
+      const p = CapApp.addListener('appStateChange', (st) => {
+        if (st.isActive) void runSilentUpdateCheck();
+      });
+      removeCap = () => {
+        p.then((h) => h.remove()).catch(() => {});
+      };
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      removeCap?.();
+    };
+  }, [runSilentUpdateCheck]);
 
   // Register Service Worker for offline shell
   useEffect(() => {
@@ -1173,20 +1236,82 @@ export default function App() {
                   setSettingsOpen(true);
                   setSettingsSub('root');
                 }}
-                aria-label={s.nav.settings}
-                title={s.nav.settings}
-                className="flex h-10 w-10 items-center justify-center rounded-full transition-opacity hover:opacity-80"
+                aria-label={
+                  availableUpdate
+                    ? lang === 'ar'
+                      ? 'الإعدادات - يتوفر تحديث جديد'
+                      : 'Settings - Update available'
+                    : s.nav.settings
+                }
+                title={availableUpdate ? (lang === 'ar' ? 'يتوفر تحديث جديد' : 'Update available') : s.nav.settings}
+                className="relative flex h-10 w-10 items-center justify-center rounded-full transition-opacity hover:opacity-80 overflow-visible"
                 style={{
                   color: 'var(--ink-secondary)',
                   backgroundColor: 'transparent',
                 }}
               >
                 <Settings className="h-5 w-5" aria-hidden="true" />
+                {availableUpdate && (
+                  <span
+                    className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2"
+                    style={{ ['--tw-ring-color' as string]: 'var(--surface)' }}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             </div>
           </div>
         </header>
       )}
+
+      {/* Subtle Dismissible In-App Update Banner (never shown in Sixth portal, Settings, or Reader/Bridge) */}
+      {availableUpdate &&
+        dismissedUpdateVersion !== availableUpdate.version &&
+        tab !== 'sixth' &&
+        !settingsOpen &&
+        overlay.type === 'none' && (
+          <div className="shrink-0 px-4 sm:px-6 pt-2.5 z-20">
+            <div
+              className="mx-auto max-w-6xl flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--brand-soft-border)',
+              }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="h-2 w-2 rounded-full bg-red-500 shrink-0" aria-hidden="true" />
+                <span className="font-semibold truncate">
+                  {lang === 'ar'
+                    ? `يتوفر تحديث جديد v${availableUpdate.version}`
+                    : `Update available v${availableUpdate.version}`}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOverlay({ type: 'none' });
+                    setSettingsOpen(true);
+                    setSettingsSub('updates');
+                  }}
+                  className="rounded-lg px-2.5 py-1 text-[11px] font-bold text-white"
+                  style={{ backgroundColor: 'var(--brand)' }}
+                >
+                  {lang === 'ar' ? 'عرض' : 'View'}
+                </button>
+                <button
+                  type="button"
+                  aria-label={lang === 'ar' ? 'إغلاق التنبيه' : 'Dismiss update banner'}
+                  onClick={() => dismissUpdate(availableUpdate.version)}
+                  className="flex h-7 w-7 items-center justify-center rounded-full hover:opacity-80"
+                  style={{ color: 'var(--ink-muted)' }}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       {/* Main Scrollable Content Container */}
       <main

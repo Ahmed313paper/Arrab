@@ -34,8 +34,6 @@ import type {
 import {
   APP_AR,
   APP_EN,
-  APP_PHASE_AR,
-  APP_PHASE_EN,
   APP_VERSION,
   ANDROID_PACKAGE_ID,
   BRAND_AR,
@@ -47,6 +45,7 @@ import {
 import { useStrings } from '../lib/i18n';
 import { testByokConnection } from '../lib/byokClient';
 import { checkForUpdates, type UpdateCheckResult } from '../lib/updateCheck';
+import { usePrefsStore } from '../store/useAppStore';
 import {
   deleteInstalledNeuralPack,
   getInstalledNeuralMeta,
@@ -295,14 +294,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const availableUpdate = usePrefsStore((st) => st.availableUpdate);
+  const autoCheckUpdates = usePrefsStore((st) => st.autoCheckUpdates);
+  const lastUpdateCheckAt = usePrefsStore((st) => st.lastUpdateCheckAt);
+  const setAvailableUpdate = usePrefsStore((st) => st.setAvailableUpdate);
+  const setAutoCheckUpdates = usePrefsStore((st) => st.setAutoCheckUpdates);
+  const setLastUpdateCheckAt = usePrefsStore((st) => st.setLastUpdateCheckAt);
+
   const handleCheckUpdates = async () => {
     setCheckingUpdates(true);
     try {
       const res = await checkForUpdates(true);
       setUpdateInfo(res);
+      setLastUpdateCheckAt(res.checkedAt);
+      if (res.hasUpdate && res.latestVersion) {
+        setAvailableUpdate({
+          version: res.latestVersion,
+          tagName: res.tagName || `arrab-v${res.latestVersion}`,
+          downloadUrl: res.downloadUrl || null,
+          releaseUrl: res.releaseUrl || null,
+          releaseNotes: res.releaseNotes || null,
+          checkedAt: res.checkedAt,
+        });
+        onToast(
+          lang === 'ar' ? `يتوفر تحديث جديد: v${res.latestVersion}` : `Update available: v${res.latestVersion}`,
+          'ok'
+        );
+      } else if (!res.error) {
+        setAvailableUpdate(null);
+        onToast(lang === 'ar' ? 'التطبيق محدّث على آخر إصدار.' : 'You are up to date.', 'ok');
+      } else {
+        onToast(lang === 'ar' ? 'تعذّر الاتصال بخادم التحديثات.' : 'Could not reach update server.', 'danger');
+      }
     } finally {
       setCheckingUpdates(false);
     }
+  };
+
+  const formatLastCheck = (ts: number | null): string => {
+    if (!ts) return lang === 'ar' ? 'لم يُفحص بعد' : 'Not checked yet';
+    const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+    if (diffMin < 1) return lang === 'ar' ? 'منذ لحظات' : 'just now';
+    if (diffMin < 60) return lang === 'ar' ? `منذ ${diffMin} دقيقة` : `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    return lang === 'ar' ? `منذ ${diffHr} ساعة` : `${diffHr}h ago`;
   };
 
   // Root Settings Hub (MIRVA Rule 4)
@@ -323,7 +358,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       },
       { id: 'data', title: s.settings.data, desc: s.settings.dataDesc, icon: Database },
       { id: 'advanced', title: s.settings.advanced, desc: s.settings.advancedDesc, icon: KeyRound },
-      { id: 'updates', title: s.settings.updates, desc: s.settings.updatesDesc, icon: RefreshCw },
+      {
+        id: 'updates',
+        title: s.settings.updates,
+        desc: availableUpdate
+          ? lang === 'ar'
+            ? `يتوفر تحديث جديد: v${availableUpdate.version}`
+            : `Update available: v${availableUpdate.version}`
+          : s.settings.updatesDesc,
+        icon: RefreshCw,
+      },
       { id: 'about', title: s.settings.about, desc: s.settings.aboutDesc, icon: Info },
     ];
 
@@ -379,8 +423,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-sm font-bold truncate">{card.title}</div>
-                    <div className="mt-0.5 text-xs truncate" style={{ color: 'var(--ink-secondary)' }}>
+                    <div className="text-sm font-bold flex items-center gap-2">
+                      <span className="truncate">{card.title}</span>
+                      {card.id === 'updates' && availableUpdate && (
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-full bg-red-500 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
+                    <div
+                      className="mt-0.5 text-xs truncate"
+                      style={{
+                        color:
+                          card.id === 'updates' && availableUpdate
+                            ? 'var(--accent-text)'
+                            : 'var(--ink-secondary)',
+                      }}
+                    >
                       {card.desc}
                     </div>
                   </div>
@@ -1216,58 +1276,106 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* UPDATES */}
       {subPage === 'updates' && (
         <div
-          className="rounded-xl border p-5 space-y-4"
+          className="rounded-xl border p-5 space-y-5"
           style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
         >
-          <div className="text-sm tabular-nums flex flex-wrap items-center gap-2">
-            <span className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-              {lang === 'ar' ? 'الإصدار الحالي:' : 'Current:'}
-            </span>
-            <span className="font-mono-ltr font-semibold" translate="no">
-              v{APP_VERSION} · Build: {BUILD_SHA}
-            </span>
-            <span
-              className="rounded-md px-2 py-0.5 text-xs font-semibold"
-              style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
-            >
-              {lang === 'ar' ? APP_PHASE_AR : APP_PHASE_EN}
-            </span>
+          <div className="space-y-1">
+            <div className="text-sm tabular-nums flex flex-wrap items-center gap-2">
+              <span className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                {lang === 'ar' ? 'الإصدار الحالي:' : 'Current:'}
+              </span>
+              <span className="font-mono-ltr font-bold" translate="no">
+                v{APP_VERSION} · Build: {BUILD_SHA}
+              </span>
+            </div>
+            <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+              {lang === 'ar' ? `آخر فحص: ${formatLastCheck(lastUpdateCheckAt)}` : `Last checked: ${formatLastCheck(lastUpdateCheckAt)}`}
+            </div>
           </div>
+
+          {/* Immediate Available Update Card (persisted in store — no manual re-check needed!) */}
+          {availableUpdate && (
+            <div
+              className="rounded-2xl border p-4 space-y-3"
+              style={{
+                borderColor: 'var(--brand-soft-border)',
+                backgroundColor: 'var(--brand-soft)',
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-red-500 shrink-0" />
+                <span className="text-sm font-bold" style={{ color: 'var(--accent-text)' }}>
+                  {lang === 'ar'
+                    ? `يتوفر تحديث جديد: v${availableUpdate.version}`
+                    : `Update available: v${availableUpdate.version}`}
+                </span>
+              </div>
+
+              {availableUpdate.releaseNotes && (
+                <p
+                  className="text-xs leading-relaxed whitespace-pre-line rounded-xl p-3"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--ink-secondary)' }}
+                >
+                  {availableUpdate.releaseNotes}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                {(availableUpdate.downloadUrl || availableUpdate.releaseUrl) && (
+                  <a
+                    href={availableUpdate.downloadUrl || availableUpdate.releaseUrl || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: 'var(--brand)' }}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {lang === 'ar'
+                        ? `تنزيل التحديث (v${availableUpdate.version})`
+                        : `Download Update (v${availableUpdate.version})`}
+                    </span>
+                  </a>
+                )}
+                {availableUpdate.releaseUrl && (
+                  <a
+                    href={availableUpdate.releaseUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold hover:opacity-85"
+                    style={{
+                      borderColor: 'var(--border)',
+                      backgroundColor: 'var(--surface)',
+                      color: 'var(--ink)',
+                    }}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{lang === 'ar' ? 'صفحة الإصدار على GitHub' : 'GitHub Release'}</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
           <button
             type="button"
             disabled={checkingUpdates}
             onClick={handleCheckUpdates}
             className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-            style={{ backgroundColor: 'var(--brand)' }}
+            style={{ backgroundColor: availableUpdate ? 'var(--surface-subtle)' : 'var(--brand)', color: availableUpdate ? 'var(--ink)' : '#FFFFFF' }}
           >
             <RefreshCw className={`h-4 w-4 ${checkingUpdates ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{checkingUpdates ? s.settings.checking : s.settings.checkUpdatesBtn}</span>
           </button>
 
-          {updateInfo && (
+          {updateInfo && !availableUpdate && (
             <div
               className="rounded-lg border p-3 text-xs space-y-1"
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
             >
               {updateInfo.error ? (
-                <div style={{ color: 'var(--ink-secondary)' }} className="font-mono-ltr">
-                  {updateInfo.error}
-                </div>
-              ) : updateInfo.hasUpdate ? (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span style={{ color: 'var(--accent-text)' }} className="font-semibold">
-                    {s.settings.updateAvailable} v{updateInfo.latestVersion}
-                  </span>
-                  {updateInfo.releaseUrl && (
-                    <a
-                      href={updateInfo.releaseUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline font-semibold"
-                    >
-                      GitHub
-                    </a>
-                  )}
+                <div style={{ color: 'var(--ink-secondary)' }}>
+                  {lang === 'ar' ? 'تعذّر الاتصال بخادم التحديثات حالياً.' : updateInfo.error}
                 </div>
               ) : (
                 <div style={{ color: 'var(--ok)' }} className="font-semibold">
@@ -1276,6 +1384,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
           )}
+
+          {/* Auto-check toggle */}
+          <label
+            className="flex items-start justify-between gap-4 border-t pt-4 cursor-pointer"
+            style={{ borderColor: 'var(--border)' }}
+          >
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-sm font-semibold">
+                {lang === 'ar' ? 'الفحص التلقائي عن التحديثات' : 'Automatically check for updates'}
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                {lang === 'ar'
+                  ? 'يفحص بصمت كل 6 ساعات عند فتح التطبيق أو العودة إليه دون أي إزعاج.'
+                  : 'Silently checks every 6 hours on launch or resume.'}
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={autoCheckUpdates}
+              onChange={(e) => setAutoCheckUpdates(e.target.checked)}
+              className="h-5 w-5 mt-0.5 accent-[#9D174D] shrink-0"
+            />
+          </label>
         </div>
       )}
 
