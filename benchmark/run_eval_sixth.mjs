@@ -314,6 +314,55 @@ function printSplit(title, res, hideSentences = false, reveal = false) {
   }
 }
 
+// Dynamically load Phase 8.2 Nafi engine if present
+let analyzeNafi = null;
+const nafiModulePath = path.join(__dirname, '..', 'src', 'lib', 'engine', 'sixth', 'nafiEngine.ts');
+if (fs.existsSync(nafiModulePath)) {
+  const mod = await import('../src/lib/engine/sixth/nafiEngine.ts');
+  analyzeNafi = mod.analyzeNafi;
+}
+
+function evaluateNafiDev() {
+  const nafiPath = path.join(DATASETS_DIR, 'sixth_sci_nafi_dev.json');
+  if (!analyzeNafi || !fs.existsSync(nafiPath)) return null;
+  const items = JSON.parse(fs.readFileSync(nafiPath, 'utf8'));
+  let overallHits = 0;
+  let reasonHits = 0;
+  let hardContradictions = 0;
+  const pairMap = new Map();
+  const fails = [];
+
+  for (const item of items) {
+    const out = analyzeNafi(item.sentence);
+    const ok = out.subStyle === item.goldRole;
+    const rOk = Boolean(out.ministerialReason && out.ministerialReason.length >= 6);
+    if (ok) overallHits++;
+    if (ok && rOk) reasonHits++;
+    if (item.pairId) {
+      if (!pairMap.has(item.pairId)) pairMap.set(item.pairId, { total: 0, passed: 0 });
+      const p = pairMap.get(item.pairId);
+      p.total++;
+      if (ok) p.passed++;
+    }
+    if (!ok) {
+      fails.push({ id: item.id, sentence: item.sentence, gold: item.goldRole, got: out.subStyle });
+    }
+  }
+  const pct = (n, d) => (d > 0 ? Number(((n / d) * 100).toFixed(2)) : 0);
+  const pairsTotal = pairMap.size;
+  const pairsPassed = Array.from(pairMap.values()).filter((p) => p.passed === p.total).length;
+  return {
+    total: items.length,
+    overallPct: pct(overallHits, items.length),
+    reasonPct: pct(reasonHits, items.length),
+    minimalPairsPassed: pairsPassed,
+    minimalPairsTotal: pairsTotal,
+    minimalPairsPct: pct(pairsPassed, pairsTotal),
+    hardContradictions,
+    fails,
+  };
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const modeName = analyzeIstifham ? 'phase8.1_istifham_engine' : 'v7_baseline';
@@ -335,6 +384,20 @@ function main() {
   printSplit('SIXTH DEV', dev, false);
   printSplit('SIXTH VAL (metrics only)', val, true);
   printSplit('SIXTH HOLDOUT (locked aggregate only)', holdout, true, opts.reveal);
+
+  const nafiRes = evaluateNafiDev();
+  if (nafiRes) {
+    console.log(`\n=== SIXTH NAFI DEV (${nafiRes.total} items) ===`);
+    console.log(
+      `  Overall: ${nafiRes.overallPct}% | Reason: ${nafiRes.reasonPct}% | Minimal Pairs: ${nafiRes.minimalPairsPassed}/${nafiRes.minimalPairsTotal} (${nafiRes.minimalPairsPct}%) | Hard Contradictions: ${nafiRes.hardContradictions}`
+    );
+    if (nafiRes.fails.length > 0) {
+      console.log('  Failing items:');
+      for (const f of nafiRes.fails) {
+        console.log(`    [${f.id}] ${f.sentence} | gold=${f.gold} | got=${f.got}`);
+      }
+    }
+  }
 
   if (opts.saveBaseline) {
     const snap = {

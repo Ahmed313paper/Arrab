@@ -19,12 +19,17 @@ import {
   X,
 } from 'lucide-react';
 import { analyzeIstifham, type IstifhamAnalysisResult } from '../lib/engine/sixth/istifhamEngine';
+import { analyzeNafi, hasNafiCue, type NafiAnalysisResult } from '../lib/engine/sixth/nafiEngine';
 import istifhamBankRaw from '../data/sixth/istifhamBank.json';
+import nafiBankRaw from '../data/sixth/nafiBank.json';
 
 export const SIXTH_PORTAL_TITLE = 'بوابة السادس العلمي';
 export const SIXTH_TAB_LABEL = 'السادس';
 
 type SixthStation = 'parser' | 'curriculum' | 'pairs' | 'recall' | 'mistakes';
+
+type BankTopic = 'istifham' | 'nafi';
+type ParserTopic = 'auto' | 'istifham' | 'nafi';
 
 interface BankQuestion {
   id: string;
@@ -33,9 +38,12 @@ interface BankQuestion {
   text: string;
   question: string;
   answer: string;
+  topic?: BankTopic;
 }
 
-const BANK_QUESTIONS = istifhamBankRaw as BankQuestion[];
+const ISTIFHAM_QUESTIONS: BankQuestion[] = (istifhamBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'istifham' }));
+const NAFI_QUESTIONS: BankQuestion[] = (nafiBankRaw as BankQuestion[]).map((q) => ({ ...q, topic: 'nafi' }));
+const ALL_BANK_QUESTIONS: BankQuestion[] = [...ISTIFHAM_QUESTIONS, ...NAFI_QUESTIONS];
 const PAGE_SIZE = 20;
 
 function normalizeForSearch(s: string): string {
@@ -80,7 +88,7 @@ function saveRecallState(state: RecallState): void {
 
 const CURRICULUM_TOPICS_2026: Array<{ id: string; title: string; active: boolean }> = [
   { id: 'istifham', title: 'الاستفهام', active: true },
-  { id: 'nafi', title: 'النفي', active: false },
+  { id: 'nafi', title: 'النفي', active: true },
   { id: 'taqdim', title: 'التقديم والتأخير', active: false },
   { id: 'tawkid', title: 'التوكيد', active: false },
   { id: 'nida', title: 'النداء', active: false },
@@ -93,6 +101,7 @@ const CURRICULUM_TOPICS_2026: Array<{ id: string; title: string; active: boolean
 
 const MINIMAL_PAIRS: Array<{
   id: string;
+  topic?: BankTopic;
   title: string;
   leftText: string;
   leftLabel: string;
@@ -163,6 +172,7 @@ const MINIMAL_PAIRS: Array<{
   },
   {
     id: 'mp_kam',
+    topic: 'istifham' as BankTopic,
     title: 'كم الاستفهامية vs كم الخبرية',
     leftText: 'كم كتاباً قرأتَ؟',
     leftLabel: 'كم استفهامية (تمييز مفرد منصوب)',
@@ -171,9 +181,75 @@ const MINIMAL_PAIRS: Array<{
     rightLabel: 'كم خبرية (تمييز مجرور)',
     rightReason: 'تدل على الكثرة وتمييزها مجرور بالإضافة أو «مِن».',
   },
+  {
+    id: 'mp_nafi_lamma',
+    topic: 'nafi' as BankTopic,
+    title: 'لمّا النافية الجازمة vs لمّا الحينية',
+    leftText: 'بَل لَّمَّا يَذُوقُوا عَذَابِ',
+    leftLabel: 'نافية جازمة (مضارع)',
+    leftReason: 'دخلت على مضارع فتقلبه للماضي المتصل بالحاضر.',
+    rightText: 'لَمّا جاءَ الطالبُ أكرمتُه',
+    rightLabel: 'حينية شرطية (ماضٍ)',
+    rightReason: 'دخلت على فعل ماضٍ فهي بمعنى «حين» وليست نافية.',
+  },
+  {
+    id: 'mp_nafi_la_types',
+    topic: 'nafi' as BankTopic,
+    title: 'لا المعترضة vs الزائدة للتوكيد vs العاطفة',
+    leftText: 'ما طلبتُ السوءَ ولا الكذبَ',
+    leftLabel: 'زائدة للتوكيد',
+    leftReason: 'سُبقت بنفي واقترنت بالواو وتلاها مفرد.',
+    rightText: 'أحبُّ الصدقَ لا الكذبَ',
+    rightLabel: 'عاطفة',
+    rightReason: 'سُبقت بمثبت بلا واو؛ وتثبت الحكم لما قبلها.',
+  },
+  {
+    id: 'mp_nafi_la_jins',
+    topic: 'nafi' as BankTopic,
+    title: 'لا النافية للجنس (مفرد vs شبيه بالمضاف vs مهملة)',
+    leftText: 'لَا رَيْبَ فِيهِ',
+    leftLabel: 'مفرد مبني على الفتح',
+    leftReason: 'اسمها نكرة مفرد مبني والخبر محذوف جوازاً (موجود).',
+    rightText: 'لا الخيرُ مكتملٌ ولا الشرُّ',
+    rightLabel: 'مهملة (معرفة)',
+    rightReason: 'دخلت على اسم معرفة فأُهملت ووجب تكرارها.',
+  },
+  {
+    id: 'mp_nafi_ghayr',
+    topic: 'nafi' as BankTopic,
+    title: 'غير (اسم نفي) vs غير (اسم استثناء)',
+    leftText: 'هذه مناقشةٌ غيرُ علميةٍ',
+    leftLabel: 'اسم نفي',
+    leftReason: 'لا يصح استبدالها بـ (إلّا)؛ تُعرب حسب موقعها.',
+    rightText: 'لا تناقش غيرَ العقلاء',
+    rightLabel: 'اسم استثناء',
+    rightReason: 'تصح بمعنى (إلّا) لإخراج ما بعدها من الحكم.',
+  },
+  {
+    id: 'mp_nafi_ma',
+    topic: 'nafi' as BankTopic,
+    title: 'ما الحجازية vs ما المهملة',
+    leftText: 'مَا هَٰذَا بَشَرًا',
+    leftLabel: 'حجازية (عاملة عمل ليس)',
+    leftReason: 'تقدّم اسمها ولم ينتقض نفيها بـ (إلّا).',
+    rightText: 'وَمَا مُحَمَّدٌ إِلَّا رَسُولٌ',
+    rightLabel: 'مهملة (انتقاض بـ إلّا)',
+    rightReason: 'أُهملت لانتقاض نفيها بـ (إلّا) فارتفع الخبر.',
+  },
+  {
+    id: 'mp_nafi_lam',
+    topic: 'nafi' as BankTopic,
+    title: 'لام الجحود vs لام التوكيد المزحلقة',
+    leftText: 'وَمَا كَانَ اللَّهُ لِيُضِيعَ إِيمَانَكُمْ',
+    leftLabel: 'لام الجحود (توكيد النفي)',
+    leftReason: 'مكسورة بعد كون منفي، وخبر كان محذوف «مريداً».',
+    rightText: 'إِنَّ اللَّهَ بِالنَّاسِ لَرَءُوفٌ',
+    rightLabel: 'لام التوكيد المزحلقة',
+    rightReason: 'مفتوحة في جملة (إنّ) المثبتة وليست لتوكيد النفي.',
+  },
 ];
 
-const RECALL_TOPICS = [
+const ISTIFHAM_RECALL_TOPICS = [
   'الكل',
   'تصديق وتصور',
   'خصائص الهمزة',
@@ -183,6 +259,18 @@ const RECALL_TOPICS = [
   'الأسماء مجتمعة',
   'الصياغة',
   'المجازي',
+];
+
+const NAFI_RECALL_TOPICS = [
+  'الكل',
+  'غير',
+  'ليس',
+  'لاتَ',
+  'لم ولمّا ولن ولام الجحود',
+  'أنواع ما',
+  'أنواع إنْ',
+  'أنواع لا',
+  'النفي الضمني والفروق',
 ];
 
 interface SixthScientificViewProps {
@@ -199,9 +287,18 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
 
   // Station 1 — Instant Parser state
   const [inputText, setInputText] = useState('');
+  const [parserTopic, setParserTopic] = useState<ParserTopic>('auto');
   const [parsed, setParsed] = useState<IstifhamAnalysisResult | null>(null);
+  const [parsedNafi, setParsedNafi] = useState<NafiAnalysisResult | null>(null);
+
+  // Station 2 — Curriculum topic switcher
+  const [curriculumTopic, setCurriculumTopic] = useState<BankTopic>('istifham');
+
+  // Station 3 — Pairs filter
+  const [pairsFilter, setPairsFilter] = useState<'all' | BankTopic>('all');
 
   // Station 4/5 — Active Recall & Mistakes state
+  const [bankTopic, setBankTopic] = useState<BankTopic>('istifham');
   const [recall, setRecall] = useState<RecallState>(() => loadRecallState());
   const [topicFilter, setTopicFilter] = useState<string>('الكل');
   const [recallSearch, setRecallSearch] = useState<string>('');
@@ -220,34 +317,58 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
     saveRecallState(next);
   };
 
-  const runParse = (overrideText?: string) => {
+  const resolveParserTopic = (text: string, mode: ParserTopic): BankTopic => {
+    if (mode !== 'auto') return mode;
+    const hasQ = text.includes('؟') || /(^|\s)(هل|أ|كيف|متى|أين|أيان|أنى|ماذا|من ذا|أي)(\s|$)/.test(text);
+    const hasN = hasNafiCue(text);
+    if (hasN && !hasQ) return 'nafi';
+    return 'istifham';
+  };
+
+  const runParse = (overrideText?: string, forceMode?: ParserTopic) => {
     const target = (overrideText ?? inputText).trim();
     if (!target) return;
     if (overrideText !== undefined) setInputText(overrideText);
-    setParsed(analyzeIstifham(target));
+    const mode = resolveParserTopic(target, forceMode ?? parserTopic);
+    if (mode === 'nafi') {
+      const nRes = analyzeNafi(target);
+      setParsedNafi(nRes);
+      setParsed(null);
+    } else {
+      const iRes = analyzeIstifham(target);
+      if (hasNafiCue(target) && !iRes.overlappingStyles.includes('نفي')) {
+        iRes.overlappingStyles = [...iRes.overlappingStyles, 'نفي'];
+      }
+      setParsed(iRes);
+      setParsedNafi(null);
+    }
   };
 
-  const openInParser = (example: string) => {
+  const openInParser = (example: string, mode?: BankTopic) => {
     setStation('parser');
+    if (mode) setParserTopic(mode);
     setInputText(example);
-    setParsed(analyzeIstifham(example));
+    runParse(example, mode ?? parserTopic);
   };
+
+  const activeBank = onlyMistakesQuiz ? ALL_BANK_QUESTIONS : bankTopic === 'nafi' ? NAFI_QUESTIONS : ISTIFHAM_QUESTIONS;
+  const activeSubTopics = bankTopic === 'nafi' ? NAFI_RECALL_TOPICS : ISTIFHAM_RECALL_TOPICS;
 
   // Active Recall filtered deck
   const recallDeck = useMemo(() => {
     const qNorm = normalizeForSearch(recallSearch.trim());
-    return BANK_QUESTIONS.filter((q) => {
+    return activeBank.filter((q) => {
       if (onlyMistakesQuiz && !recall.wrongIds.includes(q.id) && !recall.starredIds.includes(q.id)) {
         return false;
       }
-      if (topicFilter !== 'الكل' && q.category !== topicFilter) return false;
+      if (!onlyMistakesQuiz && topicFilter !== 'الكل' && q.category !== topicFilter) return false;
       if (qNorm) {
         const hay = normalizeForSearch(`${q.text} ${q.question} ${q.years.join(' ')} ${q.category}`);
         if (!hay.includes(qNorm)) return false;
       }
       return true;
     });
-  }, [onlyMistakesQuiz, recall.starredIds, recall.wrongIds, recallSearch, topicFilter]);
+  }, [activeBank, onlyMistakesQuiz, recall.starredIds, recall.wrongIds, recallSearch, topicFilter]);
 
   const visibleDeck = useMemo(() => recallDeck.slice(0, visibleCount), [recallDeck, visibleCount]);
 
@@ -277,12 +398,8 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
 
   const mistakeItems = useMemo(() => {
     const idSet = new Set([...recall.wrongIds, ...recall.starredIds]);
-    return BANK_QUESTIONS.filter((q) => {
-      if (!idSet.has(q.id)) return false;
-      if (topicFilter !== 'الكل' && q.category !== topicFilter) return false;
-      return true;
-    });
-  }, [recall.starredIds, recall.wrongIds, topicFilter]);
+    return ALL_BANK_QUESTIONS.filter((q) => idSet.has(q.id));
+  }, [recall.starredIds, recall.wrongIds]);
 
   const stations: Array<{ id: SixthStation; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'parser', label: 'المحلّل', icon: Sparkles },
@@ -396,9 +513,35 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                 className="rounded-2xl border p-4 space-y-3"
                 style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
               >
-                <label htmlFor="sixth-input" className="text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
-                  الصق سؤالاً وزارياً أو آية أو بيت شعر (يُنظَّف تلقائياً من عبارات «قال تعالى» / «ما إعراب»):
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="sixth-input" className="text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                    الصق سؤالاً وزارياً أو آية أو بيت شعر (يُنظَّف تلقائياً من عبارات «قال تعالى» / «ما إعراب»):
+                  </label>
+                  <div className="flex items-center gap-1">
+                    {([
+                      { id: 'auto', label: 'تلقائي' },
+                      { id: 'istifham', label: 'استفهام' },
+                      { id: 'nafi', label: 'نفي' },
+                    ] as Array<{ id: ParserTopic; label: string }>).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={parserTopic === m.id}
+                        onClick={() => {
+                          setParserTopic(m.id);
+                          if (inputText.trim()) runParse(inputText, m.id);
+                        }}
+                        className="min-h-[30px] rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-opacity"
+                        style={{
+                          backgroundColor: parserTopic === m.id ? 'var(--brand)' : 'var(--surface-subtle)',
+                          color: parserTopic === m.id ? '#FFFFFF' : 'var(--ink-secondary)',
+                        }}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <textarea
                   id="sixth-input"
                   rows={3}
@@ -430,6 +573,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                       onClick={() => {
                         setInputText('');
                         setParsed(null);
+                        setParsedNafi(null);
                       }}
                       className="min-h-[44px] rounded-xl border px-4 py-2 text-xs font-semibold"
                       style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
@@ -441,17 +585,26 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
 
                 {/* Quick sample chips */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {[
-                    'أَتسامحاً تبغي أم تعصّباً',
-                    'يا دار ما فعلت بك الأيام',
-                    'ماذا نؤمل في اليراع',
-                    'أَفَمَن يَمْشِي مُكِبًّا عَلَى وَجْهِهِ أَهْدَى أَمَّن يَمْشِي سَوِيًّا',
-                    'كَيْفَ كَانَ عَاقِبَةُ الْمُفْسِدِينَ',
-                  ].map((ex) => (
+                  {(parserTopic === 'nafi'
+                    ? [
+                        'بَل لَّمَّا يَذُوقُوا عَذَابِ',
+                        'مَا هَٰذَا بَشَرًا',
+                        'وَمَا كَانَ اللَّهُ لِيُضِيعَ إِيمَانَكُمْ',
+                        'فَنَادَوا وَلَاتَ حِينَ مَنَاصٍ',
+                        'لَا رَيْبَ فِيهِ',
+                      ]
+                    : [
+                        'أَتسامحاً تبغي أم تعصّباً',
+                        'يا دار ما فعلت بك الأيام',
+                        'أَوَلَمْ ترَ أن الحوادث أهلكت إرماً',
+                        'مَا هَٰذَا بَشَرًا',
+                        'لَا رَيْبَ فِيهِ',
+                      ]
+                  ).map((ex) => (
                     <button
                       key={ex}
                       type="button"
-                      onClick={() => openInParser(ex)}
+                      onClick={() => openInParser(ex, parserTopic === 'nafi' ? 'nafi' : undefined)}
                       className="min-h-[32px] rounded-full border px-3 py-1 text-xs font-medium hover:opacity-85"
                       style={{
                         borderColor: 'var(--border)',
@@ -647,6 +800,130 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                   )}
                 </div>
               )}
+
+              {/* ── NAFI ANALYSIS RESULT CARD ── */}
+              {parsedNafi && (
+                <div className="space-y-4">
+                  {parsedNafi.removedWrappers.length > 0 && (
+                    <div
+                      className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold"
+                      style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+                    >
+                      <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>تم تنظيف: {parsedNafi.removedWrappers.join(' · ')}</span>
+                    </div>
+                  )}
+
+                  <div
+                    className="rounded-2xl border p-5 space-y-4"
+                    style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
+                      <div className="space-y-1">
+                        <div className="text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
+                          أسلوب النفي · الأداة: <strong style={{ color: 'var(--accent-text)' }}>{parsedNafi.targetTool}</strong>
+                        </div>
+                        <p className="font-reading text-2xl leading-relaxed">{parsedNafi.cleanedText}</p>
+                      </div>
+                      <span
+                        className="rounded-full px-3 py-1 text-xs font-bold shrink-0"
+                        style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+                      >
+                        {parsedNafi.typeLabel}
+                      </span>
+                    </div>
+
+                    {parsedNafi.governedPair && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg)' }}>
+                          <div className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>{parsedNafi.governedPair.firstLabel}</div>
+                          <div className="text-sm font-bold mt-0.5">{parsedNafi.governedPair.firstValue}</div>
+                        </div>
+                        <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg)' }}>
+                          <div className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>{parsedNafi.governedPair.secondLabel}</div>
+                          <div className="text-sm font-bold mt-0.5">{parsedNafi.governedPair.secondValue}</div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5 text-xs">
+                      <div>
+                        <strong style={{ color: 'var(--ink)' }}>الأثر الإعرابي: </strong>
+                        <span style={{ color: 'var(--ink-secondary)' }}>{parsedNafi.morphEffect}</span>
+                      </div>
+                      <div>
+                        <strong style={{ color: 'var(--ink)' }}>الأثر المعنوي: </strong>
+                        <span style={{ color: 'var(--ink-secondary)' }}>{parsedNafi.semanticEffect}</span>
+                      </div>
+                      {parsedNafi.dualCase && (
+                        <div className="font-semibold" style={{ color: 'var(--accent-text)' }}>
+                          الإعراب المزدوج: {parsedNafi.dualCase}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl p-3.5 space-y-1" style={{ backgroundColor: 'var(--brand-soft)' }}>
+                      <div className="text-xs font-bold" style={{ color: 'var(--accent-text)' }}>
+                        السبب الوزاري المعتمد
+                      </div>
+                      <p className="text-sm font-semibold leading-relaxed">{parsedNafi.ministerialReason}</p>
+                    </div>
+
+                    {parsedNafi.validAlternatives.length > 0 && (
+                      <div className="border-t pt-3 space-y-1 text-xs" style={{ borderColor: 'var(--border)' }}>
+                        <div className="font-bold" style={{ color: 'var(--ink-secondary)' }}>التحويل / الإظهار الوزاري:</div>
+                        {parsedNafi.validAlternatives.map((alt, idx) => (
+                          <p key={idx} style={{ color: 'var(--ink-secondary)' }}>• {alt}</p>
+                        ))}
+                      </div>
+                    )}
+
+                    {parsedNafi.overlappingStyles.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <AlertTriangle className="h-3.5 w-3.5" style={{ color: 'var(--warn)' }} aria-hidden="true" />
+                        <span style={{ color: 'var(--ink-secondary)' }}>تداخل أساليب:</span>
+                        {parsedNafi.overlappingStyles.map((st) => (
+                          <span key={st} className="rounded-md px-2 py-0.5 font-semibold" style={{ backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }}>
+                            {st}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onCopy(
+                            `[بلاغ السادس العلمي - النفي]\nالسؤال: ${parsedNafi.cleanedText}\nالنوع: ${parsedNafi.typeLabel}\nالسبب: ${parsedNafi.ministerialReason}`
+                          )
+                        }
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:opacity-85"
+                        style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>نسخ بلاغ عن خطأ</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {parsedNafi.minimalPairHint && (
+                    <div
+                      className="rounded-xl border p-4 space-y-1.5"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-bold" style={{ color: 'var(--accent-text)' }}>
+                        <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>التوأم الخادع</span>
+                      </div>
+                      <p className="font-reading text-lg font-bold">{parsedNafi.minimalPairHint.twin}</p>
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                        {parsedNafi.minimalPairHint.difference}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -654,58 +931,96 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
           {station === 'curriculum' && (
             <div className="space-y-5">
               <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                {CURRICULUM_TOPICS_2026.map((topic) => (
-                  <div
-                    key={topic.id}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0"
-                    style={{
-                      borderColor: topic.active ? 'var(--brand)' : 'var(--border)',
-                      backgroundColor: topic.active ? 'var(--brand-soft)' : 'var(--surface)',
-                      color: topic.active ? 'var(--accent-text)' : 'var(--ink-muted)',
-                    }}
-                  >
-                    <span>{topic.title}</span>
-                    {!topic.active && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'var(--surface-subtle)' }}>
-                        قريباً
-                      </span>
-                    )}
-                  </div>
-                ))}
+                {CURRICULUM_TOPICS_2026.map((topic) => {
+                  const selected = topic.active && curriculumTopic === topic.id;
+                  return (
+                    <button
+                      key={topic.id}
+                      type="button"
+                      disabled={!topic.active}
+                      onClick={() => {
+                        if (topic.id === 'istifham' || topic.id === 'nafi') setCurriculumTopic(topic.id);
+                      }}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-70"
+                      style={{
+                        borderColor: selected ? 'var(--brand)' : topic.active ? 'var(--brand-soft-border)' : 'var(--border)',
+                        backgroundColor: selected ? 'var(--brand)' : topic.active ? 'var(--brand-soft)' : 'var(--surface)',
+                        color: selected ? '#FFFFFF' : topic.active ? 'var(--accent-text)' : 'var(--ink-muted)',
+                      }}
+                    >
+                      <span>{topic.title}</span>
+                      {!topic.active && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'var(--surface-subtle)' }}>
+                          قريباً
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
               <div
                 className="rounded-2xl border p-5 space-y-4"
                 style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
               >
-                <h2 className="text-base font-bold">خريطة القرار السريعة — أسلوب الاستفهام</h2>
+                <h2 className="text-base font-bold">
+                  {curriculumTopic === 'nafi' ? 'خريطة القرار السريعة — أسلوب النفي' : 'خريطة القرار السريعة — أسلوب الاستفهام'}
+                </h2>
                 <div className="space-y-3">
-                  {[
-                    {
-                      step: '1',
-                      title: 'تحديد الدلالة',
-                      desc: 'هل الاستفهام حقيقي (تصديق / تصوّر) أم مجازي (نفي ضمني / تعجب)؟',
-                      example: 'هل يشفي من الموت الدواء',
-                    },
-                    {
-                      step: '2',
-                      title: 'تحديد المستفهم عنه وخصائص الهمزة',
-                      desc: 'افحص النفي، الصدارة على العطف، أم المعادلة، الشرط، إنّ، أو حذف الهمزة للتخفيف.',
-                      example: 'أَوَلَمْ ترَ أن الحوادث أهلكت إرماً',
-                    },
-                    {
-                      step: '3',
-                      title: 'فحص ما قبل الأداة ثم ما تلاها',
-                      desc: 'حرف جر / اسم نكرة مضاف ← جر؛ ثم افحص المعرفة، النكرة، اللازم، المتعدي المستوفي أو غير المستوفي، الناقص، المبني للمجهول.',
-                      example: 'يا دار ما فعلت بك الأيام',
-                    },
-                    {
-                      step: '4',
-                      title: 'اختيار القاعدة وإبراز السبب الوزاري',
-                      desc: 'انتبه لجواز التقديم في المجموعة (1) ووجوب التقديم في المجموعة (2)، وإعراب الحدث مفعولاً مطلقاً في (أيّ / كم).',
-                      example: 'وَسَيَعْلَمُ الَّذِينَ ظَلَمُوا أَيَّ مُنقَلَبٍ يَنقَلِبُونَ',
-                    },
-                  ].map((row) => (
+                  {(curriculumTopic === 'nafi'
+                    ? [
+                        {
+                          step: '1',
+                          title: 'تمييز الصريح من الضمني',
+                          desc: 'الصريح: غير، ليس، لاتَ، لم، لمّا، لن، ما، إنْ، لا (+ لام الجحود). الضمني: الاستفهام المجازي والشرط غير الجازم (لو / لولا / لوما).',
+                          example: 'لولا جودهم لهلكنا',
+                        },
+                        {
+                          step: '2',
+                          title: 'المعمولان والزائدة للتوكيد',
+                          desc: 'في ليس وما الحجازية: استخرج الاسم والخبر، وتنبّه لحرف الجر الزائد (الباء في الخبر / مِنْ في الاسم النكرة). وفي لاتَ: لفظا الزمان وحذف الاسم.',
+                          example: 'أَوَلَيْسَ الَّذِي خَلَقَ السَّمَاوَاتِ بِقَادِرٍ',
+                        },
+                        {
+                          step: '3',
+                          title: 'أدوات نفي المضارع ولام الجحود',
+                          desc: 'لم (ماضٍ منقطع مؤكد)، لمّا (متصل بالحاضر متوقع)، لن (مستقبل مؤكد بلا قرينة)، لام الجحود (بعد كون منفي وخبر كان محذوف وجوباً: مريداً).',
+                          example: 'وَمَا كَانَ اللَّهُ لِيُضِيعَ إِيمَانَكُمْ',
+                        },
+                        {
+                          step: '4',
+                          title: 'فصل أنواع (ما) و(إنْ) و(لا)',
+                          desc: 'لا النافية للجنس (مفرد مبني / مضاف وشبيه منصوب) vs المهملة (معرفة)، ولا المعترضة vs الزائدة (نفي + واو) vs العاطفة (مثبت بلا واو).',
+                          example: 'لَا رَيْبَ فِيهِ',
+                        },
+                      ]
+                    : [
+                        {
+                          step: '1',
+                          title: 'تحديد الدلالة',
+                          desc: 'هل الاستفهام حقيقي (تصديق / تصوّر) أم مجازي (نفي ضمني / تعجب)؟',
+                          example: 'هل يشفي من الموت الدواء',
+                        },
+                        {
+                          step: '2',
+                          title: 'تحديد المستفهم عنه وخصائص الهمزة',
+                          desc: 'افحص النفي، الصدارة على العطف، أم المعادلة، الشرط، إنّ، أو حذف الهمزة للتخفيف.',
+                          example: 'أَوَلَمْ ترَ أن الحوادث أهلكت إرماً',
+                        },
+                        {
+                          step: '3',
+                          title: 'فحص ما قبل الأداة ثم ما تلاها',
+                          desc: 'حرف جر / اسم نكرة مضاف ← جر؛ ثم افحص المعرفة، النكرة، اللازم، المتعدي المستوفي أو غير المستوفي، الناقص، المبني للمجهول.',
+                          example: 'يا دار ما فعلت بك الأيام',
+                        },
+                        {
+                          step: '4',
+                          title: 'اختيار القاعدة وإبراز السبب الوزاري',
+                          desc: 'انتبه لجواز التقديم في المجموعة (1) ووجوب التقديم في المجموعة (2)، وإعراب الحدث مفعولاً مطلقاً في (أيّ / كم).',
+                          example: 'وَسَيَعْلَمُ الَّذِينَ ظَلَمُوا أَيَّ مُنقَلَبٍ يَنقَلِبُونَ',
+                        },
+                      ]
+                  ).map((row) => (
                     <div
                       key={row.step}
                       className="rounded-xl border p-3.5 space-y-2"
@@ -725,7 +1040,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                           </p>
                           <button
                             type="button"
-                            onClick={() => openInParser(row.example)}
+                            onClick={() => openInParser(row.example, curriculumTopic)}
                             className="mt-1 inline-flex items-center gap-1 text-xs font-semibold hover:opacity-80"
                             style={{ color: 'var(--accent-text)' }}
                           >
@@ -744,19 +1059,48 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
           {/* ── STATION 3: Minimal Pairs Bank ── */}
           {station === 'pairs' && (
             <div className="space-y-3.5">
-              {MINIMAL_PAIRS.map((mp) => (
+              <div className="flex items-center gap-1.5">
+                {([
+                  { id: 'all', label: 'الكل' },
+                  { id: 'istifham', label: 'الاستفهام' },
+                  { id: 'nafi', label: 'النفي' },
+                ] as Array<{ id: 'all' | BankTopic; label: string }>).map((pf) => (
+                  <button
+                    key={pf.id}
+                    type="button"
+                    aria-pressed={pairsFilter === pf.id}
+                    onClick={() => setPairsFilter(pf.id)}
+                    className="min-h-[34px] rounded-lg px-3.5 py-1 text-xs font-semibold transition-opacity"
+                    style={{
+                      backgroundColor: pairsFilter === pf.id ? 'var(--brand)' : 'var(--surface-subtle)',
+                      color: pairsFilter === pf.id ? '#FFFFFF' : 'var(--ink-secondary)',
+                    }}
+                  >
+                    {pf.label}
+                  </button>
+                ))}
+              </div>
+              {MINIMAL_PAIRS.filter((mp) => pairsFilter === 'all' || (mp as { topic?: BankTopic }).topic === pairsFilter || (pairsFilter === 'istifham' && !(mp as { topic?: BankTopic }).topic)).map((mp) => (
                 <div
                   key={mp.id}
                   className="rounded-2xl border p-4 space-y-3"
                   style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
                 >
-                  <div className="text-sm font-bold" style={{ color: 'var(--accent-text)' }}>
-                    {mp.title}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-bold" style={{ color: 'var(--accent-text)' }}>
+                      {mp.title}
+                    </div>
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                      style={{ backgroundColor: 'var(--surface-subtle)', color: 'var(--ink-secondary)' }}
+                    >
+                      {(mp as { topic?: BankTopic }).topic === 'nafi' ? 'نفي' : 'استفهام'}
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
-                      onClick={() => openInParser(mp.leftText)}
+                      onClick={() => openInParser(mp.leftText, (mp as { topic?: BankTopic }).topic === 'nafi' ? 'nafi' : 'istifham')}
                       className="rounded-xl border p-3.5 text-start space-y-1.5 transition-opacity hover:opacity-85"
                       style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
                     >
@@ -770,7 +1114,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => openInParser(mp.rightText)}
+                      onClick={() => openInParser(mp.rightText, (mp as { topic?: BankTopic }).topic === 'nafi' ? 'nafi' : 'istifham')}
                       className="rounded-xl border p-3.5 text-start space-y-1.5 transition-opacity hover:opacity-85"
                       style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg)' }}
                     >
@@ -791,6 +1135,46 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
           {/* ── STATION 4: Active Recall Ministerial Bank (Zero Spoilers!) ── */}
           {station === 'recall' && (
             <div className="space-y-4">
+              {/* Topic Switcher: الاستفهام / النفي */}
+              {!onlyMistakesQuiz && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={bankTopic === 'istifham'}
+                    onClick={() => {
+                      setBankTopic('istifham');
+                      setTopicFilter('الكل');
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-bold transition-opacity"
+                    style={{
+                      backgroundColor: bankTopic === 'istifham' ? 'var(--brand)' : 'var(--surface)',
+                      color: bankTopic === 'istifham' ? '#FFFFFF' : 'var(--ink-secondary)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    الاستفهام ({ISTIFHAM_QUESTIONS.length})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={bankTopic === 'nafi'}
+                    onClick={() => {
+                      setBankTopic('nafi');
+                      setTopicFilter('الكل');
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    className="min-h-[40px] rounded-xl px-3 py-2 text-xs font-bold transition-opacity"
+                    style={{
+                      backgroundColor: bankTopic === 'nafi' ? 'var(--brand)' : 'var(--surface)',
+                      color: bankTopic === 'nafi' ? '#FFFFFF' : 'var(--ink-secondary)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    النفي ({NAFI_QUESTIONS.length})
+                  </button>
+                </div>
+              )}
+
               {/* Quick Search Bar */}
               <div
                 className="flex items-center gap-2 rounded-xl border px-3 min-h-[44px]"
@@ -825,37 +1209,39 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                 )}
               </div>
 
-              {/* 8 Category filter chips */}
-              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                {RECALL_TOPICS.map((tp) => {
-                  const active = topicFilter === tp;
-                  return (
-                    <button
-                      key={tp}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setTopicFilter(tp);
-                        setVisibleCount(PAGE_SIZE);
-                      }}
-                      className="min-h-[34px] rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
-                      style={{
-                        backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
-                        color: active ? '#FFFFFF' : 'var(--ink-secondary)',
-                      }}
-                    >
-                      {tp}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Sub-category filter chips */}
+              {!onlyMistakesQuiz && (
+                <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {activeSubTopics.map((tp) => {
+                    const active = topicFilter === tp;
+                    return (
+                      <button
+                        key={tp}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setTopicFilter(tp);
+                          setVisibleCount(PAGE_SIZE);
+                        }}
+                        className="min-h-[34px] rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
+                        style={{
+                          backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
+                          color: active ? '#FFFFFF' : 'var(--ink-secondary)',
+                        }}
+                      >
+                        {tp}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Count + Progress Summary */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
                 <span>
                   عرض <strong style={{ color: 'var(--ink)' }}>{visibleDeck.length}</strong> من أصل{' '}
                   <strong style={{ color: 'var(--ink)' }}>{recallDeck.length}</strong> سؤالاً
-                  {recallDeck.length !== BANK_QUESTIONS.length ? ` (البنك الكامل: ${BANK_QUESTIONS.length})` : ''}
+                  {recallDeck.length !== activeBank.length ? ` (الإجمالي: ${activeBank.length})` : ''}
                 </span>
                 <div className="flex items-center gap-3">
                   <span>أصبتُ: <strong style={{ color: 'var(--ok)' }}>{recall.correctIds.length}</strong></span>

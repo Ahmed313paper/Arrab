@@ -1,6 +1,6 @@
 {
-  "timestamp": "2026-12-30T13:54:15.910Z",
-  "gitSha": "61a9d8f",
+  "timestamp": "2026-12-30T15:50:22.912Z",
+  "gitSha": "d30c113",
   "engineVersion": "7.0.0",
   "mode": "rules",
   "splits": {
@@ -27,8 +27,8 @@
         "vowelledPct": 94.15,
         "unvowelledPct": 83.04,
         "diacriticsGapPct": 11.11,
-        "avgMs": 0.661,
-        "p95Ms": 1.06
+        "avgMs": 0.584,
+        "p95Ms": 0.939
       },
       "categoryStats": {
         "nominal": {
@@ -249,7 +249,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 14.718
+          "latencyMs": 19.997
         },
         {
           "id": "dev_002",
@@ -291,7 +291,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 1.32
+          "latencyMs": 1.964
         },
         {
           "id": "dev_003",
@@ -333,7 +333,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.534
+          "latencyMs": 0.533
         },
         {
           "id": "dev_004",
@@ -387,7 +387,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.743
+          "latencyMs": 0.761
         },
         {
           "id": "dev_005",
@@ -441,7 +441,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 1.06
+          "latencyMs": 1.026
         },
         {
           "id": "dev_006",
@@ -495,7 +495,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 2.3
+          "latencyMs": 1.765
         },
         {
           "id": "dev_007",
@@ -537,7 +537,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.812
+          "latencyMs": 0.681
         },
         {
           "id": "dev_008",
@@ -579,7 +579,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.434
+          "latencyMs": 0.422
         },
         {
           "id": "dev_009",
@@ -633,7 +633,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 1.96
+          "latencyMs": 0.595
         },
         {
           "id": "dev_010",
@@ -699,7 +699,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.989
+          "latencyMs": 0.664
         },
         {
           "id": "dev_011",
@@ -741,7 +741,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.648
+          "latencyMs": 0.724
         },
         {
           "id": "dev_012",
@@ -783,7 +783,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.603
+          "latencyMs": 0.746
         },
         {
           "id": "dev_013",
@@ -837,7 +837,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.674
+          "latencyMs": 0.523
         },
         {
           "id": "dev_014",
@@ -891,7 +891,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.841
+          "latencyMs": 0.581
         },
         {
           "id": "dev_015",
@@ -933,7 +933,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.59
+          "latencyMs": 0.356
         },
         {
           "id": "dev_016",
@@ -963,7 +963,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.9
+          "latencyMs": 0.562
         },
         {
           "id": "dev_017",
@@ -1007,7 +1007,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.777
+          "latencyMs": 0.555
         },
         {
           "id": "dev_018",
@@ -1049,7 +1049,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.557
+          "latencyMs": 0.356
         },
         {
           "id": "dev_019",
@@ -1105,7 +1105,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.641
+          "latencyMs": 0.422
         },
         {
           "id": "dev_020",
@@ -1149,7 +1149,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.52
+          "latencyMs": 0.404
         },
         {
           "id": "dev_021",
@@ -1191,7 +1191,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.364
+          "latencyMs": 0.278
         },
         {
           "id": "dev_022",
@@ -1235,7 +1235,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.344
+          "latencyMs": 0.272
         },
         {
           "id": "dev_023",
@@ -1265,7 +1265,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.253
+          "latencyMs": 0.196
         },
         {
           "id": "dev_024",
@@ -1295,7 +1295,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.341
+          "latencyMs": 0.329
         },
         {
           "id": "dev_025",
@@ -1325,7 +1325,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.285
+          "latencyMs": 0.221
         },
         {
           "id": "dev_026",
@@ -1355,7 +1355,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.505
+          "latencyMs": 0.385
         },
         {
           "id": "dev_027",
@@ -1385,7 +1385,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.328
+          "latencyMs": 0.254
         },
         {
           "id": "dev_028",
@@ -1427,7 +1427,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.435
+          "latencyMs": 0.346
         },
         {
           "id": "dev_029",
@@ -1457,7 +1457,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.423
+          "latencyMs": 0.297
         },
         {
           "id": "dev_030",
@@ -1487,7 +1487,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.333
+          "latencyMs": 0.295
         },
         {
           "id": "dev_031",
@@ -1517,7 +1517,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.783
+          "latencyMs": 0.391
         },
         {
           "id": "dev_032",
@@ -1547,7 +1547,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.481
+          "latencyMs": 0.319
         },
         {
           "id": "dev_033",
@@ -1577,7 +1577,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.433
+          "latencyMs": 0.307
         },
         {
           "id": "dev_034",
@@ -1621,7 +1621,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.371
+          "latencyMs": 0.284
         },
         {
           "id": "dev_035",
@@ -1653,7 +1653,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 1.492
+          "latencyMs": 1.125
         },
         {
           "id": "dev_036",
@@ -1695,7 +1695,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.401
+          "latencyMs": 0.31
         },
         {
           "id": "dev_037",
@@ -1737,7 +1737,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.378
+          "latencyMs": 0.33
         },
         {
           "id": "dev_038",
@@ -1779,7 +1779,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.43
+          "latencyMs": 0.343
         },
         {
           "id": "dev_039",
@@ -1809,7 +1809,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.324
+          "latencyMs": 0.242
         },
         {
           "id": "dev_040",
@@ -1839,7 +1839,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.45
+          "latencyMs": 0.33
         },
         {
           "id": "dev_041",
@@ -1869,7 +1869,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.414
+          "latencyMs": 0.3
         },
         {
           "id": "dev_042",
@@ -1899,7 +1899,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.447
+          "latencyMs": 0.35
         },
         {
           "id": "dev_043",
@@ -1929,7 +1929,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.489
+          "latencyMs": 0.206
         },
         {
           "id": "dev_044",
@@ -1971,7 +1971,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.37
+          "latencyMs": 0.233
         },
         {
           "id": "dev_045",
@@ -2013,7 +2013,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.288
+          "latencyMs": 0.216
         },
         {
           "id": "dev_046",
@@ -2055,7 +2055,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.444
+          "latencyMs": 0.326
         },
         {
           "id": "dev_047",
@@ -2099,7 +2099,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.288
+          "latencyMs": 0.285
         },
         {
           "id": "dev_048",
@@ -2141,7 +2141,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.399
+          "latencyMs": 0.249
         },
         {
           "id": "dev_049",
@@ -2183,7 +2183,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.995
+          "latencyMs": 0.37
         },
         {
           "id": "dev_050",
@@ -2225,7 +2225,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.327
+          "latencyMs": 0.222
         },
         {
           "id": "dev_051",
@@ -2267,7 +2267,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.309
+          "latencyMs": 0.224
         },
         {
           "id": "dev_052",
@@ -2309,7 +2309,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.378
+          "latencyMs": 0.401
         },
         {
           "id": "dev_053",
@@ -2339,7 +2339,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.494
+          "latencyMs": 0.318
         },
         {
           "id": "dev_054",
@@ -2369,7 +2369,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.309
+          "latencyMs": 0.184
         },
         {
           "id": "dev_055",
@@ -2399,7 +2399,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.257
+          "latencyMs": 0.171
         },
         {
           "id": "dev_056",
@@ -2429,7 +2429,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.19
+          "latencyMs": 0.127
         },
         {
           "id": "dev_057",
@@ -2459,7 +2459,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.178
+          "latencyMs": 0.112
         },
         {
           "id": "dev_058",
@@ -2501,7 +2501,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.39
+          "latencyMs": 0.257
         },
         {
           "id": "dev_059",
@@ -2543,7 +2543,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.345
+          "latencyMs": 0.224
         },
         {
           "id": "dev_060",
@@ -2585,7 +2585,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.242
+          "latencyMs": 0.158
         },
         {
           "id": "dev_061",
@@ -2615,7 +2615,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.402
+          "latencyMs": 0.263
         },
         {
           "id": "dev_062",
@@ -2645,7 +2645,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.623
+          "latencyMs": 0.411
         },
         {
           "id": "dev_063",
@@ -2675,7 +2675,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.46
+          "latencyMs": 0.3
         },
         {
           "id": "dev_064",
@@ -2705,7 +2705,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.622
+          "latencyMs": 0.399
         },
         {
           "id": "dev_065",
@@ -2735,7 +2735,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.687
+          "latencyMs": 0.456
         },
         {
           "id": "dev_066",
@@ -2765,7 +2765,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.593
+          "latencyMs": 0.356
         },
         {
           "id": "dev_067",
@@ -2797,7 +2797,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.466
+          "latencyMs": 0.328
         },
         {
           "id": "dev_068",
@@ -2839,7 +2839,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.606
+          "latencyMs": 0.446
         },
         {
           "id": "dev_069",
@@ -2869,7 +2869,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.516
+          "latencyMs": 0.367
         },
         {
           "id": "dev_070",
@@ -2899,7 +2899,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.608
+          "latencyMs": 0.425
         },
         {
           "id": "dev_071",
@@ -2929,7 +2929,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.271
+          "latencyMs": 0.21
         },
         {
           "id": "dev_072",
@@ -2971,7 +2971,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.463
+          "latencyMs": 0.329
         },
         {
           "id": "dev_073",
@@ -3013,7 +3013,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.595
+          "latencyMs": 0.472
         },
         {
           "id": "dev_074",
@@ -3043,7 +3043,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.313
+          "latencyMs": 0.237
         },
         {
           "id": "dev_075",
@@ -3075,7 +3075,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.33
+          "latencyMs": 0.233
         },
         {
           "id": "dev_076",
@@ -3117,7 +3117,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.356
+          "latencyMs": 0.264
         },
         {
           "id": "dev_077",
@@ -3159,7 +3159,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.43
+          "latencyMs": 0.32
         },
         {
           "id": "dev_078",
@@ -3189,7 +3189,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.455
+          "latencyMs": 0.376
         },
         {
           "id": "dev_079",
@@ -3219,7 +3219,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.458
+          "latencyMs": 0.657
         },
         {
           "id": "dev_080",
@@ -3251,7 +3251,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.614
+          "latencyMs": 0.451
         },
         {
           "id": "dev_081",
@@ -3283,7 +3283,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.627
+          "latencyMs": 0.467
         },
         {
           "id": "dev_082",
@@ -3313,7 +3313,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.477
+          "latencyMs": 0.351
         },
         {
           "id": "dev_083",
@@ -3343,7 +3343,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.505
+          "latencyMs": 0.365
         },
         {
           "id": "dev_084",
@@ -3385,7 +3385,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.579
+          "latencyMs": 0.473
         },
         {
           "id": "dev_085",
@@ -3427,7 +3427,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.751
+          "latencyMs": 0.367
         },
         {
           "id": "dev_086",
@@ -3459,7 +3459,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.823
+          "latencyMs": 0.46
         },
         {
           "id": "dev_087",
@@ -3489,7 +3489,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.503
+          "latencyMs": 0.336
         },
         {
           "id": "dev_088",
@@ -3519,7 +3519,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.342
+          "latencyMs": 0.269
         },
         {
           "id": "dev_089",
@@ -3551,7 +3551,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.53
+          "latencyMs": 0.939
         },
         {
           "id": "dev_090",
@@ -3581,7 +3581,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.534
+          "latencyMs": 0.452
         },
         {
           "id": "dev_091",
@@ -3623,7 +3623,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.522
+          "latencyMs": 0.547
         },
         {
           "id": "dev_092",
@@ -3665,7 +3665,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.55
+          "latencyMs": 0.362
         },
         {
           "id": "dev_093",
@@ -3709,7 +3709,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.389
+          "latencyMs": 0.293
         },
         {
           "id": "dev_094",
@@ -3739,7 +3739,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.34
+          "latencyMs": 0.241
         },
         {
           "id": "dev_095",
@@ -3769,7 +3769,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.258
+          "latencyMs": 0.209
         },
         {
           "id": "dev_096",
@@ -3811,7 +3811,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.383
+          "latencyMs": 0.451
         },
         {
           "id": "dev_097",
@@ -3841,7 +3841,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.315
+          "latencyMs": 0.23
         },
         {
           "id": "dev_098",
@@ -3873,7 +3873,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.44
+          "latencyMs": 0.356
         },
         {
           "id": "dev_099",
@@ -3903,7 +3903,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.368
+          "latencyMs": 0.288
         },
         {
           "id": "dev_100",
@@ -3945,7 +3945,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.409
+          "latencyMs": 0.3
         },
         {
           "id": "dev_101",
@@ -3975,7 +3975,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.321
+          "latencyMs": 0.372
         },
         {
           "id": "dev_102",
@@ -4005,7 +4005,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.653
+          "latencyMs": 0.4
         },
         {
           "id": "dev_103",
@@ -4047,7 +4047,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.393
+          "latencyMs": 0.318
         },
         {
           "id": "dev_104",
@@ -4101,7 +4101,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.861
+          "latencyMs": 0.751
         },
         {
           "id": "dev_105",
@@ -4131,7 +4131,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.518
+          "latencyMs": 0.404
         },
         {
           "id": "dev_106",
@@ -4161,7 +4161,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.575
+          "latencyMs": 0.441
         },
         {
           "id": "dev_107",
@@ -4191,7 +4191,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.425
+          "latencyMs": 0.264
         },
         {
           "id": "dev_108",
@@ -4223,7 +4223,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.526
+          "latencyMs": 0.368
         },
         {
           "id": "dev_109",
@@ -4253,7 +4253,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.336
+          "latencyMs": 0.234
         },
         {
           "id": "dev_110",
@@ -4299,7 +4299,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.699
+          "latencyMs": 0.455
         },
         {
           "id": "dev_111",
@@ -4329,7 +4329,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.972
+          "latencyMs": 0.7
         },
         {
           "id": "dev_112",
@@ -4359,7 +4359,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.547
+          "latencyMs": 0.393
         },
         {
           "id": "dev_113",
@@ -4389,7 +4389,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.695
+          "latencyMs": 0.365
         },
         {
           "id": "dev_114",
@@ -4431,7 +4431,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.632
+          "latencyMs": 0.662
         },
         {
           "id": "dev_115",
@@ -4485,7 +4485,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.504
+          "latencyMs": 0.614
         },
         {
           "id": "dev_116",
@@ -4527,7 +4527,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.446
+          "latencyMs": 0.646
         },
         {
           "id": "dev_117",
@@ -4573,7 +4573,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.444
+          "latencyMs": 0.539
         },
         {
           "id": "dev_118",
@@ -4620,7 +4620,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.825
+          "latencyMs": 0.789
         },
         {
           "id": "dev_119",
@@ -4650,7 +4650,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.633
+          "latencyMs": 0.456
         },
         {
           "id": "dev_120",
@@ -4680,7 +4680,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.507
+          "latencyMs": 0.381
         }
       ]
     },
@@ -4707,8 +4707,8 @@
         "vowelledPct": 86.67,
         "unvowelledPct": 80,
         "diacriticsGapPct": 6.67,
-        "avgMs": 0.41,
-        "p95Ms": 0.761
+        "avgMs": 0.326,
+        "p95Ms": 0.724
       },
       "categoryStats": {
         "nominal": {
@@ -4883,7 +4883,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.637
+          "latencyMs": 0.697
         },
         {
           "id": "val_002",
@@ -4925,7 +4925,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.266
+          "latencyMs": 0.213
         },
         {
           "id": "val_003",
@@ -4967,7 +4967,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.34
+          "latencyMs": 0.229
         },
         {
           "id": "val_004",
@@ -5009,7 +5009,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.312
+          "latencyMs": 0.21
         },
         {
           "id": "val_005",
@@ -5053,7 +5053,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.419
+          "latencyMs": 0.286
         },
         {
           "id": "val_006",
@@ -5097,7 +5097,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.354
+          "latencyMs": 0.262
         },
         {
           "id": "val_007",
@@ -5141,7 +5141,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 1.079
+          "latencyMs": 0.724
         },
         {
           "id": "val_008",
@@ -5171,7 +5171,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.761
+          "latencyMs": 0.575
         },
         {
           "id": "val_009",
@@ -5215,7 +5215,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.592
+          "latencyMs": 0.483
         },
         {
           "id": "val_010",
@@ -5245,7 +5245,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.372
+          "latencyMs": 0.272
         },
         {
           "id": "val_011",
@@ -5275,7 +5275,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.316
+          "latencyMs": 0.266
         },
         {
           "id": "val_012",
@@ -5305,7 +5305,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.499
+          "latencyMs": 0.389
         },
         {
           "id": "val_013",
@@ -5349,7 +5349,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.448
+          "latencyMs": 0.35
         },
         {
           "id": "val_014",
@@ -5381,7 +5381,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.306
+          "latencyMs": 0.219
         },
         {
           "id": "val_015",
@@ -5413,7 +5413,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.487
+          "latencyMs": 0.346
         },
         {
           "id": "val_016",
@@ -5443,7 +5443,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.429
+          "latencyMs": 0.408
         },
         {
           "id": "val_017",
@@ -5485,7 +5485,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.36
+          "latencyMs": 1.23
         },
         {
           "id": "val_018",
@@ -5515,7 +5515,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.335
+          "latencyMs": 0.201
         },
         {
           "id": "val_019",
@@ -5557,7 +5557,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.347
+          "latencyMs": 0.218
         },
         {
           "id": "val_020",
@@ -5587,7 +5587,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.188
+          "latencyMs": 0.12
         },
         {
           "id": "val_021",
@@ -5617,7 +5617,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.346
+          "latencyMs": 0.22
         },
         {
           "id": "val_022",
@@ -5659,7 +5659,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.374
+          "latencyMs": 0.255
         },
         {
           "id": "val_023",
@@ -5689,7 +5689,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.281
+          "latencyMs": 0.186
         },
         {
           "id": "val_024",
@@ -5719,7 +5719,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.243
+          "latencyMs": 0.163
         },
         {
           "id": "val_025",
@@ -5749,7 +5749,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.385
+          "latencyMs": 0.267
         },
         {
           "id": "val_026",
@@ -5779,7 +5779,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.385
+          "latencyMs": 0.257
         },
         {
           "id": "val_027",
@@ -5821,7 +5821,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.338
+          "latencyMs": 0.415
         },
         {
           "id": "val_028",
@@ -5865,7 +5865,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.474
+          "latencyMs": 0.353
         },
         {
           "id": "val_029",
@@ -5909,7 +5909,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.365
+          "latencyMs": 0.248
         },
         {
           "id": "val_030",
@@ -5939,7 +5939,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.406
+          "latencyMs": 0.271
         },
         {
           "id": "val_031",
@@ -5971,7 +5971,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.604
+          "latencyMs": 0.289
         },
         {
           "id": "val_032",
@@ -6015,7 +6015,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.535
+          "latencyMs": 0.286
         },
         {
           "id": "val_033",
@@ -6045,7 +6045,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.254
+          "latencyMs": 0.198
         },
         {
           "id": "val_034",
@@ -6077,7 +6077,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.473
+          "latencyMs": 0.377
         },
         {
           "id": "val_035",
@@ -6107,7 +6107,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.274
+          "latencyMs": 0.211
         },
         {
           "id": "val_036",
@@ -6149,7 +6149,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.268
+          "latencyMs": 0.196
         },
         {
           "id": "val_037",
@@ -6181,7 +6181,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.354
+          "latencyMs": 0.252
         },
         {
           "id": "val_038",
@@ -6223,7 +6223,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.231
+          "latencyMs": 0.174
         },
         {
           "id": "val_039",
@@ -6253,7 +6253,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.619
+          "latencyMs": 0.482
         },
         {
           "id": "val_040",
@@ -6297,7 +6297,7 @@
               "passed": false
             }
           ],
-          "latencyMs": 0.348
+          "latencyMs": 0.255
         }
       ]
     },
@@ -6324,8 +6324,8 @@
         "vowelledPct": 100,
         "unvowelledPct": 60,
         "diacriticsGapPct": 40,
-        "avgMs": 2.59,
-        "p95Ms": 10.467
+        "avgMs": 18.852,
+        "p95Ms": 73.093
       },
       "categoryStats": {
         "complements_hal": {
@@ -6388,7 +6388,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 10.467
+          "latencyMs": 73.093
         },
         {
           "id": "bug_002",
@@ -6418,7 +6418,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 1.197
+          "latencyMs": 6.459
         },
         {
           "id": "bug_003",
@@ -6460,7 +6460,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.63
+          "latencyMs": 8.939
         },
         {
           "id": "bug_004",
@@ -6490,7 +6490,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.339
+          "latencyMs": 3.029
         },
         {
           "id": "bug_005",
@@ -6532,7 +6532,7 @@
               "passed": true
             }
           ],
-          "latencyMs": 0.316
+          "latencyMs": 2.737
         }
       ]
     },
@@ -6559,8 +6559,8 @@
         "vowelledPct": 87.1,
         "unvowelledPct": 75.81,
         "diacriticsGapPct": 11.29,
-        "avgMs": 1.04,
-        "p95Ms": 1.73
+        "avgMs": 2.968,
+        "p95Ms": 8.182
       },
       "minimalPairs": [
         {
