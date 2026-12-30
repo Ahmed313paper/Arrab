@@ -15,6 +15,8 @@ import {
   ChevronLeft,
   AlertTriangle,
   Wand2,
+  Search,
+  X,
 } from 'lucide-react';
 import { analyzeIstifham, type IstifhamAnalysisResult } from '../lib/engine/sixth/istifhamEngine';
 import istifhamBankRaw from '../data/sixth/istifhamBank.json';
@@ -26,17 +28,24 @@ type SixthStation = 'parser' | 'curriculum' | 'pairs' | 'recall' | 'mistakes';
 
 interface BankQuestion {
   id: string;
-  year: string;
-  round: string;
-  topic: string;
+  category: string;
+  years: string[];
+  text: string;
   question: string;
-  typeAnswer: string;
-  roleAnswer: string;
-  reasonAnswer: string;
-  note: string;
+  answer: string;
 }
 
 const BANK_QUESTIONS = istifhamBankRaw as BankQuestion[];
+const PAGE_SIZE = 20;
+
+function normalizeForSearch(s: string): string {
+  return s
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .toLowerCase();
+}
 
 const RECALL_STORAGE_KEY = 'arrab_sixth_recall_v1';
 
@@ -166,11 +175,13 @@ const MINIMAL_PAIRS: Array<{
 
 const RECALL_TOPICS = [
   'الكل',
-  'أنواع الاستفهام',
+  'تصديق وتصور',
   'خصائص الهمزة',
-  'إعراب المجموعة 1',
-  'إعراب المجموعة 2',
-  'إعراب المجموعة 3',
+  'المجموعة الأولى',
+  'المجموعة الثانية',
+  'المجموعة الثالثة',
+  'الأسماء مجتمعة',
+  'الصياغة',
   'المجازي',
 ];
 
@@ -193,10 +204,10 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
   // Station 4/5 — Active Recall & Mistakes state
   const [recall, setRecall] = useState<RecallState>(() => loadRecallState());
   const [topicFilter, setTopicFilter] = useState<string>('الكل');
+  const [recallSearch, setRecallSearch] = useState<string>('');
   const [onlyMistakesQuiz, setOnlyMistakesQuiz] = useState(false);
-  const [recallIndex, setRecallIndex] = useState(0);
-  const [revealed, setRevealed] = useState(false);
-  const [scratchpad, setScratchpad] = useState('');
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
 
   // Dismiss Focus Halo overlay after animation completes
   useEffect(() => {
@@ -224,16 +235,21 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
 
   // Active Recall filtered deck
   const recallDeck = useMemo(() => {
+    const qNorm = normalizeForSearch(recallSearch.trim());
     return BANK_QUESTIONS.filter((q) => {
       if (onlyMistakesQuiz && !recall.wrongIds.includes(q.id) && !recall.starredIds.includes(q.id)) {
         return false;
       }
-      if (topicFilter !== 'الكل' && q.topic !== topicFilter) return false;
+      if (topicFilter !== 'الكل' && q.category !== topicFilter) return false;
+      if (qNorm) {
+        const hay = normalizeForSearch(`${q.text} ${q.question} ${q.years.join(' ')} ${q.category}`);
+        if (!hay.includes(qNorm)) return false;
+      }
       return true;
     });
-  }, [onlyMistakesQuiz, recall.starredIds, recall.wrongIds, topicFilter]);
+  }, [onlyMistakesQuiz, recall.starredIds, recall.wrongIds, recallSearch, topicFilter]);
 
-  const currentQuestion = recallDeck[recallIndex % Math.max(1, recallDeck.length)] || null;
+  const visibleDeck = useMemo(() => recallDeck.slice(0, visibleCount), [recallDeck, visibleCount]);
 
   const markAnswer = (id: string, isCorrect: boolean) => {
     const correctIds = new Set(recall.correctIds);
@@ -263,7 +279,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
     const idSet = new Set([...recall.wrongIds, ...recall.starredIds]);
     return BANK_QUESTIONS.filter((q) => {
       if (!idSet.has(q.id)) return false;
-      if (topicFilter !== 'الكل' && q.topic !== topicFilter) return false;
+      if (topicFilter !== 'الكل' && q.category !== topicFilter) return false;
       return true;
     });
   }, [recall.starredIds, recall.wrongIds, topicFilter]);
@@ -317,12 +333,19 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
           </button>
         </div>
 
-        {/* Clean 5-Station Internal Switcher */}
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 pb-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {/* 5-Station Equal Grid Switcher (matches BottomNav height & style) */}
+        <nav
+          aria-label="محطات بوابة السادس العلمي"
+          className="grid grid-cols-5 w-full border-t"
+          style={{ borderColor: 'var(--border)' }}
+        >
           {stations.map((st) => {
             const Icon = st.icon;
             const active = station === st.id;
-            const badge = st.id === 'mistakes' ? recall.wrongIds.length + recall.starredIds.filter((x) => !recall.wrongIds.includes(x)).length : 0;
+            const badge =
+              st.id === 'mistakes'
+                ? recall.wrongIds.length + recall.starredIds.filter((x) => !recall.wrongIds.includes(x)).length
+                : 0;
             return (
               <button
                 key={st.id}
@@ -332,29 +355,32 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                   setStation(st.id);
                   if (st.id !== 'recall') setOnlyMistakesQuiz(false);
                 }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
+                className="flex min-h-[64px] h-16 sm:h-[68px] flex-col items-center justify-center gap-1 px-0.5 py-2 text-[11px] font-medium transition-opacity"
                 style={{
-                  backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
-                  color: active ? '#FFFFFF' : 'var(--ink-secondary)',
+                  color: active ? 'var(--accent-text)' : 'var(--ink-secondary)',
                 }}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{st.label}</span>
-                {badge > 0 && (
-                  <span
-                    className="rounded-full px-1.5 text-[10px] tabular-nums"
-                    style={{
-                      backgroundColor: active ? 'rgba(255,255,255,0.22)' : 'var(--brand-soft)',
-                      color: active ? '#FFFFFF' : 'var(--accent-text)',
-                    }}
-                  >
-                    {badge}
-                  </span>
-                )}
+                <span
+                  className="relative flex h-7 w-10 items-center justify-center rounded-lg transition-opacity"
+                  style={{
+                    backgroundColor: active ? 'var(--brand-soft)' : 'transparent',
+                  }}
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  {badge > 0 && (
+                    <span
+                      className="absolute -top-1 -left-1.5 min-w-[16px] h-4 rounded-full px-1 flex items-center justify-center text-[9px] font-bold text-white tabular-nums leading-none"
+                      style={{ backgroundColor: 'var(--brand)' }}
+                    >
+                      {badge > 99 ? '99+' : badge}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate whitespace-nowrap leading-none">{st.label}</span>
               </button>
             );
           })}
-        </div>
+        </nav>
       </header>
 
       {/* Main Scrollable Workspace */}
@@ -765,8 +791,42 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
           {/* ── STATION 4: Active Recall Ministerial Bank (Zero Spoilers!) ── */}
           {station === 'recall' && (
             <div className="space-y-4">
-              {/* Topic filter */}
-              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {/* Quick Search Bar */}
+              <div
+                className="flex items-center gap-2 rounded-xl border px-3 min-h-[44px]"
+                style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+              >
+                <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
+                <input
+                  type="text"
+                  value={recallSearch}
+                  onChange={(e) => {
+                    setRecallSearch(e.target.value);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
+                  placeholder="ابحث في النص أو السنة أو الأداة (مثال: 2024 أو أين أو أم)..."
+                  aria-label="بحث في بنك الوزاريات"
+                  className="flex-1 min-w-0 bg-transparent py-2 text-sm focus:outline-none selectable-text"
+                  style={{ color: 'var(--ink)' }}
+                />
+                {recallSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecallSearch('');
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    aria-label="مسح البحث"
+                    className="flex h-7 w-7 items-center justify-center rounded-full hover:opacity-80"
+                    style={{ color: 'var(--ink-muted)' }}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {/* 8 Category filter chips */}
+              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 {RECALL_TOPICS.map((tp) => {
                   const active = topicFilter === tp;
                   return (
@@ -776,11 +836,9 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                       aria-pressed={active}
                       onClick={() => {
                         setTopicFilter(tp);
-                        setRecallIndex(0);
-                        setRevealed(false);
-                        setScratchpad('');
+                        setVisibleCount(PAGE_SIZE);
                       }}
-                      className="min-h-[34px] rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0"
+                      className="min-h-[34px] rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
                       style={{
                         backgroundColor: active ? 'var(--brand)' : 'var(--surface-subtle)',
                         color: active ? '#FFFFFF' : 'var(--ink-secondary)',
@@ -792,154 +850,173 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                 })}
               </div>
 
+              {/* Count + Progress Summary */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
+                <span>
+                  عرض <strong style={{ color: 'var(--ink)' }}>{visibleDeck.length}</strong> من أصل{' '}
+                  <strong style={{ color: 'var(--ink)' }}>{recallDeck.length}</strong> سؤالاً
+                  {recallDeck.length !== BANK_QUESTIONS.length ? ` (البنك الكامل: ${BANK_QUESTIONS.length})` : ''}
+                </span>
+                <div className="flex items-center gap-3">
+                  <span>أصبتُ: <strong style={{ color: 'var(--ok)' }}>{recall.correctIds.length}</strong></span>
+                  <span>أخطأتُ: <strong style={{ color: 'var(--danger)' }}>{recall.wrongIds.length}</strong></span>
+                  <span>★ <strong>{recall.starredIds.length}</strong></span>
+                </div>
+              </div>
+
               {onlyMistakesQuiz && (
                 <div className="flex items-center justify-between rounded-xl px-3.5 py-2 text-xs font-semibold" style={{ backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }}>
                   <span>وضع الاختبار في أخطائي والمميّزة بنجمة فقط</span>
-                  <button type="button" onClick={() => setOnlyMistakesQuiz(false)} className="underline">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlyMistakesQuiz(false);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    className="underline"
+                  >
                     عرض الكل
                   </button>
                 </div>
               )}
 
-              {currentQuestion ? (
-                <div
-                  className="rounded-2xl border p-5 space-y-4"
-                  style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-                >
-                  {/* Meta bar: Year / Round + Star */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span
-                        className="rounded-full px-2.5 py-0.5 font-semibold"
-                        style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+              {visibleDeck.length > 0 ? (
+                <div className="space-y-3.5">
+                  {visibleDeck.map((q) => {
+                    const isRevealed = Boolean(revealedIds[q.id]);
+                    const isCorrect = recall.correctIds.includes(q.id);
+                    const isWrong = recall.wrongIds.includes(q.id);
+                    const isStarred = recall.starredIds.includes(q.id);
+                    return (
+                      <div
+                        key={q.id}
+                        className="rounded-2xl border p-4 sm:p-5 space-y-3.5"
+                        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
                       >
-                        {currentQuestion.year} / {currentQuestion.round}
-                      </span>
-                      <span style={{ color: 'var(--ink-muted)' }}>{currentQuestion.topic}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs tabular-nums" style={{ color: 'var(--ink-muted)' }}>
-                        {(recallIndex % recallDeck.length) + 1}/{recallDeck.length}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleStar(currentQuestion.id)}
-                        aria-label="حفظ في دفتر أخطائي"
-                        className="flex h-9 w-9 items-center justify-center rounded-full border"
-                        style={{ borderColor: 'var(--border)' }}
-                      >
-                        <Star
-                          className="h-4 w-4"
-                          style={{
-                            color: recall.starredIds.includes(currentQuestion.id) ? '#F59E0B' : 'var(--ink-muted)',
-                            fill: recall.starredIds.includes(currentQuestion.id) ? '#F59E0B' : 'none',
-                          }}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </div>
-                  </div>
+                        {/* Meta bar: Years + Category + Star */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span
+                              className="rounded-full px-2.5 py-0.5 font-semibold"
+                              style={{ backgroundColor: 'var(--surface-subtle)', color: 'var(--ink-secondary)' }}
+                            >
+                              {q.category}
+                            </span>
+                            {q.years.map((yr) => (
+                              <span
+                                key={yr}
+                                className="rounded-full px-2 py-0.5 font-semibold tabular-nums"
+                                style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--accent-text)' }}
+                              >
+                                {yr}
+                              </span>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleStar(q.id)}
+                            aria-label="حفظ في دفتر أخطائي"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
+                            style={{ borderColor: 'var(--border)' }}
+                          >
+                            <Star
+                              className="h-4 w-4"
+                              style={{
+                                color: isStarred ? '#F59E0B' : 'var(--ink-muted)',
+                                fill: isStarred ? '#F59E0B' : 'none',
+                              }}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
 
-                  {/* Question Text ONLY (zero spoilers!) */}
-                  <p className="font-reading text-2xl sm:text-3xl leading-[1.9] text-center py-4">
-                    {currentQuestion.question}
-                  </p>
+                        {/* Verse / Poetry / Sentence */}
+                        <p className="font-reading text-xl sm:text-2xl leading-[1.85] selectable-text">
+                          {q.text}
+                        </p>
 
-                  {/* Optional Scratchpad */}
-                  {!revealed && (
-                    <textarea
-                      rows={2}
-                      value={scratchpad}
-                      onChange={(e) => setScratchpad(e.target.value)}
-                      placeholder="اكتب إجابتك هنا أو فكّر بها ذهنياً..."
-                      className="w-full rounded-xl border p-3 text-sm bg-transparent focus:outline-none selectable-text"
-                      style={{ borderColor: 'var(--border)', color: 'var(--ink)' }}
-                    />
-                  )}
+                        {/* Ministerial Question (only if distinct from text) */}
+                        {q.question !== q.text && (
+                          <div className="text-sm font-semibold" style={{ color: 'var(--accent-text)' }}>
+                            س: {q.question}
+                          </div>
+                        )}
 
-                  {/* Reveal Button (Answer is 100% hidden until tapped!) */}
-                  {!revealed ? (
+                        {/* Active Recall Reveal Button (Zero Spoilers!) */}
+                        {!isRevealed ? (
+                          <button
+                            type="button"
+                            onClick={() => setRevealedIds((prev) => ({ ...prev, [q.id]: true }))}
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                            style={{ backgroundColor: 'var(--brand)' }}
+                          >
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                            <span>عرض الجواب والسبب الوزاري</span>
+                          </button>
+                        ) : (
+                          <div className="space-y-3 border-t pt-3.5" style={{ borderColor: 'var(--border)' }}>
+                            <div className="rounded-xl p-3.5 space-y-1" style={{ backgroundColor: 'var(--brand-soft)' }}>
+                              <div className="text-xs font-bold" style={{ color: 'var(--accent-text)' }}>
+                                الجواب والسبب الوزاري
+                              </div>
+                              <p className="text-sm font-semibold leading-relaxed selectable-text">{q.answer}</p>
+                            </div>
+
+                            {/* Self-rating buttons */}
+                            <div className="grid grid-cols-2 gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => markAnswer(q.id, true)}
+                                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition-opacity"
+                                style={{
+                                  borderColor: 'var(--ok)',
+                                  backgroundColor: isCorrect ? 'var(--ok)' : 'var(--ok-soft)',
+                                  color: isCorrect ? '#FFFFFF' : 'var(--ok)',
+                                }}
+                              >
+                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                <span>أصبتُ</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => markAnswer(q.id, false)}
+                                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition-opacity"
+                                style={{
+                                  borderColor: 'var(--danger)',
+                                  backgroundColor: isWrong ? 'var(--danger)' : 'var(--danger-soft)',
+                                  color: isWrong ? '#FFFFFF' : 'var(--danger)',
+                                }}
+                              >
+                                <XCircle className="h-4 w-4" aria-hidden="true" />
+                                <span>أخطأتُ</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {recallDeck.length > visibleCount && (
                     <button
                       type="button"
-                      onClick={() => setRevealed(true)}
-                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-                      style={{ backgroundColor: 'var(--brand)' }}
+                      onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                      className="min-h-[44px] w-full rounded-xl border px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-85"
+                      style={{
+                        borderColor: 'var(--border)',
+                        backgroundColor: 'var(--surface)',
+                        color: 'var(--accent-text)',
+                      }}
                     >
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                      <span>عرض الجواب والسبب الوزاري</span>
+                      تحميل المزيد ({Math.min(PAGE_SIZE, recallDeck.length - visibleCount)} من أصل {recallDeck.length - visibleCount} متبقٍ)
                     </button>
-                  ) : (
-                    <div className="space-y-4 border-t pt-4" style={{ borderColor: 'var(--border)' }}>
-                      <div className="space-y-1.5 text-sm">
-                        <div>
-                          <span className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>الأسلوب: </span>
-                          <strong>{currentQuestion.typeAnswer}</strong>
-                        </div>
-                        <div>
-                          <span className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>المحل الإعرابي: </span>
-                          <strong>{currentQuestion.roleAnswer}</strong>
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl p-3.5 space-y-1" style={{ backgroundColor: 'var(--brand-soft)' }}>
-                        <div className="text-xs font-bold" style={{ color: 'var(--accent-text)' }}>
-                          السبب الوزاري
-                        </div>
-                        <p className="text-sm font-semibold">{currentQuestion.reasonAnswer}</p>
-                      </div>
-
-                      {currentQuestion.note && (
-                        <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                          ملاحظة: {currentQuestion.note}
-                        </p>
-                      )}
-
-                      {/* Self-rating buttons */}
-                      <div className="grid grid-cols-2 gap-3 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            markAnswer(currentQuestion.id, true);
-                            setRevealed(false);
-                            setScratchpad('');
-                            setRecallIndex((i) => i + 1);
-                          }}
-                          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold"
-                          style={{ borderColor: 'var(--ok)', backgroundColor: 'var(--ok-soft)', color: 'var(--ok)' }}
-                        >
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          <span>أصبتُ</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            markAnswer(currentQuestion.id, false);
-                            setRevealed(false);
-                            setScratchpad('');
-                            setRecallIndex((i) => i + 1);
-                          }}
-                          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold"
-                          style={{ borderColor: 'var(--danger)', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
-                        >
-                          <XCircle className="h-4 w-4" aria-hidden="true" />
-                          <span>أخطأتُ</span>
-                        </button>
-                      </div>
-                    </div>
                   )}
                 </div>
               ) : (
                 <div className="rounded-xl border p-6 text-center text-sm" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--ink-secondary)' }}>
-                  لا توجد أسئلة مطابقة لهذا الفلتر حالياً.
+                  لا توجد أسئلة مطابقة لهذا البحث أو القسم حالياً.
                 </div>
               )}
-
-              {/* Compact Progress Footer */}
-              <div className="flex items-center justify-center gap-6 text-xs tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
-                <span>أصبتُ: <strong style={{ color: 'var(--ok)' }}>{recall.correctIds.length}</strong></span>
-                <span>أخطأتُ: <strong style={{ color: 'var(--danger)' }}>{recall.wrongIds.length}</strong></span>
-                <span>مميّز بنجمة: <strong>{recall.starredIds.length}</strong></span>
-              </div>
             </div>
           )}
 
@@ -955,8 +1032,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                         type="button"
                         onClick={() => {
                           setOnlyMistakesQuiz(true);
-                          setRecallIndex(0);
-                          setRevealed(false);
+                          setVisibleCount(PAGE_SIZE);
                           setStation('recall');
                         }}
                         className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white"
@@ -995,9 +1071,12 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                       style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold" style={{ color: 'var(--accent-text)' }}>
-                          {q.year} / {q.round} · {q.topic}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold" style={{ color: 'var(--accent-text)' }}>
+                            {q.years.join('، ')}
+                          </span>
+                          <span style={{ color: 'var(--ink-muted)' }}>· {q.category}</span>
+                        </div>
                         <button
                           type="button"
                           onClick={() => toggleStar(q.id)}
@@ -1013,10 +1092,15 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                           />
                         </button>
                       </div>
-                      <p className="font-reading text-xl font-bold">{q.question}</p>
+                      <p className="font-reading text-xl font-bold">{q.text}</p>
+                      {q.question !== q.text && (
+                        <p className="text-xs font-semibold" style={{ color: 'var(--accent-text)' }}>
+                          س: {q.question}
+                        </p>
+                      )}
                       <div className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                        <strong style={{ color: 'var(--ink)' }}>{q.typeAnswer} — {q.roleAnswer}. </strong>
-                        {q.reasonAnswer}
+                        <strong style={{ color: 'var(--ink)' }}>ج: </strong>
+                        {q.answer}
                       </div>
                     </div>
                   ))}
