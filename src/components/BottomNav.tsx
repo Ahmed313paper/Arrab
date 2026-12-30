@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpenText, Library, GraduationCap, BookA, Sparkles } from 'lucide-react';
+import { BookOpenText, Library, GraduationCap, BookA, ClipboardCheck } from 'lucide-react';
 import type { LangMode, RootTab } from '../types/arrab';
 import { useStrings } from '../lib/i18n';
 import { SIXTH_TAB_LABEL } from './SixthScientificView';
@@ -8,6 +8,7 @@ interface BottomNavProps {
   activeTab: RootTab;
   lang: LangMode;
   hidden?: boolean;
+  showSixthPortal?: boolean;
   onSelect: (tab: RootTab) => void;
 }
 
@@ -15,19 +16,25 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   activeTab,
   lang,
   hidden = false,
+  showSixthPortal = true,
   onSelect,
 }) => {
   const s = useStrings(lang);
 
   if (hidden) return null;
 
-  const items: Array<{ id: RootTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const baseItems: Array<{ id: RootTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'home', label: s.nav.home, icon: BookOpenText },
     { id: 'library', label: s.nav.library, icon: Library },
     { id: 'grammar', label: s.nav.grammar, icon: GraduationCap },
     { id: 'lexicon', label: s.nav.lexicon, icon: BookA },
-    { id: 'sixth', label: lang === 'ar' ? SIXTH_TAB_LABEL : s.nav.sixth, icon: Sparkles },
   ];
+  const items = showSixthPortal
+    ? [
+        ...baseItems,
+        { id: 'sixth' as RootTab, label: lang === 'ar' ? SIXTH_TAB_LABEL : s.nav.sixth, icon: ClipboardCheck },
+      ]
+    : baseItems;
 
   return (
     <nav
@@ -39,7 +46,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         paddingBottom: 'max(0.35rem, env(safe-area-inset-bottom))',
       }}
     >
-      <div className="grid grid-cols-5">
+      <div className={showSixthPortal ? 'grid grid-cols-5' : 'grid grid-cols-4'}>
         {items.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;

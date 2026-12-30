@@ -5,7 +5,7 @@ import {
   Library,
   GraduationCap,
   BookA,
-  Sparkles,
+  ClipboardCheck,
   Settings,
   WifiOff,
   ArrowLeft,
@@ -115,6 +115,7 @@ export default function App() {
     cardDepth,
     showQuizHints,
     showOnlineSearch,
+    showSixthPortal,
     byok,
     setTheme,
     setLang,
@@ -123,6 +124,7 @@ export default function App() {
     setCardDepth,
     setShowQuizHints,
     setShowOnlineSearch,
+    setShowSixthPortal,
     updateByok,
     clearByokKey,
   } = usePrefsStore();
@@ -966,13 +968,25 @@ export default function App() {
     [lang, reloadFromDb, showToast]
   );
 
-  const navItems: Array<{ id: RootTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const baseNavItems: Array<{ id: RootTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'home', label: s.nav.home, icon: BookOpenText },
     { id: 'library', label: s.nav.library, icon: Library },
     { id: 'grammar', label: s.nav.grammar, icon: GraduationCap },
     { id: 'lexicon', label: s.nav.lexicon, icon: BookA },
-    { id: 'sixth', label: lang === 'ar' ? SIXTH_TAB_LABEL : s.nav.sixth, icon: Sparkles },
   ];
+  const navItems = showSixthPortal
+    ? [
+        ...baseNavItems,
+        { id: 'sixth' as RootTab, label: lang === 'ar' ? SIXTH_TAB_LABEL : s.nav.sixth, icon: ClipboardCheck },
+      ]
+    : baseNavItems;
+
+  // Redirect away from sixth tab automatically if disabled in Settings
+  useEffect(() => {
+    if (!showSixthPortal && tab === 'sixth') {
+      setTab('home');
+    }
+  }, [showSixthPortal, tab]);
 
   const settingsSubTitles: Record<Exclude<SettingsSubPage, 'root'>, string> = {
     general: s.settings.general,
@@ -1294,6 +1308,7 @@ export default function App() {
             cardDepth={cardDepth}
             showQuizHints={showQuizHints}
             showOnlineSearch={showOnlineSearch}
+            showSixthPortal={showSixthPortal}
             byok={byok}
             corpusPacks={corpusPacks}
             onChangeSubPage={setSettingsSub}
@@ -1304,6 +1319,7 @@ export default function App() {
             onSetCardDepth={setCardDepth}
             onSetShowQuizHints={setShowQuizHints}
             onSetShowOnlineSearch={setShowOnlineSearch}
+            onSetShowSixthPortal={setShowSixthPortal}
             onUpdateByok={updateByok}
             onRequestDeleteByokKey={() =>
               setConfirmAction({
@@ -1470,6 +1486,7 @@ export default function App() {
         activeTab={tab}
         lang={lang}
         hidden={hideBottomNav}
+        showSixthPortal={showSixthPortal}
         onSelect={(nextTab) => {
           setTab(nextTab);
           setSettingsOpen(false);

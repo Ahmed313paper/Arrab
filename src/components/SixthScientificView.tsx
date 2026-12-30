@@ -2,17 +2,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Sparkles,
+  FileSearch,
   BookOpenCheck,
   ArrowLeftRight,
   Brain,
-  BookmarkCheck,
+  ClipboardList,
   Copy,
   Eye,
   CheckCircle2,
   XCircle,
   Star,
-  Printer,
   ChevronLeft,
   ChevronDown,
   AlertTriangle,
@@ -20,6 +19,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { ExamSimulator, type ExamQuestion, type ExamStyleOption } from './sixth/ExamSimulator';
 import { analyzeIstifham, type IstifhamAnalysisResult } from '../lib/engine/sixth/istifhamEngine';
 import { analyzeNafi, hasNafiCue, type NafiAnalysisResult } from '../lib/engine/sixth/nafiEngine';
 import { analyzeTaqdim, hasTaqdimCue, type TaqdimAnalysisResult } from '../lib/engine/sixth/taqdimEngine';
@@ -40,7 +40,7 @@ import { CURRICULUM_TOPICS_2026, TOPIC_DETAILS, type ActiveBankTopic } from '../
 export const SIXTH_PORTAL_TITLE = 'بوابة السادس العلمي';
 export const SIXTH_TAB_LABEL = 'السادس';
 
-type SixthStation = 'parser' | 'curriculum' | 'pairs' | 'recall' | 'mistakes';
+type SixthStation = 'parser' | 'curriculum' | 'pairs' | 'recall' | 'exam';
 
 type BankTopic = ActiveBankTopic;
 type ParserTopic = 'auto' | BankTopic;
@@ -443,6 +443,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
 }) => {
   const [station, setStation] = useState<SixthStation>('parser');
   const [showHalo, setShowHalo] = useState(true);
+  const [examCanvasActive, setExamCanvasActive] = useState(false);
 
   // Station 1 — Instant Parser state
   const [inputText, setInputText] = useState('');
@@ -630,17 +631,43 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
     updateRecall({ ...recall, starredIds: Array.from(starredIds) });
   };
 
-  const mistakeItems = useMemo(() => {
-    const idSet = new Set([...recall.wrongIds, ...recall.starredIds]);
-    return ALL_BANK_QUESTIONS.filter((q) => idSet.has(q.id));
-  }, [recall.starredIds, recall.wrongIds]);
+  const removeWrongId = (id: string) => {
+    updateRecall({
+      ...recall,
+      wrongIds: recall.wrongIds.filter((x) => x !== id),
+    });
+  };
+
+  const examQuestions = useMemo<ExamQuestion[]>(
+    () =>
+      ALL_BANK_QUESTIONS.map((q) => ({
+        id: q.id,
+        category: q.category,
+        years: q.years,
+        text: q.text,
+        question: q.question,
+        answer: q.answer,
+        topic: (q.topic ?? q.style ?? 'istifham') as ActiveBankTopic,
+      })),
+    []
+  );
+
+  const examStyleOptions = useMemo<ExamStyleOption[]>(
+    () =>
+      CURRICULUM_TOPICS_2026.filter((t) => t.active && t.bankTopic).map((t) => ({
+        id: t.bankTopic!,
+        label: t.title,
+        count: examQuestions.filter((q) => q.topic === t.bankTopic).length,
+      })),
+    [examQuestions]
+  );
 
   const stations: Array<{ id: SixthStation; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'parser', label: 'المحلّل', icon: Sparkles },
+    { id: 'parser', label: 'المحلّل', icon: FileSearch },
     { id: 'curriculum', label: 'المنهج', icon: BookOpenCheck },
     { id: 'pairs', label: 'التوائم', icon: ArrowLeftRight },
     { id: 'recall', label: 'الوزاريات', icon: Brain },
-    { id: 'mistakes', label: 'أخطائي', icon: BookmarkCheck },
+    { id: 'exam', label: 'امتحان', icon: ClipboardList },
   ];
 
   return (
@@ -652,9 +679,10 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
       {/* Non-blocking Focus Halo Entrance Animation */}
       {showHalo && <div className="sixth-focus-halo no-print" aria-hidden="true" />}
 
-      {/* Dedicated RTL Top Focus Header: Title RIGHT, Exit Arrow LEFT */}
+      {/* Dedicated RTL Top Focus Header: Title RIGHT, Exit Arrow LEFT (hidden during Full-Focus Exam Canvas) */}
+      {!examCanvasActive && (
       <header
-        className="shrink-0 z-30 border-b no-print"
+        className="shrink-0 z-30 border-b no-print overflow-visible"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--border)',
@@ -688,19 +716,16 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
           </button>
         </div>
 
-        {/* 5-Station Equal Grid Switcher (matches BottomNav height & style) */}
+        {/* 5-Station Equal Grid Switcher — Arabic descender-safe (no overflow-hidden, generous line-height) */}
         <nav
           aria-label="محطات بوابة السادس العلمي"
-          className="grid grid-cols-5 w-full border-t"
+          className="grid grid-cols-5 w-full border-t overflow-visible"
           style={{ borderColor: 'var(--border)' }}
         >
           {stations.map((st) => {
             const Icon = st.icon;
             const active = station === st.id;
-            const badge =
-              st.id === 'mistakes'
-                ? recall.wrongIds.length + recall.starredIds.filter((x) => !recall.wrongIds.includes(x)).length
-                : 0;
+            const badge = st.id === 'exam' ? recall.wrongIds.length : 0;
             return (
               <button
                 key={st.id}
@@ -710,7 +735,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                   setStation(st.id);
                   if (st.id !== 'recall') setOnlyMistakesQuiz(false);
                 }}
-                className="flex min-h-[64px] h-16 sm:h-[68px] flex-col items-center justify-center gap-1 px-0.5 py-2 text-[11px] font-medium transition-opacity"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1 px-0.5 pt-2 pb-2.5 text-[11px] font-medium transition-opacity overflow-visible"
                 style={{
                   color: active ? 'var(--accent-text)' : 'var(--ink-secondary)',
                 }}
@@ -731,12 +756,13 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                     </span>
                   )}
                 </span>
-                <span className="truncate whitespace-nowrap leading-none">{st.label}</span>
+                <span className="whitespace-nowrap leading-[1.5] overflow-visible">{st.label}</span>
               </button>
             );
           })}
         </nav>
       </header>
+      )}
 
       {/* Main Scrollable Workspace */}
       <main
@@ -810,7 +836,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                     className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                     style={{ backgroundColor: 'var(--brand)' }}
                   >
-                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    <FileSearch className="h-4 w-4" aria-hidden="true" />
                     <span>حلّل وزارياً</span>
                   </button>
                   {inputText && (
@@ -1788,7 +1814,7 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
                             color: 'var(--ink)',
                           }}
                         >
-                          <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-text)' }} />
+                          <FileSearch className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-text)' }} />
                           <span className="font-reading text-base">{ex}</span>
                         </button>
                       ))}
@@ -2194,93 +2220,16 @@ export const SixthScientificView: React.FC<SixthScientificViewProps> = ({
             </div>
           )}
 
-          {/* ── STATION 5: Mistakes & Starred Notebook (A4 Printable) ── */}
-          {station === 'mistakes' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-                <h2 className="text-base font-bold">دفتر أخطائي ليلة الامتحان</h2>
-                <div className="flex items-center gap-2">
-                  {mistakeItems.length > 0 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOnlyMistakesQuiz(true);
-                          setVisibleCount(PAGE_SIZE);
-                          setStation('recall');
-                        }}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white"
-                        style={{ backgroundColor: 'var(--brand)' }}
-                      >
-                        <Brain className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>اختبرني في أخطائي فقط</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => window.print()}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold"
-                        style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-                      >
-                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>طباعة A4</span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {mistakeItems.length === 0 ? (
-                <div
-                  className="rounded-xl border p-6 text-center text-sm"
-                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--ink-secondary)' }}
-                >
-                  دفترك نظيف حالياً. أي سؤال تختاره بـ«أخطأتُ» أو تميّزه بنجمة في بنك الوزاريات سيُحفظ هنا تلقائياً لمراجعة ليلة الامتحان.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {mistakeItems.map((q) => (
-                    <div
-                      key={q.id}
-                      className="rounded-xl border p-4 space-y-2"
-                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold" style={{ color: 'var(--accent-text)' }}>
-                            {q.years.join('، ')}
-                          </span>
-                          <span style={{ color: 'var(--ink-muted)' }}>· {q.category}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleStar(q.id)}
-                          aria-label="إزالة/إضافة نجمة"
-                          className="no-print"
-                        >
-                          <Star
-                            className="h-4 w-4"
-                            style={{
-                              color: recall.starredIds.includes(q.id) ? '#F59E0B' : 'var(--ink-muted)',
-                              fill: recall.starredIds.includes(q.id) ? '#F59E0B' : 'none',
-                            }}
-                          />
-                        </button>
-                      </div>
-                      <p className="font-reading text-xl font-bold">{q.text}</p>
-                      {q.question !== q.text && (
-                        <p className="text-xs font-semibold" style={{ color: 'var(--accent-text)' }}>
-                          س: {q.question}
-                        </p>
-                      )}
-                      <div className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                        <strong style={{ color: 'var(--ink)' }}>ج: </strong>
-                        {q.answer}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+          {/* ── STATION 5: Full Exam Simulator (امتحان) ── */}
+          {station === 'exam' && (
+            <ExamSimulator
+              allQuestions={examQuestions}
+              styleOptions={examStyleOptions}
+              wrongIds={recall.wrongIds}
+              onRecordAnswer={markAnswer}
+              onRemoveWrongId={removeWrongId}
+              onExamActiveChange={setExamCanvasActive}
+            />
           )}
         </div>
       </main>

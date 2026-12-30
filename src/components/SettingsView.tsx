@@ -64,6 +64,7 @@ interface SettingsViewProps {
   cardDepth: CardDepth;
   showQuizHints: boolean;
   showOnlineSearch: boolean;
+  showSixthPortal: boolean;
   byok: ByokConfig;
   corpusPacks: CorpusPackMeta[];
   onChangeSubPage: (sub: SettingsSubPage) => void;
@@ -74,6 +75,7 @@ interface SettingsViewProps {
   onSetCardDepth: (depth: CardDepth) => void;
   onSetShowQuizHints: (show: boolean) => void;
   onSetShowOnlineSearch: (show: boolean) => void;
+  onSetShowSixthPortal: (show: boolean) => void;
   onUpdateByok: (patch: Partial<ByokConfig>) => void;
   onRequestDeleteByokKey: () => void;
   onImportCorpusPack: (rawJson: string) => void;
@@ -96,6 +98,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   cardDepth,
   showQuizHints,
   showOnlineSearch,
+  showSixthPortal,
   byok,
   corpusPacks,
   onChangeSubPage,
@@ -106,6 +109,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSetCardDepth,
   onSetShowQuizHints,
   onSetShowOnlineSearch,
+  onSetShowSixthPortal,
   onUpdateByok,
   onRequestDeleteByokKey,
   onImportCorpusPack,
@@ -553,6 +557,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onChange={(e) => onSetShowQuizHints(e.target.checked)}
               className="h-5 w-5 accent-[#9D174D]"
             />
+          </label>
+
+          <label className="flex items-start justify-between gap-4 border-t pt-5 cursor-pointer" style={{ borderColor: 'var(--border)' }}>
+            <div className="space-y-1 min-w-0">
+              <div className="text-sm font-semibold">
+                {lang === 'ar' ? 'إظهار بوابة السادس العلمي' : 'Show 6th Scientific Portal'}
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                {lang === 'ar'
+                  ? 'أغلق هذا الخيار لإخفاء التبويب الخامس والتركيز على النحو والإعراب العام فقط. تبقى بياناتك وسجل أخطائك محفوظة.'
+                  : 'Turn off to hide the 5th tab and focus on general Arabic grammar. Your saved progress and mistakes are preserved.'}
+              </p>
+            </div>
+            <span className="relative inline-flex shrink-0 items-center mt-0.5">
+              <input
+                type="checkbox"
+                checked={showSixthPortal}
+                onChange={(e) => onSetShowSixthPortal(e.target.checked)}
+                className="sr-only peer"
+              />
+              <span
+                className="w-11 h-6 rounded-full transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-[#9D174D]/50"
+                style={{ backgroundColor: showSixthPortal ? 'var(--brand)' : 'var(--border)' }}
+              />
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${
+                  showSixthPortal
+                    ? lang === 'ar'
+                      ? 'right-0.5 -translate-x-5'
+                      : 'left-0.5 translate-x-5'
+                    : lang === 'ar'
+                    ? 'right-0.5 translate-x-0'
+                    : 'left-0.5 translate-x-0'
+                }`}
+              />
+            </span>
           </label>
         </div>
       )}

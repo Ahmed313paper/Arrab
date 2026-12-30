@@ -16,6 +16,7 @@ interface PreferencesState {
   cardDepth: CardDepth;
   showQuizHints: boolean;
   showOnlineSearch: boolean;
+  showSixthPortal: boolean;
   byok: ByokConfig;
   setTheme: (theme: ThemeMode) => void;
   setLang: (lang: LangMode) => void;
@@ -24,6 +25,7 @@ interface PreferencesState {
   setCardDepth: (depth: CardDepth) => void;
   setShowQuizHints: (show: boolean) => void;
   setShowOnlineSearch: (show: boolean) => void;
+  setShowSixthPortal: (show: boolean) => void;
   updateByok: (patch: Partial<ByokConfig>) => void;
   clearByokKey: () => void;
 }
@@ -46,6 +48,7 @@ export const usePrefsStore = create<PreferencesState>()(
       cardDepth: 'full',
       showQuizHints: true,
       showOnlineSearch: true,
+      showSixthPortal: true,
       byok: DEFAULT_BYOK,
       setTheme: (theme) => set({ theme }),
       setLang: (lang) => set({ lang }),
@@ -54,6 +57,7 @@ export const usePrefsStore = create<PreferencesState>()(
       setCardDepth: (cardDepth) => set({ cardDepth }),
       setShowQuizHints: (showQuizHints) => set({ showQuizHints }),
       setShowOnlineSearch: (showOnlineSearch) => set({ showOnlineSearch }),
+      setShowSixthPortal: (showSixthPortal) => set({ showSixthPortal }),
       updateByok: (patch) =>
         set((state) => ({ byok: { ...state.byok, ...patch } })),
       clearByokKey: () =>
