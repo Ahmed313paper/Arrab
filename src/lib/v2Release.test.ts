@@ -30,8 +30,8 @@ import { resolveBackStep } from './navigationBack';
 import { routeInput } from './router';
 import { VERIFIED_CORPUS_SEED } from '../data/corpusSeed';
 
-test('v2.0: APP_VERSION is 2.0.0 and distinct verb vs particle visual roles work', () => {
-  assert.equal(APP_VERSION, '2.0.0');
+test('v2.5: APP_VERSION is 2.5.0 and distinct verb vs particle visual roles work', () => {
+  assert.equal(APP_VERSION, '2.5.0');
   const res = analyzeWithLocalEngine('اغمضتها كي لا تفيض فامطرت');
   const [w1, w2, w3, w4, w5] = res.entry.words;
   assert.equal(resolveVisualRole(w1), 'verb');

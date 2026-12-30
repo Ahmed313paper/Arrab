@@ -39,14 +39,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary Navigation'}
-      className="fixed bottom-0 inset-x-0 z-40 border-t md:hidden"
+      className="fixed bottom-0 inset-x-0 z-40 border-t md:hidden overflow-visible"
       style={{
         backgroundColor: 'var(--surface)',
         borderColor: 'var(--border)',
-        paddingBottom: 'max(0.35rem, env(safe-area-inset-bottom))',
+        paddingBottom: 'max(env(safe-area-inset-bottom), 1.15rem)',
       }}
     >
-      <div className={showSixthPortal ? 'grid grid-cols-5' : 'grid grid-cols-4'}>
+      <div className={showSixthPortal ? 'grid grid-cols-5 overflow-visible' : 'grid grid-cols-4 overflow-visible'}>
         {items.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -56,20 +56,20 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               type="button"
               onClick={() => onSelect(item.id)}
               aria-current={active ? 'page' : undefined}
-              className="flex min-h-[56px] flex-col items-center justify-center gap-1 px-0.5 py-2 text-[11px] font-medium transition-opacity"
+              className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 px-0.5 pt-2.5 pb-1 text-[12px] font-medium transition-opacity overflow-visible"
               style={{
                 color: active ? 'var(--accent-text)' : 'var(--ink-secondary)',
               }}
             >
               <span
-                className="flex h-7 w-10 items-center justify-center rounded-lg transition-opacity"
+                className="flex items-center justify-center rounded-xl px-3.5 py-1.5 transition-opacity"
                 style={{
                   backgroundColor: active ? 'var(--brand-soft)' : 'transparent',
                 }}
               >
-                <Icon className="h-5 w-5" aria-hidden="true" />
+                <Icon className="h-6 w-6" aria-hidden="true" />
               </span>
-              <span className="truncate whitespace-nowrap leading-none">{item.label}</span>
+              <span className="whitespace-nowrap leading-[1.55] pb-0.5 overflow-visible">{item.label}</span>
             </button>
           );
         })}

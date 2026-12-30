@@ -116,6 +116,8 @@ export default function App() {
     showQuizHints,
     showOnlineSearch,
     showSixthPortal,
+    examHapticEnabled,
+    examToneEnabled,
     byok,
     setTheme,
     setLang,
@@ -125,6 +127,8 @@ export default function App() {
     setShowQuizHints,
     setShowOnlineSearch,
     setShowSixthPortal,
+    setExamHapticEnabled,
+    setExamToneEnabled,
     updateByok,
     clearByokKey,
   } = usePrefsStore();
@@ -997,6 +1001,7 @@ export default function App() {
   const settingsSubTitles: Record<Exclude<SettingsSubPage, 'root'>, string> = {
     general: s.settings.general,
     grammar: s.settings.grammar,
+    sixth: lang === 'ar' ? 'بوابة السادس العلمي' : '6th Scientific Portal',
     data: s.settings.data,
     advanced: s.settings.advanced,
     byok: s.settings.byok,
@@ -1194,7 +1199,7 @@ export default function App() {
                   ? 'pb-3'
                   : hideBottomNav
                   ? 'pb-10'
-                  : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10'
+                  : 'pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-10'
               }`
         }`}
         style={{ WebkitOverflowScrolling: 'touch' }}
@@ -1315,6 +1320,8 @@ export default function App() {
             showQuizHints={showQuizHints}
             showOnlineSearch={showOnlineSearch}
             showSixthPortal={showSixthPortal}
+            examHapticEnabled={examHapticEnabled}
+            examToneEnabled={examToneEnabled}
             byok={byok}
             corpusPacks={corpusPacks}
             onChangeSubPage={setSettingsSub}
@@ -1326,6 +1333,8 @@ export default function App() {
             onSetShowQuizHints={setShowQuizHints}
             onSetShowOnlineSearch={setShowOnlineSearch}
             onSetShowSixthPortal={setShowSixthPortal}
+            onSetExamHapticEnabled={setExamHapticEnabled}
+            onSetExamToneEnabled={setExamToneEnabled}
             onUpdateByok={updateByok}
             onRequestDeleteByokKey={() =>
               setConfirmAction({

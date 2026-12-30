@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.5.0';
 export const APP_PHASE_AR = 'المرحلة الثانية';
 export const APP_PHASE_EN = 'Phase 2';
 export const ANDROID_PACKAGE_ID = 'com.mirva.arrab';

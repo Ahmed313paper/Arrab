@@ -16,7 +16,11 @@ import {
   ExternalLink,
   CheckCircle2,
   AlertCircle,
+  ClipboardCheck,
+  Volume2,
+  RotateCcw,
 } from 'lucide-react';
+import { triggerExamNavFeedback } from '../lib/sixthFeedback';
 import type {
   ByokConfig,
   CardDepth,
@@ -65,6 +69,8 @@ interface SettingsViewProps {
   showQuizHints: boolean;
   showOnlineSearch: boolean;
   showSixthPortal: boolean;
+  examHapticEnabled: boolean;
+  examToneEnabled: boolean;
   byok: ByokConfig;
   corpusPacks: CorpusPackMeta[];
   onChangeSubPage: (sub: SettingsSubPage) => void;
@@ -76,6 +82,8 @@ interface SettingsViewProps {
   onSetShowQuizHints: (show: boolean) => void;
   onSetShowOnlineSearch: (show: boolean) => void;
   onSetShowSixthPortal: (show: boolean) => void;
+  onSetExamHapticEnabled: (enabled: boolean) => void;
+  onSetExamToneEnabled: (enabled: boolean) => void;
   onUpdateByok: (patch: Partial<ByokConfig>) => void;
   onRequestDeleteByokKey: () => void;
   onImportCorpusPack: (rawJson: string) => void;
@@ -99,6 +107,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   showQuizHints,
   showOnlineSearch,
   showSixthPortal,
+  examHapticEnabled,
+  examToneEnabled,
   byok,
   corpusPacks,
   onChangeSubPage,
@@ -110,6 +120,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSetShowQuizHints,
   onSetShowOnlineSearch,
   onSetShowSixthPortal,
+  onSetExamHapticEnabled,
+  onSetExamToneEnabled,
   onUpdateByok,
   onRequestDeleteByokKey,
   onImportCorpusPack,
@@ -303,6 +315,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }> = [
       { id: 'general', title: s.settings.general, desc: s.settings.generalDesc, icon: Palette },
       { id: 'grammar', title: s.settings.grammar, desc: s.settings.grammarDesc, icon: SlidersHorizontal },
+      {
+        id: 'sixth',
+        title: lang === 'ar' ? 'بوابة السادس العلمي' : '6th Scientific Portal',
+        desc: lang === 'ar' ? 'إظهار البوابة، الاهتزاز، ونغمة التنقل' : 'Portal visibility, haptic & tick tone',
+        icon: ClipboardCheck,
+      },
       { id: 'data', title: s.settings.data, desc: s.settings.dataDesc, icon: Database },
       { id: 'advanced', title: s.settings.advanced, desc: s.settings.advancedDesc, icon: KeyRound },
       { id: 'updates', title: s.settings.updates, desc: s.settings.updatesDesc, icon: RefreshCw },
@@ -558,8 +576,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="h-5 w-5 accent-[#9D174D]"
             />
           </label>
+        </div>
+      )}
 
-          <label className="flex items-start justify-between gap-4 border-t pt-5 cursor-pointer" style={{ borderColor: 'var(--border)' }}>
+      {/* SIXTH SCIENTIFIC PORTAL SETTINGS */}
+      {subPage === 'sixth' && (
+        <div
+          className="rounded-xl border p-5 space-y-5"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+        >
+          {/* Toggle: Show Sixth Portal */}
+          <label className="flex items-start justify-between gap-4 cursor-pointer">
             <div className="space-y-1 min-w-0">
               <div className="text-sm font-semibold">
                 {lang === 'ar' ? 'إظهار بوابة السادس العلمي' : 'Show 6th Scientific Portal'}
@@ -594,6 +621,94 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </span>
           </label>
+
+          {/* Toggle: Light Haptic */}
+          <label className="flex items-start justify-between gap-4 border-t pt-5 cursor-pointer" style={{ borderColor: 'var(--border)' }}>
+            <div className="space-y-1 min-w-0">
+              <div className="text-sm font-semibold">
+                {lang === 'ar' ? 'الاهتزاز الخفيف عند التنقل' : 'Light haptic on navigation'}
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                {lang === 'ar'
+                  ? 'نقرة اهتزاز واحدة خفيفة عند الانتقال لسؤال آخر في الامتحان.'
+                  : 'Single light haptic tap when moving to another exam question.'}
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={examHapticEnabled}
+              onChange={(e) => onSetExamHapticEnabled(e.target.checked)}
+              className="h-5 w-5 mt-0.5 accent-[#9D174D] shrink-0"
+            />
+          </label>
+
+          {/* Toggle: Soft Tick Tone */}
+          <label className="flex items-start justify-between gap-4 border-t pt-5 cursor-pointer" style={{ borderColor: 'var(--border)' }}>
+            <div className="space-y-1 min-w-0">
+              <div className="text-sm font-semibold">
+                {lang === 'ar' ? 'صوت النقرة الخفيفة (تون)' : 'Soft tick tone'}
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                {lang === 'ar'
+                  ? 'نغمة نقر ناعمة واحدة عند الانتقال لسؤال آخر في الامتحان.'
+                  : 'Soft synthesized click tone when moving to another exam question.'}
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={examToneEnabled}
+              onChange={(e) => onSetExamToneEnabled(e.target.checked)}
+              className="h-5 w-5 mt-0.5 accent-[#9D174D] shrink-0"
+            />
+          </label>
+
+          {/* Test + Reset Hint Buttons */}
+          <div className="border-t pt-5 space-y-2.5" style={{ borderColor: 'var(--border)' }}>
+            <button
+              type="button"
+              onClick={() => {
+                triggerExamNavFeedback({ haptic: examHapticEnabled, tone: examToneEnabled });
+                onToast(
+                  examHapticEnabled || examToneEnabled
+                    ? lang === 'ar'
+                      ? 'تم تشغيل تجربة النقرة والصوت.'
+                      : 'Played haptic/tone test.'
+                    : lang === 'ar'
+                    ? 'الاهتزاز والصوت مُغلقان حالياً.'
+                    : 'Both haptic and tone are disabled.'
+                );
+              }}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-90"
+              style={{ backgroundColor: 'var(--brand)' }}
+            >
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
+              <span>{lang === 'ar' ? 'تجربة النقرة والصوت' : 'Test haptic & tone'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  localStorage.removeItem('arrab_exam_scroll_hint_seen');
+                } catch {
+                  // ignore
+                }
+                onToast(
+                  lang === 'ar'
+                    ? 'سيظهر تلميح السحب مجدداً عند فتح الامتحان القادم.'
+                    : 'Swipe hint will show again on next exam.',
+                  'ok'
+                );
+              }}
+              className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-85"
+              style={{ borderColor: 'var(--border)', color: 'var(--ink-secondary)' }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {lang === 'ar' ? 'إعادة إظهار تلميح السحب في الامتحان' : 'Reset exam swipe hint'}
+              </span>
+            </button>
+          </div>
         </div>
       )}
 

@@ -17,6 +17,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { ActiveBankTopic } from '../../data/sixth/curriculumContent';
+import { primeSixthFeedbackAudio, triggerExamNavFeedback } from '../../lib/sixthFeedback';
+import { usePrefsStore } from '../../store/useAppStore';
 
 export interface ExamQuestion {
   id: string;
@@ -68,8 +70,10 @@ const HISTORY_KEY = 'arrab_sixth_exam_history_v1';
 const SCROLL_HINT_KEY = 'arrab_exam_scroll_hint_seen';
 const MAX_HISTORY = 40;
 const EDGE_DEAD_ZONE_PX = 28;
-const TRANSITION_MS = 320;
-const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const EXIT_MS = 150;
+const ENTER_MS = 220;
+const EXIT_EASING = 'cubic-bezier(0.4, 0, 1, 1)';
+const ENTER_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 function extractFirstYear(q: ExamQuestion): number {
   const joined = (q.years || []).join(' ');
@@ -191,11 +195,11 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
   const [exitConfirmOpen, setExitConfirmOpen] = useState<boolean>(false);
   const [pulseState, setPulseState] = useState<'none' | 'correct' | 'wrong'>('none');
 
-  // Interactive drag-following card stack + peek hint state
+  // Clean single-card exit-then-enter slide + peek hint state
   const [dragY, setDragY] = useState<number>(0);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
-  const [animTarget, setAnimTarget] = useState<'none' | 'next' | 'prev' | 'reset'>('none');
+  const [cardPhase, setCardPhase] = useState<'idle' | 'exit_next' | 'exit_prev' | 'enter_from_bottom' | 'enter_from_top' | 'reset'>('idle');
   const [peekActive, setPeekActive] = useState<boolean>(false);
   const [peekBadgeVisible, setPeekBadgeVisible] = useState<boolean>(false);
 
@@ -204,6 +208,8 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
   const wheelLockRef = useRef<number>(0);
   const peekTimersRef = useRef<number[]>([]);
   const touchStartRef = useRef<{ x: number; y: number; time: number; inSolution: boolean; ignored: boolean } | null>(null);
+  const examHapticEnabled = usePrefsStore((st) => st.examHapticEnabled);
+  const examToneEnabled = usePrefsStore((st) => st.examToneEnabled);
 
   // Summary state
   const [lastSummary, setLastSummary] = useState<{
@@ -389,7 +395,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     setTimerPaused(false);
     setExitConfirmOpen(false);
     setDragY(0);
-    setAnimTarget('none');
+    setCardPhase('idle');
     setIsAnimating(false);
     setSetupScopeLabel(scopeLabel);
     setSelectedStyles(styles);
@@ -418,7 +424,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     setTimerPaused(false);
     setExitConfirmOpen(false);
     setDragY(0);
-    setAnimTarget('none');
+    setCardPhase('idle');
     setIsAnimating(false);
     setMode('running');
   };
@@ -505,27 +511,37 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
       cancelPeekImmediately();
       setIsDragging(false);
       setIsAnimating(true);
-      setAnimTarget(dir);
-      try {
-        navigator.vibrate?.(10);
-      } catch {
-        // ignore
-      }
+      setCardPhase(dir === 'next' ? 'exit_next' : 'exit_prev');
 
       const prefersReduced =
         typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const ms = prefersReduced ? 40 : TRANSITION_MS;
+      const exitMs = prefersReduced ? 30 : EXIT_MS;
+      const enterMs = prefersReduced ? 30 : ENTER_MS;
 
       window.setTimeout(() => {
+        // Update index, counter & progress bar simultaneously on the exact same frame!
         setCurrentIndex((idx) => (dir === 'next' ? Math.min(deck.length - 1, idx + 1) : Math.max(0, idx - 1)));
-        setAnimTarget('none');
         setDragY(0);
         setPulseState('none');
         if (solutionScrollRef.current) solutionScrollRef.current.scrollTop = 0;
-        setIsAnimating(false);
-      }, ms);
+
+        // One-shot haptic + soft tick tone ONLY on actual committed transition
+        triggerExamNavFeedback({ haptic: examHapticEnabled, tone: examToneEnabled });
+
+        // Place new complete card on opposite edge, then animate smoothly to center
+        setCardPhase(dir === 'next' ? 'enter_from_bottom' : 'enter_from_top');
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            setCardPhase('idle');
+          });
+        });
+
+        window.setTimeout(() => {
+          setIsAnimating(false);
+        }, enterMs + 20);
+      }, exitMs);
     },
-    [cancelPeekImmediately, currentIndex, deck.length, exitConfirmOpen, isAnimating]
+    [cancelPeekImmediately, currentIndex, deck.length, examHapticEnabled, examToneEnabled, exitConfirmOpen, isAnimating]
   );
 
   // Keyboard navigation (ArrowDown / ArrowUp)
@@ -576,6 +592,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
 
   // Interactive Touch Handlers (28px Edge Dead-Zone, 14% / 70px / flick 0.32 px/ms, inner scroll priority)
   const handleTouchStart = (e: React.TouchEvent) => {
+    primeSixthFeedbackAudio();
     if (isAnimating || exitConfirmOpen) return;
     const t = e.touches[0];
     if (!t) return;
@@ -590,7 +607,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     const inSolution = Boolean(target?.closest('[data-solution-scroll="true"]'));
     touchStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now(), inSolution, ignored: false };
     setIsDragging(true);
-    setAnimTarget('none');
+    setCardPhase('idle');
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
@@ -635,9 +652,9 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     } else if ((dragY >= threshold || (dragY > 0 && isFlick)) && currentIndex > 0) {
       commitTransition('prev');
     } else {
-      setAnimTarget('reset');
+      setCardPhase('reset');
       setDragY(0);
-      window.setTimeout(() => setAnimTarget('none'), 240);
+      window.setTimeout(() => setCardPhase('idle'), ENTER_MS);
     }
   };
 
@@ -660,61 +677,46 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
     }
   };
 
-  // ── FULL-FOCUS EXAM CANVAS ──
+  // ── FULL-FOCUS EXAM CANVAS (CLEAN SINGLE SOLID CARD — NO GHOST/PEEK CARD BEHIND!) ──
   if (mode === 'running' && deck[currentIndex]) {
     const q = deck[currentIndex];
-    const nextQ = currentIndex < deck.length - 1 ? deck[currentIndex + 1] : null;
-    const prevQ = currentIndex > 0 ? deck[currentIndex - 1] : null;
     const isOpen = Boolean(revealed[q.id]);
     const myRating = ratings[q.id];
     const pct = ((currentIndex + 1) / deck.length) * 100;
-    const stageH = stageRef.current?.clientHeight || 520;
 
-    // Active card transform/scale/opacity
-    const activeDy =
-      animTarget === 'next'
-        ? -stageH * 0.92
-        : animTarget === 'prev'
-        ? stageH * 0.92
-        : peekActive
-        ? -64
-        : dragY;
-    const progressRatio = Math.min(1, Math.abs(activeDy) / Math.max(1, stageH * 0.65));
-    const activeScale = 1 - progressRatio * 0.05;
-    const activeOpacity = animTarget === 'next' || animTarget === 'prev' ? 0 : 1 - progressRatio * 0.35;
-    const transitionCss = isDragging ? 'none' : `transform ${TRANSITION_MS}ms ${EASING}, opacity ${TRANSITION_MS}ms ${EASING}`;
+    let activeDy = dragY;
+    let activeOpacity = 1;
+    let transitionCss = 'none';
 
-    // Adjacent card peeking from underneath / above
-    const showNextLayer = Boolean(nextQ && (dragY < 0 || animTarget === 'next' || peekActive));
-    const showPrevLayer = Boolean(prevQ && (dragY > 0 || animTarget === 'prev'));
-    const nextProgress = animTarget === 'next' ? 1 : peekActive ? 0.25 : dragY < 0 ? Math.min(1, Math.abs(dragY) / Math.max(1, stageH * 0.5)) : 0;
-    const prevProgress = animTarget === 'prev' ? 1 : dragY > 0 ? Math.min(1, dragY / Math.max(1, stageH * 0.5)) : 0;
-
-    const renderPreviewCard = (pq: ExamQuestion, offsetPx: number, scale: number, opacity: number) => (
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-1/2 w-full max-w-2xl mx-auto rounded-3xl border p-5 sm:p-7 space-y-3"
-        style={{
-          backgroundColor: '#191116',
-          borderColor: 'rgba(255,255,255,0.08)',
-          transform: `translate3d(0, calc(-50% + ${offsetPx}px), 0) scale(${scale})`,
-          opacity,
-          transition: transitionCss,
-        }}
-      >
-        <div className="flex items-center gap-2 text-[11px]">
-          <span
-            className="rounded-full px-2.5 py-0.5 font-bold"
-            style={{ backgroundColor: 'rgba(157,23,77,0.22)', color: 'rgba(249,168,212,0.8)' }}
-          >
-            {styleLabelMap.get(pq.topic) || pq.category}
-          </span>
-        </div>
-        <p className="font-reading text-xl sm:text-2xl leading-[1.8] line-clamp-2" style={{ color: 'rgba(245,240,230,0.72)' }}>
-          {pq.text}
-        </p>
-      </div>
-    );
+    if (cardPhase === 'exit_next') {
+      activeDy = -110;
+      activeOpacity = 0;
+      transitionCss = `transform ${EXIT_MS}ms ${EXIT_EASING}, opacity ${EXIT_MS}ms ${EXIT_EASING}`;
+    } else if (cardPhase === 'exit_prev') {
+      activeDy = 110;
+      activeOpacity = 0;
+      transitionCss = `transform ${EXIT_MS}ms ${EXIT_EASING}, opacity ${EXIT_MS}ms ${EXIT_EASING}`;
+    } else if (cardPhase === 'enter_from_bottom') {
+      activeDy = 46;
+      activeOpacity = 0;
+      transitionCss = 'none';
+    } else if (cardPhase === 'enter_from_top') {
+      activeDy = -46;
+      activeOpacity = 0;
+      transitionCss = 'none';
+    } else if (peekActive) {
+      activeDy = -52;
+      activeOpacity = 1;
+      transitionCss = `transform ${ENTER_MS}ms ${ENTER_EASING}, opacity ${ENTER_MS}ms ${ENTER_EASING}`;
+    } else if (!isDragging) {
+      activeDy = 0;
+      activeOpacity = 1;
+      transitionCss = `transform ${ENTER_MS}ms ${ENTER_EASING}, opacity ${ENTER_MS}ms ${ENTER_EASING}`;
+    } else {
+      // While dragging: subtle opacity dip only (1 -> 0.85), zero scale jump, pure dark backdrop behind
+      const dragRatio = Math.min(1, Math.abs(dragY) / 220);
+      activeOpacity = 1 - dragRatio * 0.15;
+    }
 
     return (
       <div
@@ -784,31 +786,13 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
           </div>
         </div>
 
-        {/* Interactive Drag-Following Card Stack (Swipe Vertical Only) */}
+        {/* Clean Single-Card Stage (pure dark backdrop, zero ghost cards behind) */}
         <div
           ref={stageRef}
           className="relative flex-1 min-h-0 flex items-center justify-center px-4 sm:px-6 overflow-hidden"
           style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
         >
-          {/* Adjacent Preview Layers */}
-          {showNextLayer &&
-            nextQ &&
-            renderPreviewCard(
-              nextQ,
-              (1 - nextProgress) * 90,
-              0.92 + nextProgress * 0.08,
-              0.3 + nextProgress * 0.7
-            )}
-          {showPrevLayer &&
-            prevQ &&
-            renderPreviewCard(
-              prevQ,
-              -(1 - prevProgress) * 90,
-              0.92 + prevProgress * 0.08,
-              0.3 + prevProgress * 0.7
-            )}
-
-          {/* Active Interactive Question Card */}
+          {/* Active Complete Question Card */}
           <div
             className="relative z-10 w-full max-w-2xl max-h-full flex flex-col rounded-3xl border p-5 sm:p-7 space-y-4"
             style={{
@@ -825,7 +809,7 @@ export const ExamSimulator: React.FC<ExamSimulatorProps> = ({
                   : pulseState === 'wrong'
                   ? '0 0 0 3px rgba(239,68,68,0.22)'
                   : '0 20px 50px rgba(0,0,0,0.45)',
-              transform: `translate3d(0, ${activeDy}px, 0) scale(${activeScale})`,
+              transform: `translate3d(0, ${activeDy}px, 0)`,
               opacity: activeOpacity,
               transition: transitionCss,
               willChange: 'transform, opacity',

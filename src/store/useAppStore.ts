@@ -17,6 +17,8 @@ interface PreferencesState {
   showQuizHints: boolean;
   showOnlineSearch: boolean;
   showSixthPortal: boolean;
+  examHapticEnabled: boolean;
+  examToneEnabled: boolean;
   byok: ByokConfig;
   setTheme: (theme: ThemeMode) => void;
   setLang: (lang: LangMode) => void;
@@ -26,6 +28,8 @@ interface PreferencesState {
   setShowQuizHints: (show: boolean) => void;
   setShowOnlineSearch: (show: boolean) => void;
   setShowSixthPortal: (show: boolean) => void;
+  setExamHapticEnabled: (enabled: boolean) => void;
+  setExamToneEnabled: (enabled: boolean) => void;
   updateByok: (patch: Partial<ByokConfig>) => void;
   clearByokKey: () => void;
 }
@@ -49,6 +53,8 @@ export const usePrefsStore = create<PreferencesState>()(
       showQuizHints: true,
       showOnlineSearch: true,
       showSixthPortal: true,
+      examHapticEnabled: true,
+      examToneEnabled: true,
       byok: DEFAULT_BYOK,
       setTheme: (theme) => set({ theme }),
       setLang: (lang) => set({ lang }),
@@ -58,6 +64,8 @@ export const usePrefsStore = create<PreferencesState>()(
       setShowQuizHints: (showQuizHints) => set({ showQuizHints }),
       setShowOnlineSearch: (showOnlineSearch) => set({ showOnlineSearch }),
       setShowSixthPortal: (showSixthPortal) => set({ showSixthPortal }),
+      setExamHapticEnabled: (examHapticEnabled) => set({ examHapticEnabled }),
+      setExamToneEnabled: (examToneEnabled) => set({ examToneEnabled }),
       updateByok: (patch) =>
         set((state) => ({ byok: { ...state.byok, ...patch } })),
       clearByokKey: () =>

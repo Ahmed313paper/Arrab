@@ -58,6 +58,7 @@ export type SettingsSubPage =
   | 'root'
   | 'general'
   | 'grammar'
+  | 'sixth'
   | 'data'
   | 'advanced'
   | 'byok'
