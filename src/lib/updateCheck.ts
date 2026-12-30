@@ -5,14 +5,15 @@ export interface UpdateCheckResult {
   currentVersion: string;
   latestVersion: string | null;
   releaseUrl: string | null;
+  apkUrl?: string | null;
   hasUpdate: boolean;
   error?: string;
 }
 
-const CACHE_KEY = 'arrab-update-cache-v1';
+const CACHE_KEY = 'arrab-update-cache-v2';
 
 function extractVersion(tag: string): string | null {
-  const match = tag.match(/^(?:arrab-)?v?(\d+\.\d+\.\d+)/i);
+  const match = tag.trim().match(/^arrab-v?(\d+\.\d+\.\d+)/i);
   return match ? match[1] : null;
 }
 
@@ -51,26 +52,54 @@ export async function checkForUpdates(force = false): Promise<UpdateCheckResult>
         currentVersion: APP_VERSION,
         latestVersion: null,
         releaseUrl: null,
+        apkUrl: null,
         hasUpdate: false,
         error: `HTTP_${res.status}`,
       };
     }
     const releases = (await res.json()) as Array<{
       tag_name?: string;
+      name?: string;
       html_url?: string;
       draft?: boolean;
       prerelease?: boolean;
+      assets?: Array<{ name?: string; browser_download_url?: string }>;
     }>;
+
+    // Filter strictly to published Arrab releases (ignore other apps in Ahmed313paper/project!)
     const match = releases.find(
-      (r) => !r.draft && !r.prerelease && r.tag_name && /^(arrab-)?v\d+\.\d+\.\d+/i.test(r.tag_name)
+      (r) =>
+        !r.draft &&
+        !r.prerelease &&
+        Boolean(r.tag_name) &&
+        /^arrab-v\d+\.\d+\.\d+/i.test(r.tag_name!.trim())
     );
-    const latestVersion = match?.tag_name ? extractVersion(match.tag_name) : null;
+
+    if (!match || !match.tag_name) {
+      // Graceful "no published updates yet" without throwing any technical error
+      return {
+        checkedAt: Date.now(),
+        currentVersion: APP_VERSION,
+        latestVersion: null,
+        releaseUrl: null,
+        apkUrl: null,
+        hasUpdate: false,
+      };
+    }
+
+    const latestVersion = extractVersion(match.tag_name);
     const hasUpdate = latestVersion ? compareSemver(latestVersion, APP_VERSION) > 0 : false;
+    const assets = Array.isArray(match.assets) ? match.assets : [];
+    const arrabApk =
+      assets.find((a) => /arrab/i.test(a.name || '') && /\.apk$/i.test(a.name || '')) ||
+      assets.find((a) => /\.apk$/i.test(a.name || ''));
+
     const result: UpdateCheckResult = {
       checkedAt: Date.now(),
       currentVersion: APP_VERSION,
       latestVersion,
-      releaseUrl: match?.html_url || null,
+      releaseUrl: arrabApk?.browser_download_url || match.html_url || null,
+      apkUrl: arrabApk?.browser_download_url || null,
       hasUpdate,
     };
     try {
@@ -85,6 +114,7 @@ export async function checkForUpdates(force = false): Promise<UpdateCheckResult>
       currentVersion: APP_VERSION,
       latestVersion: null,
       releaseUrl: null,
+      apkUrl: null,
       hasUpdate: false,
       error: err instanceof Error ? err.message : 'NETWORK_ERROR',
     };

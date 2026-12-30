@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.5.0';
+export const APP_VERSION = '2.6.0';
 export const APP_PHASE_AR = 'المرحلة الثانية';
 export const APP_PHASE_EN = 'Phase 2';
 export const ANDROID_PACKAGE_ID = 'com.mirva.arrab';
@@ -8,9 +8,9 @@ export const APP_EN = 'ARRAB';
 export const APP_AR = 'عَرّاب';
 export const ECOSYSTEM_URL = 'https://mirvax.vercel.app';
 export const ANDROID_APK_URL =
-  'https://github.com/mirva-apps/arrab/releases/latest';
+  'https://github.com/Ahmed313paper/project/releases/download/arrab-v2.6.0/arrab-v2.6.0.apk';
 export const RELEASES_API_URL =
-  'https://api.github.com/repos/mirva-apps/arrab/releases?per_page=10';
+  'https://api.github.com/repos/Ahmed313paper/project/releases';
 export const UPDATE_CACHE_TTL_MS = 90 * 60 * 1000; // 90 minutes
 
 export const BRAND_ASSETS = {

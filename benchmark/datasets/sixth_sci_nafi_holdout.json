@@ -1,0 +1,10 @@
+[
+  { "id": "NH01", "diacritized": true, "sentence": "وَلَيْسَ الْغُرُورُ طَرِيقَ النَّجَاحِ", "goldRole": "laysa" },
+  { "id": "NH02", "diacritized": false, "sentence": "لما يحضر الضيف بعد", "goldRole": "lamma_nafi" },
+  { "id": "NH03", "diacritized": true, "sentence": "لَمَّا سَافَرَ أَخِي وَدَّعْتُهُ", "goldRole": "lamma_hiniya" },
+  { "id": "NH04", "diacritized": false, "sentence": "لا جدال في الحق", "goldRole": "la_jins_mufrad" },
+  { "id": "NH05", "diacritized": true, "sentence": "لَا نَبْغِي الظُّلْمَ وَلَا الْعُدْوَانَ", "goldRole": "la_zaida" },
+  { "id": "NH06", "diacritized": false, "sentence": "سرت بلا خريطة في الصحراء", "goldRole": "la_muatarida" },
+  { "id": "NH07", "diacritized": true, "sentence": "إِنِ الْكَسَلُ إِلَّا عَائِقٌ", "goldRole": "in_muhmala" },
+  { "id": "NH08", "diacritized": false, "sentence": "لو انصف الناس لاستراحوا", "goldRole": "implicit_law" }
+]

@@ -1,0 +1,10 @@
+[
+  { "id": "KV01", "diacritized": false, "sentence": "الطالبان كلاهما مجتهدان", "goldRole": "ma_nawi" },
+  { "id": "KV02", "diacritized": false, "sentence": "الطالبان كلاهما مجتهد", "goldRole": "not_tawkid_mubtada" },
+  { "id": "KV03", "diacritized": false, "sentence": "حضر المعلم نفسه", "goldRole": "ma_nawi" },
+  { "id": "KV04", "diacritized": true, "sentence": "إِنَّمَا الصَّبْرُ مِفْتَاحُ الْفَرَجِ", "goldRole": "qasr" },
+  { "id": "KV05", "diacritized": false, "sentence": "قضيت يوماً واحداً في البادية", "goldRole": "adad" },
+  { "id": "KV06", "diacritized": false, "sentence": "هيهات هيهات رجوع الأمس", "goldRole": "lafzi" },
+  { "id": "KV07", "diacritized": true, "sentence": "لَيْسَ كَمِثْلِ الصِّدْقِ سِلَاحٌ", "goldRole": "zaid_kaf" },
+  { "id": "KV08", "diacritized": false, "sentence": "المسافرون جميعاً مستعدون", "goldRole": "not_tawkid_hal" }
+]

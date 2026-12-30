@@ -1,0 +1,10 @@
+[
+  { "id": "NV01", "diacritized": true, "sentence": "لَيْسَ الْحَسَدُ شِيمَةَ الْكِرَامِ", "goldRole": "laysa" },
+  { "id": "NV02", "diacritized": false, "sentence": "لَمْ يَنْفَعِ الْخَوْفُ عِنْدَ الشِّدَّةِ", "goldRole": "lam" },
+  { "id": "NV03", "diacritized": true, "sentence": "لَنْ يُخْفِيَ الْحَقُّ نُورَهُ", "goldRole": "lan" },
+  { "id": "NV04", "diacritized": false, "sentence": "ما كان العاقل ليخون عهده", "goldRole": "lam_juhud" },
+  { "id": "NV05", "diacritized": true, "sentence": "مَا الْعِلْمُ إِلَّا ضِيَاءٌ", "goldRole": "ma_muhmala_illa" },
+  { "id": "NV06", "diacritized": false, "sentence": "لا خيانة في الميزان", "goldRole": "la_jins_mufrad" },
+  { "id": "NV07", "diacritized": false, "sentence": "أحب الوفاء لا الغدر", "goldRole": "la_atifa" },
+  { "id": "NV08", "diacritized": true, "sentence": "لَوْلَا الصَّبْرُ لَسَقَطَ الْعَزْمُ", "goldRole": "implicit_lawla" }
+]

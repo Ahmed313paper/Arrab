@@ -1,0 +1,14 @@
+[
+  { "id": "RH01", "style": "nida", "sentence": "اللهم اغفر لنا", "goldRole": "nida_allahumma" },
+  { "id": "RH02", "style": "nida", "sentence": "يا أبتِ اصبر", "goldRole": "nida_mudaf" },
+  { "id": "RH03", "style": "taajjub", "sentence": "سبحان ربي العظيم", "goldRole": "taajjub_samai_subhan" },
+  { "id": "RH04", "style": "taajjub", "sentence": "فنيَ الظلم", "goldRole": "taajjub_forbidden" },
+  { "id": "RH05", "style": "madh_dham", "sentence": "نعم ما تقول الحق", "goldRole": "madh_dham_mawsul" },
+  { "id": "RH06", "style": "madh_dham", "sentence": "لا حبذا الكسل", "goldRole": "dham_lahabbaza" },
+  { "id": "RH07", "style": "tamanni_tarajji", "sentence": "عسى أن يشرق الفجر", "goldRole": "tarajji_asa_tamm" },
+  { "id": "RH08", "style": "tamanni_tarajji", "sentence": "عسى الغائب أن يعود", "goldRole": "tarajji_asa_naqis" },
+  { "id": "RH09", "style": "ard_tahdid", "sentence": "هلا تجتهد في دراستك", "goldRole": "tahdid" },
+  { "id": "RH10", "style": "ard_tahdid", "sentence": "لولا العلم لساد الظلام", "goldRole": "lawla_shart" },
+  { "id": "RH11", "style": "tahdhir_ighra", "sentence": "الصدقَ والأمانةَ", "goldRole": "ighra_wajib_atf" },
+  { "id": "RH12", "style": "tahdhir_ighra", "sentence": "الرياءَ الرياءَ", "goldRole": "tahdhir_wajib_repeat" }
+]

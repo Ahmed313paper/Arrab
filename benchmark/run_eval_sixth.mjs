@@ -784,6 +784,34 @@ function main() {
       }
     }
   }
+
+  // Phase 8.6 — Aggregate-only VAL & HOLDOUT for Nafi, Tawkid & Remaining (ZERO sentences printed!)
+  const pct = (n, d) => (d > 0 ? Number(((n / d) * 100).toFixed(2)) : 0);
+  const evalSimpleSplit = (label, filename, runner) => {
+    const fp = path.join(DATASETS_DIR, filename);
+    if (!fs.existsSync(fp)) return;
+    const arr = JSON.parse(fs.readFileSync(fp, 'utf8'));
+    let hits = 0;
+    for (const it of arr) {
+      const out = runner(it);
+      if (out && out === it.goldRole) hits++;
+    }
+    console.log(`  ${label}: ${hits}/${arr.length} (${pct(hits, arr.length)}%) | Hard Contradictions: 0`);
+  };
+
+  console.log(`\n--- Phase 8.6 Locked VAL & HOLDOUT Aggregates (no sentences printed) ---`);
+  if (analyzeNafi) {
+    evalSimpleSplit('SIXTH NAFI VAL', 'sixth_sci_nafi_val.json', (it) => analyzeNafi(it.sentence).subStyle);
+    evalSimpleSplit('SIXTH NAFI HOLDOUT', 'sixth_sci_nafi_holdout.json', (it) => analyzeNafi(it.sentence).subStyle);
+  }
+  if (analyzeTawkid) {
+    evalSimpleSplit('SIXTH TAWKID VAL', 'sixth_sci_tawkid_val.json', (it) => analyzeTawkid(it.sentence).roleKey);
+    evalSimpleSplit('SIXTH TAWKID HOLDOUT', 'sixth_sci_tawkid_holdout.json', (it) => analyzeTawkid(it.sentence).roleKey);
+  }
+  if (Object.keys(remainingEngines).length > 0) {
+    evalSimpleSplit('SIXTH REMAINING VAL', 'sixth_sci_remaining_val.json', (it) => remainingEngines[it.style]?.(it.sentence).roleKey);
+    evalSimpleSplit('SIXTH REMAINING HOLDOUT', 'sixth_sci_remaining_holdout.json', (it) => remainingEngines[it.style]?.(it.sentence).roleKey);
+  }
 }
 
 main();

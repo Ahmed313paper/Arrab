@@ -468,8 +468,22 @@ export function analyzeTaqdim(rawText: string): TaqdimAnalysisResult {
     };
   }
 
-  // ── 7. Precedence: Group 2 interrogatives + definite noun → Predicate obligatory ──
-  if (GROUP2_ISTIFHAM.has(firstUnconj) && tokens.length >= 2) {
+  // ── 7. Precedence: Group 2 interrogatives + definite noun (anywhere at clause start or second hemistich) ──
+  const g2Idx = tokens.findIndex((t, i) => {
+    const bare = t.replace(/^[وف]/, '');
+    if (!GROUP2_ISTIFHAM.has(bare)) return false;
+    if (i >= tokens.length - 1) return false;
+    const next = tokens[i + 1] || '';
+    // Avoid misclassifying verbs right after كيف/متى (e.g. كيف تكفرون)
+    const isLikelyDefOrPoss =
+      isLikelyDefinite(next) ||
+      next === 'هذا' ||
+      next === 'منك' ||
+      /(ه|ها|هم|كم|نا|ك)$/.test(next) ||
+      (i === 0);
+    return isLikelyDefOrPoss;
+  });
+  if (g2Idx >= 0) {
     return {
       cleanedText: cleaned,
       removedWrappers,
@@ -477,7 +491,7 @@ export function analyzeTaqdim(rawText: string): TaqdimAnalysisResult {
       presentationType: 'خبر مقدم',
       ruling: 'وجوباً',
       typeLabel: 'خبر مقدم وجوباً',
-      targetItem: tokensRaw[0],
+      targetItem: tokensRaw[g2Idx],
       ministerialReason: 'الخبر من الألفاظ التي لها الصدارة في الكلام (اسم استفهام تلاه اسم معرفة)',
       purpose: '',
       validAlternatives: [],

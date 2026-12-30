@@ -1,0 +1,10 @@
+[
+  { "id": "KH01", "diacritized": false, "sentence": "الأختان كلتاهما متفوقتان", "goldRole": "ma_nawi" },
+  { "id": "KH02", "diacritized": false, "sentence": "الأختان كلتاهما متفوقة", "goldRole": "not_tawkid_mubtada" },
+  { "id": "KH03", "diacritized": true, "sentence": "سَعَيْتُ أَنَا بِنَفْسِي", "goldRole": "zaid_ba_ma_nawi" },
+  { "id": "KH04", "diacritized": false, "sentence": "لسوف نصل إلى الهدف", "goldRole": "nun_mumtani" },
+  { "id": "KH05", "diacritized": false, "sentence": "في في القلب أمل", "goldRole": "lafzi_error" },
+  { "id": "KH06", "diacritized": true, "sentence": "مَا إِنْ خَنْتُ الْعَهْدَ", "goldRole": "zaid_in" },
+  { "id": "KH07", "diacritized": false, "sentence": "كتبت رسالتين اثنتين", "goldRole": "adad" },
+  { "id": "KH08", "diacritized": true, "sentence": "الْعِلْمَ الْعِلْمَ يَا طُلَّابُ", "goldRole": "lafzi" }
+]

@@ -326,6 +326,27 @@ export function analyzeIstifham(rawInput: string): IstifhamAnalysisResult {
       /^ا[\u0621-\u064A]{3}$/.test(nextNorm) &&
       ['اطيب', 'امضي', 'اجمل', 'اعظم', 'احسن', 'اكبر', 'اصدق', 'اروع', 'اكرم', 'اقبح', 'اسوا'].includes(nextNorm);
     if (looksAfala && (hasExclamation || /\u064E$/.test(nextRaw))) {
+      // If both ؟ and ! appear (comparison pair), preserve primary istifham style and record taajjub overlap
+      if (cleanedText.includes('؟') && cleanedText.includes('!')) {
+        return {
+          cleanedText,
+          removedWrappers,
+          styleType: 'istifham',
+          subStyle: 'tasawwur',
+          typeLabel: 'تصور (مع تعجب للمقارنة)',
+          targetTool: rawWords[maIdx],
+          groupLabel: 'المجموعة الأولى (للعاقل / غير العاقل)',
+          primaryRole: 'مبتدأ أو خبر مقدم جوازاً (في جملة الاستفهام)',
+          caseAndSign: 'مع الضم (أفعلُ) اسم استفهام؛ ومع الفتح (أفعلَ) ما تعجبية نكرة تامة مبتدأ',
+          ministerialReason: 'التمييز بين «ما» الاستفهامية (اسم تفضيل مرفوع مضاف) و«ما» التعجبية (فعل ماضٍ مبني على الفتح).',
+          hamzaProperties: [],
+          hamzaPropertyLabels: [],
+          validAlternatives: [],
+          ambiguityChoices: [],
+          overlappingStyles: ['تعجب'],
+          confidence: 'high',
+        };
+      }
       return {
         cleanedText,
         removedWrappers,

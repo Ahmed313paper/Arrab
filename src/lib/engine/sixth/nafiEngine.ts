@@ -160,7 +160,7 @@ function detectOverlappingStyles(rawText: string, nText: string): string[] {
 export function hasNafiCue(rawText: string): boolean {
   const nt = normText(rawText);
   if (!nt) return false;
-  if (/(^|\s)(ليس|ليست|لست|لستما|لستم|لسنا|ليسوا|ليسا|لات|لم|لما|لن|غير|بلا|الا|لئلا|لولا|لوما)(\s|$)/.test(nt)) {
+  if (/(^|\s)(?:او|اف|ا|و|ف)?(ليس|ليست|لست|لستما|لستم|لسنا|ليسوا|ليسا|لات|لم|لما|لن|غير|بلا|الا|لئلا|لولا|لوما)(\s|$)/.test(nt)) {
     return true;
   }
   if (/(^|\s)(لا|ما|ان|لو)(\s|$)/.test(nt)) return true;
@@ -301,12 +301,13 @@ export function analyzeNafi(rawText: string): NafiAnalysisResult {
   }
 
   // ── 3. لَيْسَ (وأخواتها التصريفية) ──
-  const laysaIdx = nTokens.findIndex((w) =>
-    ['ليس', 'ليست', 'لست', 'لسنا', 'لستم', 'لستن', 'لستما', 'ليسوا', 'ليسا', 'اليس', 'اوليس', 'افليس'].includes(w)
-  );
+  // Allow attached leading conjunctive / interrogative prefixes (و / ف / أ / أو / أف)
+  const stripLaysaPrefix = (w: string) => w.replace(/^(?:او|اف|ا|و|ف)(?=(?:ليس|ليست|لست|لسنا|لستم|لستن|لستما|ليسوا|ليسا)$)/, '');
+  const LAYSA_FORMS = ['ليس', 'ليست', 'لست', 'لسنا', 'لستم', 'لستن', 'لستما', 'ليسوا', 'ليسا', 'اليس', 'اوليس', 'افليس'];
+  const laysaIdx = nTokens.findIndex((w) => LAYSA_FORMS.includes(w) || LAYSA_FORMS.includes(stripLaysaPrefix(w)));
   if (laysaIdx !== -1) {
     const rawL = tokens[laysaIdx];
-    const nL = nTokens[laysaIdx];
+    const nL = stripLaysaPrefix(nTokens[laysaIdx]);
     const after = tokens.slice(laysaIdx + 1);
     const nAfter = nTokens.slice(laysaIdx + 1);
     const hasAttachedSubj = ['لست', 'لسنا', 'لستم', 'لستن', 'لستما', 'ليسوا', 'ليسا'].includes(nL);

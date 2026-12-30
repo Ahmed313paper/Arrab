@@ -1,0 +1,14 @@
+[
+  { "id": "RV01", "style": "nida", "sentence": "يا محمد اقرأ الدرس", "goldRole": "nida_mufrad" },
+  { "id": "RV02", "style": "nida", "sentence": "يا أيها المسلم", "goldRole": "nida_ayyuha_naat" },
+  { "id": "RV03", "style": "taajjub", "sentence": "ما أجمل الربيع", "goldRole": "taajjub_qiyasi_ma_afala" },
+  { "id": "RV04", "style": "taajjub", "sentence": "غرقَ المركب", "goldRole": "taajjub_forbidden" },
+  { "id": "RV05", "style": "madh_dham", "sentence": "حبذا الصدق", "goldRole": "madh_habbaza" },
+  { "id": "RV06", "style": "madh_dham", "sentence": "نعم دار المتقين", "goldRole": "madh_dham_mudaf" },
+  { "id": "RV07", "style": "tamanni_tarajji", "sentence": "ليت الشباب يعود", "goldRole": "tamanni_layta" },
+  { "id": "RV08", "style": "tamanni_tarajji", "sentence": "حرى الطالب أن ينجح", "goldRole": "tarajji_hara" },
+  { "id": "RV09", "style": "ard_tahdid", "sentence": "ألا تزور صديقك", "goldRole": "ard" },
+  { "id": "RV10", "style": "ard_tahdid", "sentence": "ألا إن الصدق نجاة", "goldRole": "istiftah" },
+  { "id": "RV11", "style": "tahdhir_ighra", "sentence": "الكذبَ", "goldRole": "tahdhir_jaiz_mufrad" },
+  { "id": "RV12", "style": "tahdhir_ighra", "sentence": "إياك والنفاق", "goldRole": "tahdhir_wajib_iyya" }
+]
